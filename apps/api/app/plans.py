@@ -23,7 +23,7 @@ class PlanLimits:
 PLANS: dict[str, PlanLimits] = {
     "FREE": PlanLimits(3, 5, 5, 50, 20_000, _FREE, False, 1),
     "STARTER": PlanLimits(20, 100, 25, 500, 200_000, _STARTER, True, 1),
-    # PROFESSIONAL/BUSINESS : les modules ML, multivarié, DoE, chimiométrie seront ajoutés à `kinds` quand implémentés.
+    # PROFESSIONAL/BUSINESS : les analyses ML supervisées sont activées pour ces offres.
     "PROFESSIONAL": PlanLimits(100, 1000, 100, 5000, 1_000_000, _PRO, True, 1),
     "BUSINESS": PlanLimits(1000, 10000, 250, 50_000, 5_000_000, _PRO, True, 50),
 }

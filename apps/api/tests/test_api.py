@@ -127,6 +127,19 @@ def test_ml_feature_gating_and_real_training(client):
     assert result["task"] == "classification"
     assert 0 <= result["metrics"]["accuracy"] <= 1
     assert len(result["confusion_matrix"]) == 2
+    assert result["cross_validation"]["folds"] == 3
+
+    comparison = client.post(
+        f"/datasets/{ds['id']}/analyses",
+        json={"kind": "ml_regression", "params": {
+            "target": "y", "features": ["x"], "algorithm": "compare",
+            "test_size": 0.2, "random_state": 42, "cv_folds": 3,
+        }},
+    )
+    assert comparison.status_code == 201, comparison.text
+    assert [model["algorithm"] for model in comparison.json()["result"]["models"]] == [
+        "linear", "random_forest", "decision_tree",
+    ]
 
 
 def test_feature_gating_and_upgrade(client):

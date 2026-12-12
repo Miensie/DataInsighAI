@@ -64,6 +64,7 @@ class MLParams(_P):
     algorithm: str
     test_size: float = Field(0.2, gt=0.05, lt=0.5)
     random_state: int = Field(42, ge=0, le=2147483647)
+    cv_folds: int = Field(3, ge=2, le=10)
 
 
 def _normality(df, p: NormalityParams):
@@ -94,8 +95,12 @@ REGISTRY: dict[str, tuple[type[_P], Callable[[pd.DataFrame, Any], dict]]] = {
     "chi2": (Chi2Params, lambda df, p: H.chi2_independence(df, p.col_a, p.col_b, p.alpha)),
     "linear_regression": (RegressionParams, lambda df, p: _downsample_residuals(regression.linear_regression(df, p.target, p.features, p.confidence))),
     "logistic_regression": (RegressionParams, lambda df, p: regression.logistic_regression(df, p.target, p.features, p.confidence)),
-    "ml_regression": (MLParams, lambda df, p: machine_learning.train_regression(
-        df, p.target, p.features, p.algorithm, p.test_size, p.random_state)),
-    "ml_classification": (MLParams, lambda df, p: machine_learning.train_classification(
-        df, p.target, p.features, p.algorithm, p.test_size, p.random_state)),
+    "ml_regression": (MLParams, lambda df, p: machine_learning.compare_regression(
+        df, p.target, p.features, p.test_size, p.random_state, p.cv_folds)
+        if p.algorithm == "compare" else machine_learning.train_regression(
+            df, p.target, p.features, p.algorithm, p.test_size, p.random_state, p.cv_folds)),
+    "ml_classification": (MLParams, lambda df, p: machine_learning.compare_classification(
+        df, p.target, p.features, p.test_size, p.random_state, p.cv_folds)
+        if p.algorithm == "compare" else machine_learning.train_classification(
+            df, p.target, p.features, p.algorithm, p.test_size, p.random_state, p.cv_folds)),
 }

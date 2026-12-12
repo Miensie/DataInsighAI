@@ -181,12 +181,32 @@ def test_ml_regression_and_classification_run():
         df, "y", ["x", "category"], algorithm="random_forest", random_state=42)
     assert regression_result["n_train"] + regression_result["n_test"] == 200
     assert regression_result["metrics"]["r2"] > 0.9
+    assert regression_result["cross_validation"]["folds"] == 3
+    assert regression_result["cross_validation"]["metrics"]["rmse"]["mean"] > 0
+
+    compared = machine_learning.compare_regression(df, "y", ["x", "category"], cv_folds=3)
+    assert [model["algorithm"] for model in compared["models"]] == [
+        "linear", "random_forest", "decision_tree",
+    ]
 
     classification_result = machine_learning.train_classification(
         df, "label", ["x", "category"], algorithm="random_forest", random_state=42)
     assert classification_result["metrics"]["accuracy"] > 0.8
     assert len(classification_result["classes"]) == 2
     assert len(classification_result["confusion_matrix"]) == 2
+    assert classification_result["cross_validation"]["metrics"]["f1"]["mean"] > 0.8
+
+
+def test_ml_imputes_missing_features_and_rejects_empty_feature():
+    x = np.arange(30, dtype=float)
+    df = pd.DataFrame({"x": x, "y": 2 * x})
+    df.loc[0, "x"] = np.nan
+    result = machine_learning.train_regression(df, "y", ["x"], algorithm="linear")
+    assert result["n_train"] + result["n_test"] == 30
+
+    df["empty"] = np.nan
+    with pytest.raises(H.AnalysisInputError, match="entièrement manquantes"):
+        machine_learning.train_regression(df, "y", ["empty"], algorithm="linear")
 
 
 # ---------- profilage & transformations ----------
