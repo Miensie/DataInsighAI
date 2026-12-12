@@ -1,22 +1,47 @@
 "use client";
-import Link from "next/link";
-import { useEffect, useState } from "react";
-import { api, type Project } from "@/lib/api";
 
-export default function Projects() {
-  const [projects, setProjects] = useState<Project[]>([]);
-  useEffect(() => { api<Project[]>("/projects").then(setProjects).catch(() => {}); }, []);
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { api, ApiError, type User } from "@/lib/api";
+
+export default function Home() {
+  const router = useRouter();
+  const [attempt, setAttempt] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    api<User>("/auth/me")
+      .then(() => {
+        if (active) router.replace("/dashboard");
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        if (err instanceof ApiError && err.status === 401) {
+          router.replace("/login");
+          return;
+        }
+        setError(err instanceof Error ? err.message : "Vérification de session impossible.");
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [attempt, router]);
+
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold text-night">Projets</h1>
-      <ul className="grid gap-3 md:grid-cols-2">
-        {projects.map((p) => (
-          <li key={p.id}><Link href={`/projects/${p.id}`} className="card block hover:border-electric">
-            <div className="font-medium">{p.name}</div><div className="text-sm text-gray-500">{p.description}</div>
-          </Link></li>
-        ))}
-      </ul>
-      {projects.length === 0 && <p className="text-sm text-gray-500">Créez un projet depuis le tableau de bord.</p>}
-    </div>
+    <main className="grid min-h-screen place-items-center bg-surface p-6">
+      {error ? (
+        <div className="space-y-3 text-center">
+          <p role="alert" className="text-sm text-red-600">{error}</p>
+          <button className="btn btn-primary" onClick={() => { setError(null); setAttempt((n) => n + 1); }}>
+            Réessayer
+          </button>
+        </div>
+      ) : (
+        <p className="text-sm text-gray-500">Vérification de la session…</p>
+      )}
+    </main>
   );
 }

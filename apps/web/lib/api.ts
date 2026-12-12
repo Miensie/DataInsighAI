@@ -17,7 +17,7 @@ async function raw(path: string, init: RequestInit = {}) {
 
 export async function api<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
   let res = await raw(path, init);
-  if (res.status === 401 && !path.startsWith("/auth/")) {
+  if (res.status === 401 && (path === "/auth/me" || !path.startsWith("/auth/"))) {
     const r = await raw("/auth/refresh", { method: "POST" });
     if (r.ok) res = await raw(path, init);
   }
