@@ -1,4 +1,4 @@
-# DataInsight AI — Phases 1 à 3 partielles (v0.3.0)
+# DataInsight AI — Phases 1 à 4 MVP (v0.3.0)
 
 Plateforme SaaS d'analyse de données : « De vos données brutes aux décisions intelligentes. »
 
@@ -29,7 +29,8 @@ Légende : ✅ implémenté et testé · 🟡 implémenté, non vérifié compl�
 | Panneau « Analyses statistiques » (15 analyses, résultats structurés : hypothèses, conditions, décision, taille d'effet, diagnostics, graphique des résidus ; historique, relance, suppression) | 🟡 | Offres : les analyses non incluses sont grisées. Rendu visuel non vérifié |
 | Frontend : landing, connexion, tableau de bord, projets, Data Explorer (import par glisser-déposer, profil, aperçu, descriptives) | 🟡 | Compilation TypeScript OK et parcours vérifié par requêtes HTTP via le proxy ; **pas de tests automatisés d'interface**, non vérifié visuellement ni sur mobile |
 | Graphiques : histogramme, barres, boîte à moustaches, nuage de points, matrice de corrélation | 🟡 | Données calculées par le moteur (✅ testé, recoupé avec pandas), **rendu non vérifié visuellement** (aucun navigateur disponible à la livraison). Export SVG/PNG codé, jamais essayé. Titre modifiable ; zoom, légende configurable, courbes ROC/calibration, ACP, violin, secteurs, export PDF, tableaux de bord personnalisés : ⛔ |
-| Machine Learning, multivarié, plans d'expériences, chimiométrie | ⛔ | Phases 4+ |
+| Machine Learning supervisé | 🟡 | MVP réel : régression linéaire, Random Forest et arbres de décision ; classification logistique, Random Forest et arbres ; split entraînement/test, métriques et importance des variables. Le déploiement Docker doit utiliser Python 3.11/3.12. |
+| Multivarié, plans d'expériences, chimiométrie | ⛔ | Phases suivantes |
 | Assistant IA, rapports PDF/Excel/Word, Stripe/CinetPay/Paystack | ⛔ | Phases 5 à 7 |
 | Migrations Alembic | 🟡 | Montée/descente vérifiées sur SQLite, **pas sur PostgreSQL** |
 | Docker Compose | 🟡 | **Jamais lancé** (Docker indisponible à la livraison) |
@@ -126,7 +127,7 @@ docs/            Architecture
 
 ## Prochaines étapes proposées
 
-1. Régressions polynomiale, Ridge, Lasso, Elastic Net ; ANOVA multi-facteurs ; Q-Q plot des résidus.
-2. Rapports PDF/Excel (les analyses sont déjà stockées avec leurs paramètres et la version du moteur).
-3. Worker de calcul isolé + module ML (phase 4).
-4. Assistant IA multi-fournisseurs, puis rapports PDF/Excel/Word.
+1. Validation croisée, comparaison de plusieurs modèles, prédictions sur nouvelles observations et export des modèles.
+2. Régressions polynomiale, Ridge, Lasso, Elastic Net ; ANOVA multi-facteurs ; Q-Q plot des résidus.
+3. Rapports PDF/Excel (les analyses sont déjà stockées avec leurs paramètres et la version du moteur).
+4. Worker de calcul isolé + Assistant IA multi-fournisseurs, puis rapports PDF/Excel/Word.

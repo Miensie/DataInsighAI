@@ -7,7 +7,7 @@ from typing import Any, Callable
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
-from datainsight_engine import descriptive, hypothesis as H, regression
+from datainsight_engine import descriptive, hypothesis as H, machine_learning, regression
 
 
 class _P(BaseModel):
@@ -58,6 +58,14 @@ class RegressionParams(_P):
     confidence: float = Field(0.95, gt=0.5, lt=1)
 
 
+class MLParams(_P):
+    target: str
+    features: list[str] = Field(min_length=1, max_length=50)
+    algorithm: str
+    test_size: float = Field(0.2, gt=0.05, lt=0.5)
+    random_state: int = Field(42, ge=0, le=2147483647)
+
+
 def _normality(df, p: NormalityParams):
     if p.column not in df.columns:
         raise H.AnalysisInputError(f"Colonne introuvable : {p.column}")
@@ -86,4 +94,8 @@ REGISTRY: dict[str, tuple[type[_P], Callable[[pd.DataFrame, Any], dict]]] = {
     "chi2": (Chi2Params, lambda df, p: H.chi2_independence(df, p.col_a, p.col_b, p.alpha)),
     "linear_regression": (RegressionParams, lambda df, p: _downsample_residuals(regression.linear_regression(df, p.target, p.features, p.confidence))),
     "logistic_regression": (RegressionParams, lambda df, p: regression.logistic_regression(df, p.target, p.features, p.confidence)),
+    "ml_regression": (MLParams, lambda df, p: machine_learning.train_regression(
+        df, p.target, p.features, p.algorithm, p.test_size, p.random_state)),
+    "ml_classification": (MLParams, lambda df, p: machine_learning.train_classification(
+        df, p.target, p.features, p.algorithm, p.test_size, p.random_state)),
 }

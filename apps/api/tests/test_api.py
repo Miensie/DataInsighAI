@@ -99,6 +99,36 @@ def test_project_quota(client):
     assert r.status_code == 403 and r.json()["detail"]["code"] == "plan_limit"
 
 
+def test_ml_feature_gating_and_real_training(client):
+    u = register(client)
+    pid = _project(client)
+    ds = upload_csv(
+        client, pid,
+        "x,y,label\n" + "".join(f"{i},{2*i},{0 if i < 30 else 1}\n" for i in range(60)),
+    ).json()
+    blocked = client.post(
+        f"/datasets/{ds['id']}/analyses",
+        json={"kind": "ml_regression", "params": {
+            "target": "y", "features": ["x"], "algorithm": "random_forest",
+            "test_size": 0.2, "random_state": 42,
+        }},
+    )
+    assert blocked.status_code == 403
+    set_plan(u["organization_id"], "PROFESSIONAL")
+    allowed = client.post(
+        f"/datasets/{ds['id']}/analyses",
+        json={"kind": "ml_classification", "params": {
+            "target": "label", "features": ["x"], "algorithm": "random_forest",
+            "test_size": 0.2, "random_state": 42,
+        }},
+    )
+    assert allowed.status_code == 201, allowed.text
+    result = allowed.json()["result"]
+    assert result["task"] == "classification"
+    assert 0 <= result["metrics"]["accuracy"] <= 1
+    assert len(result["confusion_matrix"]) == 2
+
+
 def test_feature_gating_and_upgrade(client):
     u = register(client)
     pid = _project(client)

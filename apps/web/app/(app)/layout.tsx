@@ -7,9 +7,10 @@ import { api, post, type User } from "@/lib/api";
 const live = [
   { href: "/dashboard", label: "Tableau de bord" },
   { href: "/projects", label: "Projets" },
+  { href: "/machine-learning", label: "Machine Learning" },
   { href: "/billing", label: "Offre et quotas" },
 ];
-const soon = ["Statistical Analysis", "Machine Learning", "AI Assistant", "Visualizations", "Reports", "Settings"];
+const soon = ["Statistical Analysis", "AI Assistant", "Visualizations", "Reports", "Settings"];
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();

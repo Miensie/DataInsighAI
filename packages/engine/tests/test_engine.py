@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 from scipy import stats
 
-from datainsight_engine import descriptive, hypothesis as H, profiling, regression, transforms
+from datainsight_engine import descriptive, hypothesis as H, machine_learning, profiling, regression, transforms
 
 
 # ---------- descriptive : valeurs calculées à la main ----------
@@ -166,6 +166,27 @@ def test_prediction_intervals_wider_than_ci():
     df = pd.DataFrame({"x": x, "y": 1 + 0.5 * x + np.random.default_rng(9).normal(0, 1, 30)})
     p = regression.predict_linear(df, "y", ["x"], pd.DataFrame({"x": [10.0]}))[0]
     assert p["pi_upper"] - p["pi_lower"] > p["ci_upper"] - p["ci_lower"]
+
+
+def test_ml_regression_and_classification_run():
+    rng = np.random.default_rng(12)
+    x = rng.normal(size=200)
+    df = pd.DataFrame({
+        "x": x,
+        "category": np.where(x > 0, "haut", "bas"),
+        "y": 2 + 3 * x + rng.normal(0, 0.2, 200),
+        "label": (x > 0).astype(int),
+    })
+    regression_result = machine_learning.train_regression(
+        df, "y", ["x", "category"], algorithm="random_forest", random_state=42)
+    assert regression_result["n_train"] + regression_result["n_test"] == 200
+    assert regression_result["metrics"]["r2"] > 0.9
+
+    classification_result = machine_learning.train_classification(
+        df, "label", ["x", "category"], algorithm="random_forest", random_state=42)
+    assert classification_result["metrics"]["accuracy"] > 0.8
+    assert len(classification_result["classes"]) == 2
+    assert len(classification_result["confusion_matrix"]) == 2
 
 
 # ---------- profilage & transformations ----------
