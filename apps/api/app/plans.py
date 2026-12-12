@@ -1,0 +1,32 @@
+"""Offres et limites. Toutes les limites sont appliquées CÔTÉ SERVEUR (voir quotas.py)."""
+from dataclasses import dataclass
+
+_FREE = frozenset({"descriptive", "correlation", "normality"})
+_STARTER = _FREE | {"ttest_independent", "ttest_paired", "anova_oneway", "mann_whitney",
+                    "kruskal_wallis", "chi2", "linear_regression", "logistic_regression"}
+
+
+@dataclass(frozen=True)
+class PlanLimits:
+    max_projects: int
+    max_datasets: int
+    max_file_mb: int
+    max_analyses_per_month: int
+    ai_tokens_per_month: int
+    kinds: frozenset
+    can_export_reports: bool
+    max_members: int
+
+
+# Valeurs initiales à ajuster commercialement.
+PLANS: dict[str, PlanLimits] = {
+    "FREE": PlanLimits(3, 5, 5, 50, 20_000, _FREE, False, 1),
+    "STARTER": PlanLimits(20, 100, 25, 500, 200_000, _STARTER, True, 1),
+    # PROFESSIONAL/BUSINESS : les modules ML, multivarié, DoE, chimiométrie seront ajoutés à `kinds` quand implémentés.
+    "PROFESSIONAL": PlanLimits(100, 1000, 100, 5000, 1_000_000, _STARTER, True, 1),
+    "BUSINESS": PlanLimits(1000, 10000, 250, 50_000, 5_000_000, _STARTER, True, 50),
+}
+
+
+def limits_for(plan: str) -> PlanLimits:
+    return PLANS.get(plan, PLANS["FREE"])

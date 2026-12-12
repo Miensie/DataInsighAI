@@ -1,0 +1,17 @@
+[project]
+name = "datainsight-api"
+version = "0.2.0"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi", "uvicorn[standard]", "sqlalchemy", "pydantic", "pydantic-settings", "email-validator",
+  "python-multipart", "argon2-cffi", "pyjwt", "alembic", "psycopg[binary]",
+]
+[project.optional-dependencies]
+dev = ["pytest", "httpx"]
+s3 = ["boto3"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.setuptools.packages.find]
+include = ["app*"]

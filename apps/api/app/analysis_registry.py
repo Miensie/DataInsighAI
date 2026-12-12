@@ -1,0 +1,89 @@
+"""Registre des analyses autorisées. Seules ces méthodes whitelistées sont exécutables
+(aucun code fourni par l'utilisateur). Les calculs sont faits par datainsight_engine."""
+from __future__ import annotations
+
+from typing import Any, Callable
+
+import pandas as pd
+from pydantic import BaseModel, ConfigDict, Field
+
+from datainsight_engine import descriptive, hypothesis as H, regression
+
+
+class _P(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class DescriptiveParams(_P):
+    columns: list[str] | None = None
+    confidence: float = Field(0.95, gt=0.5, lt=1)
+
+
+class CorrelationParams(_P):
+    columns: list[str] | None = None
+    method: str = "pearson"
+
+
+class NormalityParams(_P):
+    column: str
+    alpha: float = Field(0.05, gt=0, lt=1)
+
+
+class GroupTestParams(_P):
+    value: str
+    group: str
+    alpha: float = Field(0.05, gt=0, lt=1)
+
+
+class TTestParams(GroupTestParams):
+    equal_var: bool = False
+    confidence: float = Field(0.95, gt=0.5, lt=1)
+
+
+class PairedParams(_P):
+    col_a: str
+    col_b: str
+    alpha: float = Field(0.05, gt=0, lt=1)
+
+
+class Chi2Params(_P):
+    col_a: str
+    col_b: str
+    alpha: float = Field(0.05, gt=0, lt=1)
+
+
+class RegressionParams(_P):
+    target: str
+    features: list[str] = Field(min_length=1, max_length=50)
+    confidence: float = Field(0.95, gt=0.5, lt=1)
+
+
+def _normality(df, p: NormalityParams):
+    if p.column not in df.columns:
+        raise H.AnalysisInputError(f"Colonne introuvable : {p.column}")
+    return H.normality_shapiro(df[p.column], p.alpha)
+
+
+def _downsample_residuals(res: dict[str, Any], max_points: int = 5000) -> dict[str, Any]:
+    r = res.get("residuals")
+    if r and len(r["fitted"]) > max_points:
+        step = len(r["fitted"]) / max_points
+        idx = [int(i * step) for i in range(max_points)]
+        res["residuals"] = {"fitted": [r["fitted"][i] for i in idx], "residuals": [r["residuals"][i] for i in idx],
+                            "downsampled_from": len(r["fitted"])}
+    return res
+
+
+REGISTRY: dict[str, tuple[type[_P], Callable[[pd.DataFrame, Any], dict]]] = {
+    "descriptive": (DescriptiveParams, lambda df, p: descriptive.describe_dataframe(df, p.columns, p.confidence)),
+    "correlation": (CorrelationParams, lambda df, p: descriptive.correlation_matrix(df, p.columns, p.method)),
+    "normality": (NormalityParams, _normality),
+    "ttest_independent": (TTestParams, lambda df, p: H.ttest_independent(df, p.value, p.group, p.equal_var, p.alpha, confidence=p.confidence)),
+    "ttest_paired": (PairedParams, lambda df, p: H.ttest_paired(df, p.col_a, p.col_b, p.alpha)),
+    "anova_oneway": (GroupTestParams, lambda df, p: H.anova_oneway(df, p.value, p.group, p.alpha)),
+    "mann_whitney": (GroupTestParams, lambda df, p: H.mann_whitney(df, p.value, p.group, p.alpha)),
+    "kruskal_wallis": (GroupTestParams, lambda df, p: H.kruskal_wallis(df, p.value, p.group, p.alpha)),
+    "chi2": (Chi2Params, lambda df, p: H.chi2_independence(df, p.col_a, p.col_b, p.alpha)),
+    "linear_regression": (RegressionParams, lambda df, p: _downsample_residuals(regression.linear_regression(df, p.target, p.features, p.confidence))),
+    "logistic_regression": (RegressionParams, lambda df, p: regression.logistic_regression(df, p.target, p.features, p.confidence)),
+}

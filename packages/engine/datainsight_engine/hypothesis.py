@@ -1,0 +1,280 @@
+"""Tests d'hypothèses. Chaque test renvoie la même structure :
+H0/H1, conditions, statistique, ddl, p-value, alpha, décision, taille d'effet,
+interprétation. La p-value n'est jamais présentée comme mesure d'importance pratique.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+import numpy as np
+import pandas as pd
+from scipy import stats
+
+PRACTICAL_NOTE = (
+    "La p-value indique la compatibilité des données avec H0, pas l'importance "
+    "pratique de l'effet : consulter la taille d'effet."
+)
+
+
+class AnalysisInputError(ValueError):
+    """Entrée invalide (colonne absente, trop peu d'observations…)."""
+
+
+def _clean(x) -> np.ndarray:
+    a = pd.Series(x).dropna().astype(float).to_numpy()
+    return a
+
+
+def _decision(p: float, alpha: float) -> str:
+    return "Rejet de H0" if p < alpha else "Non-rejet de H0"
+
+
+def _result(*, test, h0, h1, conditions, statistic, df, p, alpha, effect, interpretation, assumptions=None, extra=None):
+    out = {
+        "test": test,
+        "h0": h0,
+        "h1": h1,
+        "conditions": conditions,
+        "statistic": None if statistic is None else float(statistic),
+        "df": df,
+        "p_value": float(p),
+        "alpha": alpha,
+        "decision": _decision(p, alpha),
+        "effect_size": effect,
+        "interpretation": interpretation + " " + PRACTICAL_NOTE,
+        "assumptions": assumptions or {},
+    }
+    if extra:
+        out.update(extra)
+    return out
+
+
+def _cohen_label(d: float) -> str:
+    a = abs(d)
+    return "négligeable" if a < 0.2 else "faible" if a < 0.5 else "moyen" if a < 0.8 else "élevé"
+
+
+def normality_shapiro(x, alpha: float = 0.05) -> dict[str, Any]:
+    a = _clean(x)
+    if len(a) < 3:
+        raise AnalysisInputError("Shapiro-Wilk : au moins 3 observations requises.")
+    if len(a) > 5000:
+        # SciPy avertit que la p-value est approximative au-delà de 5000.
+        warn = "n > 5000 : la p-value de Shapiro-Wilk est approximative."
+    else:
+        warn = None
+    w, p = stats.shapiro(a)
+    return _result(
+        test="Shapiro-Wilk",
+        h0="L'échantillon provient d'une loi normale.",
+        h1="L'échantillon ne provient pas d'une loi normale.",
+        conditions=["Observations indépendantes", "Au moins 3 observations"],
+        statistic=w, df=None, p=p, alpha=alpha, effect=None,
+        interpretation=(
+            "Les données sont compatibles avec la normalité au seuil choisi."
+            if p >= alpha else "Écart significatif à la normalité détecté."
+        ),
+        extra={"n": int(len(a)), "warning": warn},
+    )
+
+
+def levene(groups: list, alpha: float = 0.05) -> dict[str, Any]:
+    arrs = [_clean(g) for g in groups]
+    if len(arrs) < 2 or any(len(a) < 2 for a in arrs):
+        raise AnalysisInputError("Levene : au moins 2 groupes de 2 observations.")
+    w, p = stats.levene(*arrs, center="median")
+    return _result(
+        test="Levene (variante Brown-Forsythe, centrage sur la médiane)",
+        h0="Les variances des groupes sont égales.",
+        h1="Au moins une variance diffère.",
+        conditions=["Observations indépendantes"],
+        statistic=w, df={"between": len(arrs) - 1, "within": int(sum(len(a) for a in arrs) - len(arrs))},
+        p=p, alpha=alpha, effect=None,
+        interpretation="Homogénéité des variances plausible." if p >= alpha else "Hétérogénéité des variances détectée.",
+    )
+
+
+def _group_arrays(df: pd.DataFrame, value: str, group: str) -> dict[str, np.ndarray]:
+    for c in (value, group):
+        if c not in df.columns:
+            raise AnalysisInputError(f"Colonne introuvable : {c}")
+    if not pd.api.types.is_numeric_dtype(df[value]):
+        raise AnalysisInputError(f"La variable « {value} » doit être numérique.")
+    sub = df[[value, group]].dropna()
+    return {str(k): g[value].astype(float).to_numpy() for k, g in sub.groupby(group, observed=True)}
+
+
+def _assumption_block(groups: dict[str, np.ndarray], alpha: float) -> dict[str, Any]:
+    block: dict[str, Any] = {"normality": {}, "homogeneity": None}
+    for k, a in groups.items():
+        if len(a) >= 3:
+            r = normality_shapiro(a, alpha)
+            block["normality"][k] = {"p_value": r["p_value"], "ok": r["p_value"] >= alpha, "n": len(a)}
+        else:
+            block["normality"][k] = {"p_value": None, "ok": None, "n": len(a)}
+    if len(groups) >= 2 and all(len(a) >= 2 for a in groups.values()):
+        lv = levene(list(groups.values()), alpha)
+        block["homogeneity"] = {"p_value": lv["p_value"], "ok": lv["p_value"] >= alpha}
+    return block
+
+
+def ttest_independent(df: pd.DataFrame, value: str, group: str, equal_var: bool = False,
+                      alpha: float = 0.05, alternative: str = "two-sided", confidence: float = 0.95) -> dict[str, Any]:
+    groups = _group_arrays(df, value, group)
+    if len(groups) != 2:
+        raise AnalysisInputError(f"Le test t exige exactement 2 groupes ({len(groups)} trouvés dans « {group} »).")
+    (n1, a), (n2, b) = [(k, v) for k, v in groups.items()]
+    x, y = groups[n1], groups[n2]
+    if len(x) < 2 or len(y) < 2:
+        raise AnalysisInputError("Chaque groupe doit contenir au moins 2 observations.")
+    t, p = stats.ttest_ind(x, y, equal_var=equal_var, alternative=alternative)
+    v1, v2 = x.var(ddof=1), y.var(ddof=1)
+    n1_, n2_ = len(x), len(y)
+    diff = x.mean() - y.mean()
+    if equal_var:
+        sp2 = ((n1_ - 1) * v1 + (n2_ - 1) * v2) / (n1_ + n2_ - 2)
+        se = np.sqrt(sp2 * (1 / n1_ + 1 / n2_))
+        dof = n1_ + n2_ - 2
+    else:
+        se = np.sqrt(v1 / n1_ + v2 / n2_)
+        dof = (v1 / n1_ + v2 / n2_) ** 2 / ((v1 / n1_) ** 2 / (n1_ - 1) + (v2 / n2_) ** 2 / (n2_ - 1))
+    tcrit = stats.t.ppf(0.5 + confidence / 2, dof)
+    sp = np.sqrt(((n1_ - 1) * v1 + (n2_ - 1) * v2) / (n1_ + n2_ - 2))
+    d = diff / sp if sp > 0 else float("nan")
+    sig = "une différence significative" if p < alpha else "pas de différence significative"
+    return _result(
+        test="Test t de Student" if equal_var else "Test t de Welch",
+        h0=f"Les moyennes de « {value} » sont égales entre {n1} et {n2}.",
+        h1=f"Les moyennes de « {value} » diffèrent entre {n1} et {n2}." if alternative == "two-sided"
+        else f"Alternative unilatérale ({alternative}).",
+        conditions=["Observations indépendantes", "Normalité approximative dans chaque groupe (ou n grand)",
+                    "Variances égales (Student uniquement ; non requis pour Welch)"],
+        statistic=t, df=float(dof), p=p, alpha=alpha,
+        effect={"name": "d de Cohen (écart-type poolé)", "value": float(d), "magnitude": _cohen_label(d)},
+        interpretation=f"Le test met en évidence {sig} entre {n1} (moyenne {x.mean():.4g}) et {n2} (moyenne {y.mean():.4g}) ; "
+                       f"différence = {diff:.4g}, IC {int(confidence*100)} % [{diff - tcrit*se:.4g} ; {diff + tcrit*se:.4g}].",
+        assumptions=_assumption_block(groups, alpha),
+        extra={"mean_difference": float(diff),
+               "ci_difference": {"level": confidence, "lower": float(diff - tcrit * se), "upper": float(diff + tcrit * se)},
+               "groups": {n1: {"n": n1_, "mean": float(x.mean()), "std": float(np.sqrt(v1))},
+                          n2: {"n": n2_, "mean": float(y.mean()), "std": float(np.sqrt(v2))}}},
+    )
+
+
+def ttest_paired(df: pd.DataFrame, col_a: str, col_b: str, alpha: float = 0.05, confidence: float = 0.95) -> dict[str, Any]:
+    for c in (col_a, col_b):
+        if c not in df.columns:
+            raise AnalysisInputError(f"Colonne introuvable : {c}")
+    sub = df[[col_a, col_b]].dropna().astype(float)
+    if len(sub) < 3:
+        raise AnalysisInputError("Test t apparié : au moins 3 paires complètes.")
+    d = (sub[col_a] - sub[col_b]).to_numpy()
+    t, p = stats.ttest_rel(sub[col_a], sub[col_b])
+    n = len(d)
+    se = d.std(ddof=1) / np.sqrt(n)
+    tcrit = stats.t.ppf(0.5 + confidence / 2, n - 1)
+    dz = d.mean() / d.std(ddof=1) if d.std(ddof=1) > 0 else float("nan")
+    return _result(
+        test="Test t apparié",
+        h0=f"La différence moyenne entre « {col_a} » et « {col_b} » est nulle.",
+        h1="La différence moyenne n'est pas nulle.",
+        conditions=["Paires indépendantes entre elles", "Différences approximativement normales"],
+        statistic=t, df=n - 1, p=p, alpha=alpha,
+        effect={"name": "d de Cohen pour échantillons appariés (dz)", "value": float(dz), "magnitude": _cohen_label(dz)},
+        interpretation=f"Différence moyenne = {d.mean():.4g}, IC {int(confidence*100)} % [{d.mean()-tcrit*se:.4g} ; {d.mean()+tcrit*se:.4g}].",
+        assumptions={"normality_of_differences": normality_shapiro(d, alpha)["p_value"] if n >= 3 else None},
+        extra={"n_pairs": int(n)},
+    )
+
+
+def anova_oneway(df: pd.DataFrame, value: str, group: str, alpha: float = 0.05) -> dict[str, Any]:
+    groups = _group_arrays(df, value, group)
+    if len(groups) < 2:
+        raise AnalysisInputError("ANOVA : au moins 2 groupes requis.")
+    if any(len(a) < 2 for a in groups.values()):
+        raise AnalysisInputError("ANOVA : chaque groupe doit contenir au moins 2 observations.")
+    arrs = list(groups.values())
+    f, p = stats.f_oneway(*arrs)
+    allv = np.concatenate(arrs)
+    grand = allv.mean()
+    ss_between = sum(len(a) * (a.mean() - grand) ** 2 for a in arrs)
+    ss_total = ((allv - grand) ** 2).sum()
+    eta2 = ss_between / ss_total if ss_total > 0 else float("nan")
+    k, n = len(arrs), len(allv)
+    return _result(
+        test="ANOVA à un facteur",
+        h0=f"Les moyennes de « {value} » sont égales dans tous les groupes de « {group} ».",
+        h1="Au moins une moyenne diffère.",
+        conditions=["Observations indépendantes", "Normalité des résidus", "Homogénéité des variances"],
+        statistic=f, df={"between": k - 1, "within": n - k}, p=p, alpha=alpha,
+        effect={"name": "êta carré (η²)", "value": float(eta2),
+                "magnitude": "faible" if eta2 < 0.06 else "moyen" if eta2 < 0.14 else "élevé"},
+        interpretation=(f"Au moins un groupe diffère des autres ; η² = {eta2:.3f}. Un test post-hoc est nécessaire pour savoir lesquels."
+                        if p < alpha else f"Pas de différence significative entre les {k} groupes ; η² = {eta2:.3f}."),
+        assumptions=_assumption_block(groups, alpha),
+        extra={"groups": {k_: {"n": len(a), "mean": float(a.mean()), "std": float(a.std(ddof=1))} for k_, a in groups.items()}},
+    )
+
+
+def mann_whitney(df: pd.DataFrame, value: str, group: str, alpha: float = 0.05) -> dict[str, Any]:
+    groups = _group_arrays(df, value, group)
+    if len(groups) != 2:
+        raise AnalysisInputError("Mann-Whitney exige exactement 2 groupes.")
+    (n1, x), (n2, y) = list(groups.items())
+    u, p = stats.mannwhitneyu(x, y, alternative="two-sided")
+    r = 2 * u / (len(x) * len(y)) - 1  # corrélation bisériale par rangs (pour le 1er groupe)
+    return _result(
+        test="Mann-Whitney U",
+        h0="Les deux distributions sont identiques (pas de tendance à avoir des valeurs plus grandes dans un groupe).",
+        h1="Les distributions diffèrent.",
+        conditions=["Observations indépendantes", "Variable au moins ordinale"],
+        statistic=u, df=None, p=p, alpha=alpha,
+        effect={"name": "corrélation bisériale par rangs", "value": float(r),
+                "magnitude": "faible" if abs(r) < 0.3 else "moyen" if abs(r) < 0.5 else "élevé"},
+        interpretation=("Différence significative entre les distributions." if p < alpha else "Pas de différence significative.")
+                       + f" (U calculé pour le groupe « {n1} »).",
+        extra={"groups": {n1: {"n": len(x), "median": float(np.median(x))}, n2: {"n": len(y), "median": float(np.median(y))}}},
+    )
+
+
+def kruskal_wallis(df: pd.DataFrame, value: str, group: str, alpha: float = 0.05) -> dict[str, Any]:
+    groups = _group_arrays(df, value, group)
+    if len(groups) < 2:
+        raise AnalysisInputError("Kruskal-Wallis : au moins 2 groupes requis.")
+    h, p = stats.kruskal(*groups.values())
+    n = sum(len(a) for a in groups.values())
+    eps2 = h * (n + 1) / (n**2 - 1)
+    return _result(
+        test="Kruskal-Wallis",
+        h0="Les distributions de tous les groupes sont identiques.",
+        h1="Au moins un groupe diffère.",
+        conditions=["Observations indépendantes", "Variable au moins ordinale"],
+        statistic=h, df=len(groups) - 1, p=p, alpha=alpha,
+        effect={"name": "êta carré basé sur H (ε²)", "value": float(eps2), "magnitude": None},
+        interpretation="Au moins un groupe diffère." if p < alpha else "Pas de différence significative entre les groupes.",
+    )
+
+
+def chi2_independence(df: pd.DataFrame, col_a: str, col_b: str, alpha: float = 0.05) -> dict[str, Any]:
+    for c in (col_a, col_b):
+        if c not in df.columns:
+            raise AnalysisInputError(f"Colonne introuvable : {c}")
+    table = pd.crosstab(df[col_a], df[col_b])
+    if table.shape[0] < 2 or table.shape[1] < 2:
+        raise AnalysisInputError("Le khi-deux exige au moins 2 modalités dans chaque variable.")
+    chi2, p, dof, expected = stats.chi2_contingency(table)
+    n = table.to_numpy().sum()
+    v = np.sqrt(chi2 / (n * (min(table.shape) - 1)))
+    low = float((expected < 5).mean())
+    return _result(
+        test="Khi-deux d'indépendance",
+        h0=f"« {col_a} » et « {col_b} » sont indépendantes.",
+        h1="Les deux variables sont associées.",
+        conditions=["Observations indépendantes", "Effectifs théoriques ≥ 5 dans ≥ 80 % des cases"],
+        statistic=chi2, df=int(dof), p=p, alpha=alpha,
+        effect={"name": "V de Cramér", "value": float(v), "magnitude": None},
+        interpretation=("Association statistiquement détectable ; une association n'implique pas une causalité."
+                        if p < alpha else "Pas d'association détectable au seuil choisi."),
+        assumptions={"share_expected_below_5": low, "ok": low <= 0.2},
+        extra={"contingency_table": table.to_dict()},
+    )

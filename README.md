@@ -1,0 +1,103 @@
+# DataInsight AI — Phases 1 à 3 partielles (v0.2.0)
+
+Plateforme SaaS d'analyse de données : « De vos données brutes aux décisions intelligentes. »
+
+Cette livraison couvre les **phases 1 à 3 en version réduite**. Tout ce qui est marqué ✅ a été exécuté et testé dans l'environnement de livraison ; rien n'est simulé : les résultats statistiques viennent de SciPy / Statsmodels.
+
+## Statut des fonctionnalités
+
+Légende : ✅ implémenté et testé · 🟡 implémenté, non vérifié complètement · ⛔ non implémenté
+
+| Domaine | Statut | Détail |
+|---|---|---|
+| Inscription, connexion, déconnexion | ✅ | Argon2, cookies httpOnly, rotation des jetons de rafraîchissement + détection de réutilisation |
+| Mot de passe oublié | 🟡 | Flux complet testé (jeton à usage unique, 1 h). **Aucun e-mail n'est envoyé** : en dev le lien est écrit dans les logs ; brancher un fournisseur dans `send_reset_email` |
+| Projets (CRUD), historique d'analyses, duplication | ✅ | Duplication = relance avec mêmes paramètres (compte dans le quota) |
+| Isolation entre organisations | ✅ | Testée sur toutes les routes de lecture/écriture |
+| Quotas et droits par offre (FREE/STARTER/PROFESSIONAL/BUSINESS) | ✅ | Vérifiés côté serveur. Valeurs de `plans.py` à ajuster commercialement |
+| Import CSV, XLSX, JSON, Parquet | ✅ | Validation d'extension, signature de fichier, taille par offre ; CSV `;` et Windows-1252 gérés |
+| Import XLS (ancien format) | ⛔ | Nécessite `xlrd` |
+| Profilage (types, manquants, doublons, aberrants IQR, constantes, formats incohérents) | ✅ | |
+| Transformations traçables et annulables | ✅ | 9 opérations (doublons, manquants, imputation, standardisation, min-max, conversion de type, renommage, filtre par plage, **variable calculée** via liste blanche de fonctions — jamais d'évaluation de texte libre). Données d'origine jamais modifiées. Interface de préparation dans le Data Explorer (🟡 non vérifiée visuellement) |
+| Statistiques descriptives, corrélations | ✅ | Pearson/Spearman/Kendall |
+| Tests : t (Student/Welch), t apparié, ANOVA 1 facteur, Mann-Whitney, Kruskal-Wallis, khi-deux, Shapiro-Wilk, Levene | ✅ | Hypothèses, ddl, p-value, taille d'effet, décision, interprétation, vérification des conditions |
+| ANOVA multi-facteurs / mesures répétées, Wilcoxon, Friedman, Kolmogorov-Smirnov, Bartlett, post-hoc | ⛔ | |
+| Régression linéaire multiple (R², R² aj., RMSE, MAE, MSE, MAPE, IC, VIF, Durbin-Watson, Breusch-Pagan, Cook) | ✅ | |
+| Régression logistique (odds ratios, IC, pseudo-R²) | ✅ | Évaluation prédictive (ROC, etc.) : ⛔ |
+| Intervalles de prédiction | 🟡 | Fonction `predict_linear` testée dans le moteur, non exposée par l'API |
+| Polynomiale, Ridge, Lasso, Elastic Net | ⛔ | |
+| Frontend : landing, connexion, tableau de bord, projets, Data Explorer (import par glisser-déposer, profil, aperçu, descriptives) | 🟡 | Compilation TypeScript OK et parcours vérifié par requêtes HTTP via le proxy ; **pas de tests automatisés d'interface**, non vérifié visuellement ni sur mobile |
+| Graphiques : histogramme, barres, boîte à moustaches, nuage de points, matrice de corrélation | 🟡 | Données calculées par le moteur (✅ testé, recoupé avec pandas), **rendu non vérifié visuellement** (aucun navigateur disponible à la livraison). Export SVG/PNG codé, jamais essayé. Titre modifiable ; zoom, légende configurable, courbes ROC/calibration, ACP, violin, secteurs, export PDF, tableaux de bord personnalisés : ⛔ |
+| Machine Learning, multivarié, plans d'expériences, chimiométrie | ⛔ | Phases 4+ |
+| Assistant IA, rapports PDF/Excel/Word, Stripe/CinetPay/Paystack | ⛔ | Phases 5 à 7 |
+| Migrations Alembic | 🟡 | Montée/descente vérifiées sur SQLite, **pas sur PostgreSQL** |
+| Docker Compose | 🟡 | **Jamais lancé** (Docker indisponible à la livraison) |
+| Stockage S3 | 🟡 | Code écrit, **jamais testé** |
+
+## Tests réalisés
+
+- Moteur : 23 tests. Valeurs calculées à la main (variance, ANOVA F = 27, d de Cohen), comparaisons avec SciPy et NumPy `lstsq`, vérification de la reproductibilité.
+- API : 21 tests (auth, CSRF, rotation, isolation, quotas, import, transformations, graphiques, suppression effective).
+- Parcours de bout en bout : API + Next.js démarrés, inscription → projet → import CSV → transformation → analyse via le proxy `/api`.
+
+## Lancer en local (sans Docker)
+
+Prérequis : Python ≥ 3.11, Node ≥ 20.
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+python -m pip install -e packages/engine -e "apps/api[dev]"
+
+# API (SQLite par défaut)
+cd apps/api
+export REFRESH_COOKIE_PATH=/api/auth
+uvicorn app.main:app --reload --port 8000
+
+# Frontend (autre terminal)
+cd apps/web && npm install && npm run dev      # http://localhost:3000
+```
+
+Tests :
+```bash
+cd packages/engine && python -m pytest
+cd apps/api && python -m pytest
+```
+
+## Avec Docker (à valider de votre côté)
+
+```bash
+cp .env.example .env        # puis changer SECRET_KEY et POSTGRES_PASSWORD
+docker compose up --build
+```
+Si ça échoue, les endroits les plus probables sont : `apps/api/Dockerfile` (chemins de copie), l'URL de connexion PostgreSQL, et la migration Alembic sur PostgreSQL (jamais exécutée).
+
+## Avant toute mise en production
+
+1. `ENV=production`, `SECRET_KEY` aléatoire ≥ 32 caractères, `COOKIE_SECURE=true`, HTTPS devant l'application (le démarrage refuse sinon).
+2. Envoi réel des e-mails de réinitialisation.
+3. **Limitation du débit** (connexion, inscription, import) : non implémentée.
+4. **Limites de ressources des calculs** : les analyses s'exécutent dans le processus de l'API, sans délai maximal ni quota mémoire. Prévoir un worker isolé (file de tâches) avant d'accepter des fichiers volumineux.
+5. Validation sur PostgreSQL, test du stockage S3, sauvegardes.
+6. Antivirus / analyse des fichiers importés.
+7. Journal d'audit : les événements sont écrits en base, aucune interface de consultation.
+8. Les modèles ML exportés (joblib/pickle) ne devront **jamais** être rechargés depuis des fichiers fournis par un utilisateur (exécution de code).
+
+## Paiement
+
+Stripe est prévu en premier, mais je n'ai pas pu vérifier si un compte marchand est possible pour une société en Côte d'Ivoire : vérifiez la liste des pays pris en charge. L'abstraction `PaymentProvider` permettra de brancher CinetPay ou Paystack. Aucun paiement n'est actif.
+
+## Structure
+
+```
+apps/api         FastAPI, SQLAlchemy, Alembic, tests
+apps/web         Next.js (App Router), Tailwind
+packages/engine  Moteur scientifique indépendant et testé
+docs/            Architecture
+```
+
+## Prochaines étapes proposées
+
+1. Graphiques de résidus et de diagnostic de régression, interface des analyses statistiques.
+2. Complétion des tests et régressions manquants, post-hoc, tests de puissance.
+3. Worker de calcul isolé + module ML (phase 4).
+4. Assistant IA multi-fournisseurs, puis rapports PDF/Excel/Word.

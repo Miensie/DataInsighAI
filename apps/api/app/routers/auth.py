@@ -1,0 +1,153 @@
+import logging
+from datetime import datetime, timedelta, timezone
+
+from fastapi import APIRouter, Cookie, HTTPException, Response
+from sqlalchemy import delete, select
+
+from ..config import get_settings
+from ..deps import DB, CurrentUser, audit
+from ..models import Dataset, Organization, PasswordResetToken, RefreshToken, User
+from ..schemas import ForgotIn, LoginIn, RegisterIn, ResetIn, UserOut
+from ..security import (create_access_token, hash_password, hash_token, new_opaque_token, verify_password)
+from ..storage import get_storage
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+log = logging.getLogger("datainsight.auth")
+_DUMMY_HASH = hash_password("dummy-password-for-timing")
+
+
+def send_reset_email(email: str, token: str) -> None:
+    """À remplacer par un vrai envoi d'e-mail (SMTP / fournisseur transactionnel) avant la mise en production.
+    En développement uniquement, le lien est écrit dans les logs."""
+    if get_settings().env != "production":
+        log.warning("[DEV] Lien de réinitialisation pour %s : /reset-password?token=%s", email, token)
+
+
+def _set_cookies(resp: Response, db, user: User) -> None:
+    s = get_settings()
+    resp.set_cookie("access_token", create_access_token(user.id), httponly=True, secure=s.cookie_secure,
+                    samesite="lax", max_age=s.access_token_minutes * 60, path="/")
+    raw, hashed = new_opaque_token()
+    db.add(RefreshToken(user_id=user.id, token_hash=hashed,
+                        expires_at=datetime.now(timezone.utc) + timedelta(days=s.refresh_token_days)))
+    resp.set_cookie("refresh_token", raw, httponly=True, secure=s.cookie_secure, samesite="strict",
+                    max_age=s.refresh_token_days * 86400, path=s.refresh_cookie_path)
+
+
+@router.post("/register", response_model=UserOut, status_code=201)
+def register(body: RegisterIn, resp: Response, db: DB):
+    email = body.email.lower()
+    if db.scalar(select(User).where(User.email == email)):
+        raise HTTPException(409, "Un compte existe déjà avec cet e-mail")
+    org = Organization(name=body.organization_name or f"Espace de {body.full_name or email}", plan="FREE")
+    user = User(email=email, password_hash=hash_password(body.password), full_name=body.full_name,
+                role="owner", organization=org)
+    db.add_all([org, user])
+    db.flush()
+    audit(db, "user.registered", user)
+    _set_cookies(resp, db, user)
+    db.commit()
+    return user
+
+
+@router.post("/login", response_model=UserOut)
+def login(body: LoginIn, resp: Response, db: DB):
+    user = db.scalar(select(User).where(User.email == body.email.lower()))
+    ok = verify_password(user.password_hash if user else _DUMMY_HASH, body.password)  # temps constant
+    if not user or not ok:
+        audit(db, "auth.login_failed", None, email=body.email.lower())
+        db.commit()
+        raise HTTPException(401, "Identifiants invalides")
+    audit(db, "auth.login", user)
+    _set_cookies(resp, db, user)
+    db.commit()
+    return user
+
+
+@router.post("/refresh", response_model=UserOut)
+def refresh(resp: Response, db: DB, refresh_token: str | None = Cookie(default=None)):
+    if not refresh_token:
+        raise HTTPException(401, "Session expirée")
+    rt = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == hash_token(refresh_token)))
+    if not rt:
+        raise HTTPException(401, "Session expirée")
+    if rt.revoked:  # réutilisation d'un jeton déjà tourné : on suspecte un vol -> tout révoquer
+        for t in db.scalars(select(RefreshToken).where(RefreshToken.user_id == rt.user_id)):
+            t.revoked = True
+        db.commit()
+        raise HTTPException(401, "Session expirée")
+    exp = rt.expires_at if rt.expires_at.tzinfo else rt.expires_at.replace(tzinfo=timezone.utc)
+    if exp < datetime.now(timezone.utc):
+        raise HTTPException(401, "Session expirée")
+    rt.revoked = True
+    user = db.get(User, rt.user_id)
+    _set_cookies(resp, db, user)
+    db.commit()
+    return user
+
+
+@router.post("/logout", status_code=204)
+def logout(resp: Response, db: DB, refresh_token: str | None = Cookie(default=None)):
+    if refresh_token:
+        rt = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == hash_token(refresh_token)))
+        if rt:
+            rt.revoked = True
+            db.commit()
+    resp.delete_cookie("access_token", path="/")
+    resp.delete_cookie("refresh_token", path=get_settings().refresh_cookie_path)
+
+
+@router.get("/me", response_model=UserOut)
+def me(user: CurrentUser):
+    return user
+
+
+@router.post("/forgot-password")
+def forgot_password(body: ForgotIn, db: DB):
+    user = db.scalar(select(User).where(User.email == body.email.lower()))
+    if user:
+        raw, hashed = new_opaque_token()
+        db.add(PasswordResetToken(user_id=user.id, token_hash=hashed,
+                                  expires_at=datetime.now(timezone.utc) + timedelta(hours=1)))
+        audit(db, "auth.reset_requested", user)
+        db.commit()
+        send_reset_email(user.email, raw)
+    return {"message": "Si un compte existe, un e-mail de réinitialisation a été envoyé."}  # réponse identique
+
+
+@router.post("/reset-password")
+def reset_password(body: ResetIn, db: DB):
+    t = db.scalar(select(PasswordResetToken).where(PasswordResetToken.token_hash == hash_token(body.token)))
+    if t:
+        exp = t.expires_at if t.expires_at.tzinfo else t.expires_at.replace(tzinfo=timezone.utc)
+    if not t or t.used or exp < datetime.now(timezone.utc):
+        raise HTTPException(400, "Lien invalide ou expiré")
+    user = db.get(User, t.user_id)
+    user.password_hash = hash_password(body.new_password)
+    t.used = True
+    for rt in db.scalars(select(RefreshToken).where(RefreshToken.user_id == user.id)):
+        rt.revoked = True
+    audit(db, "auth.password_reset", user)
+    db.commit()
+    return {"message": "Mot de passe mis à jour"}
+
+
+@router.post("/delete-account", status_code=204)
+def delete_account(body: LoginIn, user: CurrentUser, db: DB, resp: Response):
+    """Suppression effective de l'organisation : fichiers, jeux de données, analyses, utilisateurs."""
+    if user.role != "owner" or body.email.lower() != user.email or not verify_password(user.password_hash, body.password):
+        raise HTTPException(403, "Confirmation invalide")
+    org = db.get(Organization, user.organization_id)
+    storage = get_storage()
+    for ds in db.scalars(select(Dataset).where(Dataset.organization_id == org.id)):
+        storage.delete(ds.storage_key)
+    uids = [u.id for u in org.users]
+    db.execute(delete(RefreshToken).where(RefreshToken.user_id.in_(uids)))
+    db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id.in_(uids)))
+    from ..models import AuditLog
+    db.execute(delete(AuditLog).where(AuditLog.organization_id == org.id))
+    db.delete(org)
+    audit(db, "account.deleted", None)  # trace anonyme, sans identifiant
+    db.commit()
+    resp.delete_cookie("access_token", path="/")
+    resp.delete_cookie("refresh_token", path=get_settings().refresh_cookie_path)
