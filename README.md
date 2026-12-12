@@ -1,4 +1,4 @@
-# DataInsight AI — Phases 1 à 3 partielles (v0.2.0)
+# DataInsight AI — Phases 1 à 3 partielles (v0.3.0)
 
 Plateforme SaaS d'analyse de données : « De vos données brutes aux décisions intelligentes. »
 
@@ -20,12 +20,13 @@ Légende : ✅ implémenté et testé · 🟡 implémenté, non vérifié compl�
 | Profilage (types, manquants, doublons, aberrants IQR, constantes, formats incohérents) | ✅ | |
 | Transformations traçables et annulables | ✅ | 9 opérations (doublons, manquants, imputation, standardisation, min-max, conversion de type, renommage, filtre par plage, **variable calculée** via liste blanche de fonctions — jamais d'évaluation de texte libre). Données d'origine jamais modifiées. Interface de préparation dans le Data Explorer (🟡 non vérifiée visuellement) |
 | Statistiques descriptives, corrélations | ✅ | Pearson/Spearman/Kendall |
-| Tests : t (Student/Welch), t apparié, ANOVA 1 facteur, Mann-Whitney, Kruskal-Wallis, khi-deux, Shapiro-Wilk, Levene | ✅ | Hypothèses, ddl, p-value, taille d'effet, décision, interprétation, vérification des conditions |
-| ANOVA multi-facteurs / mesures répétées, Wilcoxon, Friedman, Kolmogorov-Smirnov, Bartlett, post-hoc | ⛔ | |
+| Tests : t (Student/Welch), t apparié, ANOVA 1 facteur, post-hoc de Tukey, Mann-Whitney, Wilcoxon, Kruskal-Wallis, khi-deux, Shapiro-Wilk, Levene, Bartlett | ✅ | Hypothèses, ddl, p-value, taille d'effet, décision, interprétation, vérification des conditions |
+| ANOVA multi-facteurs / mesures répétées, Friedman, Kolmogorov-Smirnov (Lilliefors), ANOVA de Welch, post-hoc non paramétriques | ⛔ | |
 | Régression linéaire multiple (R², R² aj., RMSE, MAE, MSE, MAPE, IC, VIF, Durbin-Watson, Breusch-Pagan, Cook) | ✅ | |
 | Régression logistique (odds ratios, IC, pseudo-R²) | ✅ | Évaluation prédictive (ROC, etc.) : ⛔ |
 | Intervalles de prédiction | 🟡 | Fonction `predict_linear` testée dans le moteur, non exposée par l'API |
 | Polynomiale, Ridge, Lasso, Elastic Net | ⛔ | |
+| Panneau « Analyses statistiques » (15 analyses, résultats structurés : hypothèses, conditions, décision, taille d'effet, diagnostics, graphique des résidus ; historique, relance, suppression) | 🟡 | Offres : les analyses non incluses sont grisées. Rendu visuel non vérifié |
 | Frontend : landing, connexion, tableau de bord, projets, Data Explorer (import par glisser-déposer, profil, aperçu, descriptives) | 🟡 | Compilation TypeScript OK et parcours vérifié par requêtes HTTP via le proxy ; **pas de tests automatisés d'interface**, non vérifié visuellement ni sur mobile |
 | Graphiques : histogramme, barres, boîte à moustaches, nuage de points, matrice de corrélation | 🟡 | Données calculées par le moteur (✅ testé, recoupé avec pandas), **rendu non vérifié visuellement** (aucun navigateur disponible à la livraison). Export SVG/PNG codé, jamais essayé. Titre modifiable ; zoom, légende configurable, courbes ROC/calibration, ACP, violin, secteurs, export PDF, tableaux de bord personnalisés : ⛔ |
 | Machine Learning, multivarié, plans d'expériences, chimiométrie | ⛔ | Phases 4+ |
@@ -36,32 +37,41 @@ Légende : ✅ implémenté et testé · 🟡 implémenté, non vérifié compl�
 
 ## Tests réalisés
 
-- Moteur : 23 tests. Valeurs calculées à la main (variance, ANOVA F = 27, d de Cohen), comparaisons avec SciPy et NumPy `lstsq`, vérification de la reproductibilité.
-- API : 21 tests (auth, CSRF, rotation, isolation, quotas, import, transformations, graphiques, suppression effective).
+- Moteur : 25 tests. Valeurs calculées à la main (variance, ANOVA F = 27, d de Cohen), comparaisons avec SciPy et NumPy `lstsq`, vérification de la reproductibilité.
+- API : 22 tests (auth, CSRF, rotation, isolation, quotas, import, transformations, graphiques, suppression effective).
+- Interface : les 15 types de résultats (tests, régressions, descriptives, corrélations) sont rendus côté serveur à partir de **vrais résultats du moteur** sans erreur ; l'apparence réelle dans un navigateur n'a pas été vérifiée.
 - Parcours de bout en bout : API + Next.js démarrés, inscription → projet → import CSV → transformation → analyse via le proxy `/api`.
 
 ## Lancer en local (sans Docker)
 
 Prérequis : Python ≥ 3.11, Node ≥ 20.
 
+**Windows (PowerShell)**
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e .\packages\engine -e ".\apps\api[dev]"
+
+# API : créer apps\api\.env contenant la ligne  REFRESH_COOKIE_PATH=/api/auth
+cd apps\api
+python -m uvicorn app.main:app --reload --port 8000
+
+# Frontend (autre terminal)
+cd apps\web
+npm install
+npm run dev          # http://localhost:3000
+```
+
+**Linux / macOS**
 ```bash
 python -m venv .venv && source .venv/bin/activate
 python -m pip install -e packages/engine -e "apps/api[dev]"
-
-# API (SQLite par défaut)
-cd apps/api
-export REFRESH_COOKIE_PATH=/api/auth
-uvicorn app.main:app --reload --port 8000
-
-# Frontend (autre terminal)
-cd apps/web && npm install && npm run dev      # http://localhost:3000
+cd apps/api && echo "REFRESH_COOKIE_PATH=/api/auth" > .env
+python -m uvicorn app.main:app --reload --port 8000
+# autre terminal : cd apps/web && npm install && npm run dev
 ```
 
-Tests :
-```bash
-cd packages/engine && python -m pytest
-cd apps/api && python -m pytest
-```
+Tests : `python -m pytest` dans `packages/engine`, puis dans `apps/api`.
 
 ## Avec Docker (à valider de votre côté)
 
@@ -82,6 +92,25 @@ Si ça échoue, les endroits les plus probables sont : `apps/api/Dockerfile` (ch
 7. Journal d'audit : les événements sont écrits en base, aucune interface de consultation.
 8. Les modèles ML exportés (joblib/pickle) ne devront **jamais** être rechargés depuis des fichiers fournis par un utilisateur (exécution de code).
 
+## Déploiement du frontend sur Cloudflare (Workers)
+
+Le frontend est compatible avec la méthode « vinext » recommandée par Cloudflare (vérifiée avec `npx vinext check` : 100 % compatible ; build Cloudflare réussi). **vinext est signalé en bêta par Cloudflare** : vérifie sa documentation actuelle.
+
+Dans Cloudflare (Workers Builds) :
+
+| Champ | Valeur |
+|---|---|
+| Répertoire racine (*Root directory*) | `apps/web` |
+| Commande de build | *(vide)* — la commande de déploiement construit elle-même |
+| Commande de déploiement | `npm run deploy:vinext` |
+| Variable de build `API_URL` | URL HTTPS publique de l'API (ex. `https://api.mondomaine.com`) |
+
+Remarques :
+- `API_URL` est **intégrée au build** : si l'adresse de l'API change, il faut redéployer.
+- **Sans API hébergée et joignable, la page d'accueil s'affiche mais la connexion échoue.** L'API (FastAPI + PostgreSQL) doit être hébergée ailleurs : je n'ai pas vérifié que ses dépendances scientifiques (pandas, SciPy, Statsmodels) fonctionnent sur Cloudflare.
+- Pas de build Docker du frontend : `NEXT_OUTPUT=standalone` y est défini ; sur Cloudflare cette option doit rester absente.
+- À vérifier au premier essai : que les cookies de connexion traversent bien le proxy `/api`.
+
 ## Paiement
 
 Stripe est prévu en premier, mais je n'ai pas pu vérifier si un compte marchand est possible pour une société en Côte d'Ivoire : vérifiez la liste des pays pris en charge. L'abstraction `PaymentProvider` permettra de brancher CinetPay ou Paystack. Aucun paiement n'est actif.
@@ -97,7 +126,7 @@ docs/            Architecture
 
 ## Prochaines étapes proposées
 
-1. Graphiques de résidus et de diagnostic de régression, interface des analyses statistiques.
-2. Complétion des tests et régressions manquants, post-hoc, tests de puissance.
+1. Régressions polynomiale, Ridge, Lasso, Elastic Net ; ANOVA multi-facteurs ; Q-Q plot des résidus.
+2. Rapports PDF/Excel (les analyses sont déjà stockées avec leurs paramètres et la version du moteur).
 3. Worker de calcul isolé + module ML (phase 4).
 4. Assistant IA multi-fournisseurs, puis rapports PDF/Excel/Word.

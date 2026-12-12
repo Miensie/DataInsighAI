@@ -6,6 +6,7 @@ COPY . .
 # Les rewrites Next.js sont figées à la construction : API_URL doit être connue ici.
 ARG API_URL=http://api:8000
 ENV API_URL=$API_URL
+ENV NEXT_OUTPUT=standalone
 RUN npm run build
 
 FROM node:22-slim
