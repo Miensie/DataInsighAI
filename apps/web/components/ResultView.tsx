@@ -1,4 +1,5 @@
 "use client";
+import { CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
 import ChartView from "@/components/Charts";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -57,6 +58,8 @@ function TestResult({ r }: { r: any }) {
       )}
       {r.groups && <Table head={["Groupe", "n", "Moyenne / médiane", "Écart-type"]}
         rows={Object.entries<any>(r.groups).map(([g, v]) => [g, v.n, fmt(v.mean ?? v.median), fmt(v.std)])} />}
+      {r.measures && <Table head={["Condition", "Médiane", "Rang moyen"]}
+        rows={Object.entries<any>(r.measures).map(([c, v]) => [c, fmt(v.median), fmt(v.mean_rank, 3)])} />}
       {r.pairs && <Table head={["Paire", "Différence de moyennes", "IC", "p ajustée", ""]}
         rows={r.pairs.map((p: any) => [`${p.group_a} vs ${p.group_b}`, fmt(p.mean_diff), `[${fmt(p.ci_lower, 3)} ; ${fmt(p.ci_upper, 3)}]`, fmtP(p.p_value), p.significant ? "✓ significative" : ""])} />}
       {r.ci_difference && <p className="text-sm">Différence de moyennes : <strong>{fmt(r.mean_difference)}</strong>, IC {Math.round(r.ci_difference.level * 100)} % [{fmt(r.ci_difference.lower)} ; {fmt(r.ci_difference.upper)}]</p>}
@@ -111,12 +114,101 @@ function Logistic({ r }: { r: any }) {
   );
 }
 
+function AnovaTwoWay({ r }: { r: any }) {
+  return (
+    <div className="space-y-4">
+      <h3 className="text-lg font-semibold text-night">{r.test}</h3>
+      <p className="text-sm text-gray-600">n = {r.n}{r.n_dropped_missing ? ` (${r.n_dropped_missing} ligne(s) ignorée(s) : valeurs manquantes)` : ""} · plan {r.balanced ? "équilibré" : "déséquilibré"}</p>
+      <Table head={["Effet", "Somme des carrés", "ddl", "F", "p", "η² partiel", ""]}
+        rows={[...r.effects.map((e: any) => [e.effect, fmt(e.ss), fmt(e.df), fmt(e.f), fmtP(e.p_value), fmt(e.partial_eta2, 3), e.significant ? "✓ significatif" : ""]),
+               ["Résidus", fmt(r.residual.ss), fmt(r.residual.df), "", "", "", ""]]} />
+      <Table head={["Facteur A", "Facteur B", "n", "Moyenne", "Écart-type"]}
+        rows={r.cells.map((c: any) => [c.a, c.b, c.n, fmt(c.mean), fmt(c.std)])} />
+      <Assumptions a={r.assumptions} />
+      {r.warning && <Warn items={[r.warning]} />}
+      {r.conditions && <details className="text-sm"><summary className="cursor-pointer font-medium">Conditions d&apos;application</summary><ul className="mt-1 list-disc pl-5 text-gray-700">{r.conditions.map((c: string) => <li key={c}>{c}</li>)}</ul></details>}
+      <p className="rounded-lg bg-blue-50 p-3 text-sm text-night">{r.interpretation}</p>
+    </div>
+  );
+}
+
+function FitChart({ c, xLabel, yLabel }: { c: any; xLabel: string; yLabel: string }) {
+  const line = c.x.map((x: number, i: number) => ({ x, fit: c.fit[i], lo: c.ci_lower[i], hi: c.ci_upper[i] }));
+  const pts = c.points.x.map((x: number, i: number) => ({ x, y: c.points.y[i] }));
+  return (
+    <figure>
+      <figcaption className="mb-2 font-medium">Courbe ajustée et intervalle de confiance {Math.round(c.confidence * 100)} % de la moyenne</figcaption>
+      <div className="h-80 w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <ComposedChart margin={{ left: 8, bottom: 16 }}>
+            <CartesianGrid strokeDasharray="3 3" />
+            <XAxis type="number" dataKey="x" domain={["auto", "auto"]} label={{ value: xLabel, position: "insideBottom", offset: -8 }} />
+            <YAxis type="number" domain={["auto", "auto"]} label={{ value: yLabel, angle: -90, position: "insideLeft" }} />
+            <Tooltip />
+            <Legend verticalAlign="top" />
+            <Scatter name="Observations" data={pts} dataKey="y" fill="#2f6bff" fillOpacity={0.5} isAnimationActive={false} />
+            <Line name="Courbe ajustée" data={line} dataKey="fit" stroke="#111827" dot={false} strokeWidth={2} isAnimationActive={false} />
+            <Line name="IC (bas)" data={line} dataKey="lo" stroke="#f59e0b" strokeDasharray="4 3" dot={false} isAnimationActive={false} />
+            <Line name="IC (haut)" data={line} dataKey="hi" stroke="#f59e0b" strokeDasharray="4 3" dot={false} isAnimationActive={false} />
+          </ComposedChart>
+        </ResponsiveContainer>
+      </div>
+    </figure>
+  );
+}
+
+function Polynomial({ r }: { r: any }) {
+  return (
+    <div className="space-y-4">
+      <Regression r={r} />
+      {r.curve && <FitChart c={r.curve} xLabel={r.polynomial.feature} yLabel={r.polynomial.target} />}
+      <p className="text-xs text-gray-500">x est centré sur sa moyenne ({fmt(r.polynomial.centered_on)}) avant le calcul des puissances : les coefficients se lisent par rapport à cette valeur.</p>
+    </div>
+  );
+}
+
+function Regularized({ r }: { r: any }) {
+  const maxAbs = Math.max(...r.coefficients.map((c: any) => Math.abs(c.coef_standardized)), 1e-12);
+  return (
+    <div className="space-y-4">
+      <h3 className="text-lg font-semibold text-night">{r.model}</h3>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {[["n", r.n], ["Variables (après codage)", r.n_features], ["Variables retenues", `${r.n_nonzero} / ${r.n_features}`], ["Pénalité α", fmt(r.alpha, 3)],
+          ...(r.l1_ratio != null ? [["Part L1 (l1_ratio)", fmt(r.l1_ratio, 3)]] : []),
+          ["R² (entraînement)", fmt(r.r2_train)], ["RMSE (entraînement)", fmt(r.rmse_train)], ["RMSE (validation croisée)", fmt(r.cv_rmse)], ["R² validation croisée (approx.)", fmt(r.cv_r2_approx)]].map(([k, v]) => (
+          <div key={String(k)} className="rounded-lg bg-surface p-3"><div className="text-xs text-gray-500">{k}</div><div className="font-medium">{v}</div></div>
+        ))}
+      </div>
+      <div>
+        <h4 className="mb-2 text-sm font-medium">Coefficients standardisés (comparables entre variables)</h4>
+        <div className="space-y-1">
+          {r.coefficients.map((c: any) => (
+            <div key={c.term} className="grid grid-cols-[180px_1fr_70px] items-center gap-3 text-sm">
+              <span className="truncate" title={c.term}>{c.term}</span>
+              <div className="h-2 rounded bg-gray-100"><div className="h-2 rounded" style={{ width: `${Math.round((100 * Math.abs(c.coef_standardized)) / maxAbs)}%`, background: c.coef_standardized >= 0 ? "#2f6bff" : "#f59e0b" }} /></div>
+              <span className="text-right tabular-nums">{fmt(c.coef_standardized, 3)}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-1 text-xs text-gray-500">Bleu = effet positif, orange = effet négatif.</p>
+      </div>
+      <Table head={["Terme", "Coef. standardisé", "Coef. (échelle d'origine)", "Retenue"]}
+        rows={[...r.coefficients.map((c: any) => [c.term, fmt(c.coef_standardized), fmt(c.coef_original), c.selected ? "✓" : "— (nul)"]), ["Constante", "", fmt(r.intercept), ""]]} />
+      <Warn items={r.warnings} />
+      <ul className="list-disc space-y-1 pl-5 text-xs text-gray-500">{r.notes?.map((n: string) => <li key={n}>{n}</li>)}</ul>
+    </div>
+  );
+}
+
 export default function ResultView({ kind, result }: { kind: string; result: any }) {
   if (kind === "descriptive")
     return <Table head={["Variable", "n", "Moyenne", "Médiane", "Écart-type", "CV", "Min", "Max", "Asymétrie", "IC 95 % moyenne"]}
       rows={Object.entries<any>(result).map(([k, v]) => [k, v.n, fmt(v.mean), fmt(v.median), fmt(v.std), fmt(v.cv, 3), fmt(v.min), fmt(v.max), fmt(v.skewness, 3), v.ci_mean ? `[${fmt(v.ci_mean.lower, 4)} ; ${fmt(v.ci_mean.upper, 4)}]` : "—"])} />;
   if (kind === "correlation") return <ChartView kind="heatmap" data={result} title={`Matrice de corrélation (${result.method})`} />;
   if (kind === "linear_regression") return <Regression r={result} />;
+  if (kind === "polynomial_regression") return <Polynomial r={result} />;
+  if (kind === "regularized_regression") return <Regularized r={result} />;
+  if (kind === "anova_twoway") return <AnovaTwoWay r={result} />;
   if (kind === "logistic_regression") return <Logistic r={result} />;
   return <TestResult r={result} />;
 }

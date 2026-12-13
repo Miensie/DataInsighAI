@@ -67,6 +67,39 @@ class MLParams(_P):
     cv_folds: int = Field(3, ge=2, le=10)
 
 
+class TwoWayParams(_P):
+    value: str
+    factor_a: str
+    factor_b: str
+    alpha: float = Field(0.05, gt=0, lt=1)
+
+
+class FriedmanParams(_P):
+    columns: list[str] = Field(min_length=3, max_length=30)
+    alpha: float = Field(0.05, gt=0, lt=1)
+
+
+class PolynomialParams(_P):
+    target: str
+    feature: str
+    degree: int = Field(2, ge=2, le=5)
+    confidence: float = Field(0.95, gt=0.5, lt=1)
+
+
+class RegularizedParams(_P):
+    target: str
+    features: list[str] = Field(min_length=1, max_length=100)
+    method: str = "ridge"
+    cv_folds: int = Field(5, ge=3, le=10)
+    random_state: int = Field(42, ge=0, le=2147483647)
+
+
+def _lilliefors(df, p: NormalityParams):
+    if p.column not in df.columns:
+        raise H.AnalysisInputError(f"Colonne introuvable : {p.column}")
+    return H.normality_lilliefors(df[p.column], p.alpha)
+
+
 def _normality(df, p: NormalityParams):
     if p.column not in df.columns:
         raise H.AnalysisInputError(f"Colonne introuvable : {p.column}")
@@ -96,6 +129,12 @@ REGISTRY: dict[str, tuple[type[_P], Callable[[pd.DataFrame, Any], dict]]] = {
     "bartlett": (GroupTestParams, lambda df, p: H.bartlett(df, p.value, p.group, p.alpha)),
     "levene": (GroupTestParams, lambda df, p: H.levene_groups(df, p.value, p.group, p.alpha)),
     "tukey_hsd": (GroupTestParams, lambda df, p: H.tukey_hsd(df, p.value, p.group, p.alpha)),
+    "welch_anova": (GroupTestParams, lambda df, p: H.anova_welch(df, p.value, p.group, p.alpha)),
+    "anova_twoway": (TwoWayParams, lambda df, p: H.anova_twoway(df, p.value, p.factor_a, p.factor_b, p.alpha)),
+    "friedman": (FriedmanParams, lambda df, p: H.friedman_test(df, p.columns, p.alpha)),
+    "lilliefors": (NormalityParams, _lilliefors),
+    "polynomial_regression": (PolynomialParams, lambda df, p: _downsample_residuals(regression.polynomial_regression(df, p.target, p.feature, p.degree, p.confidence))),
+    "regularized_regression": (RegularizedParams, lambda df, p: regression.regularized_regression(df, p.target, p.features, p.method, p.cv_folds, p.random_state)),
     "chi2": (Chi2Params, lambda df, p: H.chi2_independence(df, p.col_a, p.col_b, p.alpha)),
     "linear_regression": (RegressionParams, lambda df, p: _downsample_residuals(regression.linear_regression(df, p.target, p.features, p.confidence))),
     "logistic_regression": (RegressionParams, lambda df, p: regression.logistic_regression(df, p.target, p.features, p.confidence)),

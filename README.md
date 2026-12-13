@@ -20,13 +20,13 @@ Légende : ✅ implémenté et testé · 🟡 implémenté, non vérifié compl�
 | Profilage (types, manquants, doublons, aberrants IQR, constantes, formats incohérents) | ✅ | |
 | Transformations traçables et annulables | ✅ | 9 opérations (doublons, manquants, imputation, standardisation, min-max, conversion de type, renommage, filtre par plage, **variable calculée** via liste blanche de fonctions — jamais d'évaluation de texte libre). Données d'origine jamais modifiées. Interface de préparation dans le Data Explorer (🟡 non vérifiée visuellement) |
 | Statistiques descriptives, corrélations | ✅ | Pearson/Spearman/Kendall |
-| Tests : t (Student/Welch), t apparié, ANOVA 1 facteur, post-hoc de Tukey, Mann-Whitney, Wilcoxon, Kruskal-Wallis, khi-deux, Shapiro-Wilk, Levene, Bartlett | ✅ | Hypothèses, ddl, p-value, taille d'effet, décision, interprétation, vérification des conditions |
-| ANOVA multi-facteurs / mesures répétées, Friedman, Kolmogorov-Smirnov (Lilliefors), ANOVA de Welch, post-hoc non paramétriques | ⛔ | |
+| Tests : t (Student/Welch), t apparié, ANOVA 1 facteur, post-hoc de Tukey, ANOVA de Welch, ANOVA à deux facteurs (avec interaction), Mann-Whitney, Wilcoxon, Kruskal-Wallis, Friedman, khi-deux, Shapiro-Wilk, Kolmogorov-Smirnov (Lilliefors), Levene, Bartlett | ✅ | Hypothèses, ddl, p-value, taille d'effet, décision, interprétation, vérification des conditions |
+| ANOVA à mesures répétées (avec sphéricité), ANOVA à plus de 2 facteurs, post-hoc de Games-Howell, post-hoc non paramétriques, tests de puissance | ⛔ | |
 | Régression linéaire multiple (R², R² aj., RMSE, MAE, MSE, MAPE, IC, VIF, Durbin-Watson, Breusch-Pagan, Cook) | ✅ | |
 | Régression logistique (odds ratios, IC, pseudo-R²) | ✅ | Évaluation prédictive (ROC, etc.) : ⛔ |
 | Intervalles de prédiction | 🟡 | Fonction `predict_linear` testée dans le moteur, non exposée par l'API |
-| Polynomiale, Ridge, Lasso, Elastic Net | ⛔ | |
-| Panneau « Analyses statistiques » (15 analyses, résultats structurés : hypothèses, conditions, décision, taille d'effet, diagnostics, graphique des résidus ; historique, relance, suppression) | 🟡 | Offres : les analyses non incluses sont grisées. Rendu visuel non vérifié |
+| Régression polynomiale (degré 2 à 5, 1 variable), Ridge, Lasso, Elastic Net (hyperparamètres par validation croisée, coefficients standardisés) | ✅ | Pas de p-values pour les modèles pénalisés (inférence classique non valide). Polynomiale : l'affichage de la courbe est vérifié dans un DOM simulé, pas dans un vrai navigateur |
+| Espace « Analyse statistique » (page dédiée + panneau du Data Explorer) : 21 analyses, résultats structurés (hypothèses, conditions, décision, taille d'effet, diagnostics, graphiques), historique, relance, suppression | 🟡 | Offres : les analyses non incluses sont grisées. Rendu visuel non vérifié dans un navigateur |
 | Frontend : landing, connexion, tableau de bord, projets, Data Explorer (import par glisser-déposer, profil, aperçu, descriptives) | 🟡 | Compilation TypeScript OK et parcours vérifié par requêtes HTTP via le proxy ; **pas de tests automatisés d'interface**, non vérifié visuellement ni sur mobile |
 | Graphiques : histogramme, barres, boîte à moustaches, nuage de points, matrice de corrélation | 🟡 | Données calculées par le moteur (✅ testé, recoupé avec pandas), **rendu non vérifié visuellement** (aucun navigateur disponible à la livraison). Export SVG/PNG codé, jamais essayé. Titre modifiable ; zoom, légende configurable, courbes ROC/calibration, ACP, violin, secteurs, export PDF, tableaux de bord personnalisés : ⛔ |
 | Machine Learning supervisé | 🟡 | Régression linéaire, Random Forest et arbres ; classification logistique, Random Forest et arbres ; comparaison sans sélection automatique, split test tenu à l'écart, validation croisée (2–10 plis), imputation des variables explicatives, métriques et importance des variables. Le déploiement Docker utilise Python 3.12. |
@@ -38,8 +38,8 @@ Légende : ✅ implémenté et testé · 🟡 implémenté, non vérifié compl�
 
 ## Tests réalisés
 
-- Moteur : 25 tests. Valeurs calculées à la main (variance, ANOVA F = 27, d de Cohen), comparaisons avec SciPy et NumPy `lstsq`, vérification de la reproductibilité.
-- API : 22 tests (auth, CSRF, rotation, isolation, quotas, import, transformations, graphiques, suppression effective).
+- Moteur : 38 tests. Valeurs calculées à la main (variance, ANOVA à 1 et 2 facteurs, Friedman, Lilliefors, d de Cohen), recoupements avec SciPy, Statsmodels, NumPy (`lstsq`, `polyfit`), propriétés mathématiques (ridge ne peut pas augmenter la norme des coefficients), reproductibilité.
+- API : 24 tests (auth, CSRF, rotation, isolation, quotas, import, transformations, graphiques, analyses statistiques, suppression effective).
 - Interface : les 15 types de résultats (tests, régressions, descriptives, corrélations) sont rendus côté serveur à partir de **vrais résultats du moteur** sans erreur ; l'apparence réelle dans un navigateur n'a pas été vérifiée.
 - Parcours de bout en bout : API + Next.js démarrés, inscription → projet → import CSV → transformation → analyse via le proxy `/api`.
 
@@ -128,7 +128,7 @@ docs/            Architecture
 ## Prochaines étapes proposées
 
 1. Prédictions sur nouvelles observations, persistance et export sûrs des modèles.
-2. Régressions polynomiale, Ridge, Lasso, Elastic Net ; ANOVA multi-facteurs ; Q-Q plot des résidus.
+2. ANOVA à mesures répétées, post-hoc de Games-Howell ; Q-Q plot des résidus ; analyse de puissance.
 3. Rapports PDF/Excel (les analyses sont déjà stockées avec leurs paramètres et la version du moteur).
 4. Worker de calcul isolé + Assistant IA multi-fournisseurs, puis rapports PDF/Excel/Word.
 

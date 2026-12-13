@@ -133,3 +133,110 @@ def predict_linear(df_train: pd.DataFrame, target: str, features: list[str], new
     frame = res.get_prediction(sm.add_constant(Xn, has_constant="add")).summary_frame(alpha=alpha)
     return [{"prediction": float(r["mean"]), "ci_lower": float(r["mean_ci_lower"]), "ci_upper": float(r["mean_ci_upper"]),
              "pi_lower": float(r["obs_ci_lower"]), "pi_upper": float(r["obs_ci_upper"])} for _, r in frame.iterrows()]
+
+
+def polynomial_regression(df: pd.DataFrame, target: str, feature: str, degree: int = 2, confidence: float = 0.95) -> dict[str, Any]:
+    """Régression polynomiale à une variable. x est centré sur sa moyenne avant d'élever aux puissances
+    (réduit la colinéarité artificielle entre x, x², x³ ; le coefficient du terme de plus haut degré est inchangé)."""
+    if not 2 <= degree <= 5:
+        raise AnalysisInputError("Le degré doit être compris entre 2 et 5.")
+    if feature == target:
+        raise AnalysisInputError("La variable explicative et la cible doivent être différentes.")
+    for c in (feature, target):
+        if c not in df.columns:
+            raise AnalysisInputError(f"Colonne introuvable : {c}")
+        if not pd.api.types.is_numeric_dtype(df[c]):
+            raise AnalysisInputError(f"La variable « {c} » doit être numérique.")
+    sub = df[[feature, target]].dropna().astype(float)
+    if sub[feature].nunique() <= degree:
+        raise AnalysisInputError(f"Il faut plus de {degree} valeurs distinctes de « {feature} » pour un polynôme de degré {degree}.")
+    mean_x = float(sub[feature].mean())
+    xc = sub[feature] - mean_x
+    names = [f"{feature} (centré)"] + [f"{feature} (centré)^{k}" for k in range(2, degree + 1)]
+    design = pd.DataFrame({names[k - 1]: xc**k for k in range(1, degree + 1)})
+    work = design.assign(__y__=sub[target].to_numpy())
+    res = linear_regression(work, "__y__", names, confidence)
+    res["model"] = f"Régression polynomiale (degré {degree})"
+    res["n_dropped_missing"] = int(len(df) - len(sub))
+    res["polynomial"] = {"feature": feature, "target": target, "degree": degree, "centered_on": mean_x}
+
+    ols = sm.OLS(sub[target].to_numpy(), sm.add_constant(design, has_constant="add")).fit()
+    grid = np.linspace(float(sub[feature].min()), float(sub[feature].max()), 100)
+    gx = grid - mean_x
+    gdesign = pd.DataFrame({names[k - 1]: gx**k for k in range(1, degree + 1)})
+    fr = ols.get_prediction(sm.add_constant(gdesign, has_constant="add")).summary_frame(alpha=1 - confidence)
+    idx = np.linspace(0, len(sub) - 1, min(len(sub), 2000)).astype(int)
+    res["curve"] = {"x": grid.tolist(), "fit": fr["mean"].tolist(), "ci_lower": fr["mean_ci_lower"].tolist(),
+                    "ci_upper": fr["mean_ci_upper"].tolist(), "confidence": confidence,
+                    "points": {"x": sub[feature].to_numpy()[idx].tolist(), "y": sub[target].to_numpy()[idx].tolist()}}
+    res["warnings"] = list(res["warnings"]) + [
+        "Ne pas extrapoler hors de l'intervalle observé : un polynôme diverge rapidement.",
+        *(["Degré ≥ 4 : risque élevé de surajustement ; comparer avec un degré plus faible."] if degree >= 4 else []),
+    ]
+    return res
+
+
+def regularized_regression(df: pd.DataFrame, target: str, features: list[str], method: str = "ridge",
+                           cv_folds: int = 5, random_state: int = 42) -> dict[str, Any]:
+    """Ridge, Lasso ou Elastic Net. Variables standardisées ; hyperparamètres choisis par validation croisée."""
+    from sklearn.linear_model import ElasticNetCV, LassoCV, Ridge
+    from sklearn.model_selection import GridSearchCV, KFold
+    from sklearn.preprocessing import StandardScaler
+
+    if method not in {"ridge", "lasso", "elastic_net"}:
+        raise AnalysisInputError("Méthode inconnue (ridge, lasso ou elastic_net).")
+    if not 3 <= cv_folds <= 10:
+        raise AnalysisInputError("Le nombre de plis doit être compris entre 3 et 10.")
+    y, X, n_dropped = _design(df, target, features)
+    if not pd.api.types.is_numeric_dtype(y):
+        raise AnalysisInputError("La variable cible doit être numérique.")
+    y = y.astype(float)
+    n, p = X.shape
+    if n < max(10, 2 * cv_folds):
+        raise AnalysisInputError(f"Observations insuffisantes ({n}) pour {cv_folds} plis.")
+    if (X.std(ddof=0) == 0).any():
+        raise AnalysisInputError("Une variable explicative est constante.")
+    if y.std(ddof=0) == 0:
+        raise AnalysisInputError("La variable cible est constante.")
+
+    scaler = StandardScaler().fit(X)
+    Xs = scaler.transform(X)
+    cv = KFold(n_splits=cv_folds, shuffle=True, random_state=random_state)
+    l1_ratio = None
+    if method == "ridge":
+        gs = GridSearchCV(Ridge(), {"alpha": np.logspace(-3, 3, 50)}, cv=cv, scoring="neg_mean_squared_error").fit(Xs, y)
+        model, alpha, cv_mse = gs.best_estimator_, float(gs.best_params_["alpha"]), float(-gs.best_score_)
+    elif method == "lasso":
+        model = LassoCV(cv=cv, random_state=random_state, max_iter=20000).fit(Xs, y)
+        alpha, cv_mse = float(model.alpha_), float(model.mse_path_.mean(axis=-1).min())
+    else:
+        model = ElasticNetCV(l1_ratio=[0.1, 0.5, 0.7, 0.9, 0.95, 0.99, 1.0], cv=cv, random_state=random_state,
+                             max_iter=20000).fit(Xs, y)
+        alpha, l1_ratio, cv_mse = float(model.alpha_), float(model.l1_ratio_), float(model.mse_path_.mean(axis=-1).min())
+
+    coef_std = np.asarray(model.coef_, dtype=float)
+    coef_orig = coef_std / scaler.scale_
+    intercept = float(model.intercept_ - np.sum(coef_std * scaler.mean_ / scaler.scale_))
+    pred = Xs @ coef_std + model.intercept_
+    resid = y.to_numpy() - pred
+    var_y = float(np.var(y.to_numpy()))
+    nonzero = int(np.sum(np.abs(coef_std) > 1e-12))
+    warnings = []
+    if method != "ridge" and nonzero == 0:
+        warnings.append("Tous les coefficients sont nuls : aucune variable ne prédit mieux que la moyenne.")
+    if p > n:
+        warnings.append("Plus de variables que d'observations : résultats à interpréter avec prudence.")
+    return {
+        "model": {"ridge": "Régression Ridge", "lasso": "Régression Lasso", "elastic_net": "Régression Elastic Net"}[method],
+        "method": method, "n": int(n), "n_dropped_missing": int(n_dropped), "n_features": int(p), "n_nonzero": nonzero,
+        "alpha": alpha, "l1_ratio": l1_ratio, "cv_folds": cv_folds, "intercept": intercept,
+        "r2_train": float(1 - np.sum(resid**2) / np.sum((y.to_numpy() - y.mean()) ** 2)),
+        "rmse_train": float(np.sqrt(np.mean(resid**2))),
+        "cv_rmse": float(np.sqrt(cv_mse)), "cv_r2_approx": float(1 - cv_mse / var_y),
+        "coefficients": [{"term": str(t), "coef_standardized": float(cs), "coef_original": float(co), "selected": bool(abs(cs) > 1e-12)}
+                         for t, cs, co in zip(X.columns, coef_std, coef_orig)],
+        "warnings": warnings,
+        "notes": ["Variables standardisées avant ajustement : les coefficients standardisés sont comparables entre eux.",
+                  "Pas de p-values ni d'intervalles de confiance : l'inférence classique n'est pas valide après pénalisation.",
+                  "Le R² de validation croisée est approximatif et légèrement optimiste (le paramètre est choisi sur les mêmes plis)."],
+    }

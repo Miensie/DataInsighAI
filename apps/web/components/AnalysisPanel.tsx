@@ -11,17 +11,23 @@ const KINDS: { id: string; group: string; label: string; fields: F[] }[] = [
   { id: "descriptive", group: "Descriptif", label: "Statistiques descriptives", fields: [{ key: "columns", label: "Variables (vide = toutes les numériques)", t: "multinum", optional: true }] },
   { id: "correlation", group: "Descriptif", label: "Matrice de corrélation", fields: [{ key: "columns", label: "Variables (vide = toutes)", t: "multinum", optional: true }, { key: "method", label: "Méthode", t: "select", options: [["pearson", "Pearson"], ["spearman", "Spearman"], ["kendall", "Kendall"]] }] },
   { id: "normality", group: "Conditions", label: "Normalité (Shapiro-Wilk)", fields: [{ key: "column", label: "Variable numérique", t: "num" }, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }] },
+  { id: "lilliefors", group: "Conditions", label: "Normalité (Kolmogorov-Smirnov / Lilliefors)", fields: [{ key: "column", label: "Variable numérique", t: "num" }, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }] },
   { id: "levene", group: "Conditions", label: "Homogénéité des variances (Levene)", fields: G() },
   { id: "bartlett", group: "Conditions", label: "Homogénéité des variances (Bartlett)", fields: G() },
   { id: "ttest_independent", group: "Comparaison de moyennes", label: "Test t (2 groupes indépendants)", fields: G([{ key: "equal_var", label: "Variantes", t: "select", options: [["false", "Welch (variances inégales) — recommandé"], ["true", "Student (variances égales)"]] }]) },
   { id: "ttest_paired", group: "Comparaison de moyennes", label: "Test t apparié", fields: PAIR },
   { id: "anova_oneway", group: "Comparaison de moyennes", label: "ANOVA à un facteur", fields: G() },
+  { id: "welch_anova", group: "Comparaison de moyennes", label: "ANOVA de Welch (variances inégales)", fields: G() },
+  { id: "anova_twoway", group: "Comparaison de moyennes", label: "ANOVA à deux facteurs (avec interaction)", fields: [{ key: "value", label: "Variable numérique", t: "num" }, { key: "factor_a", label: "Facteur A", t: "grp" }, { key: "factor_b", label: "Facteur B", t: "grp" }, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }] },
   { id: "tukey_hsd", group: "Comparaison de moyennes", label: "Post-hoc de Tukey (après ANOVA)", fields: G() },
   { id: "mann_whitney", group: "Non paramétriques", label: "Mann-Whitney (2 groupes)", fields: G() },
   { id: "wilcoxon", group: "Non paramétriques", label: "Wilcoxon (appariés)", fields: PAIR },
+  { id: "friedman", group: "Non paramétriques", label: "Friedman (mesures répétées, ≥ 3 conditions)", fields: [{ key: "columns", label: "Mesures : une colonne par condition (≥ 3), une ligne par sujet", t: "multinum" }, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }] },
   { id: "kruskal_wallis", group: "Non paramétriques", label: "Kruskal-Wallis", fields: G() },
   { id: "chi2", group: "Association", label: "Khi-deux d'indépendance", fields: [{ key: "col_a", label: "Variable A", t: "any" }, { key: "col_b", label: "Variable B", t: "any" }, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }] },
   { id: "linear_regression", group: "Régression", label: "Régression linéaire multiple", fields: [{ key: "target", label: "Variable cible (numérique)", t: "num" }, { key: "features", label: "Variables explicatives", t: "multi" }] },
+  { id: "polynomial_regression", group: "Régression", label: "Régression polynomiale (1 variable)", fields: [{ key: "target", label: "Variable cible (numérique)", t: "num" }, { key: "feature", label: "Variable explicative (numérique)", t: "num" }, { key: "degree", label: "Degré", t: "select", options: [["2", "2 (parabole)"], ["3", "3"], ["4", "4"], ["5", "5"]] }] },
+  { id: "regularized_regression", group: "Régression", label: "Régression pénalisée (Ridge, Lasso, Elastic Net)", fields: [{ key: "target", label: "Variable cible (numérique)", t: "num" }, { key: "features", label: "Variables explicatives", t: "multi" }, { key: "method", label: "Méthode", t: "select", options: [["ridge", "Ridge (réduit les coefficients)"], ["lasso", "Lasso (élimine des variables)"], ["elastic_net", "Elastic Net (mélange des deux)"]] }, { key: "cv_folds", label: "Plis de validation croisée", t: "select", options: [["5", "5 plis"], ["3", "3 plis"], ["10", "10 plis"]] }] },
   { id: "logistic_regression", group: "Régression", label: "Régression logistique", fields: [{ key: "target", label: "Variable cible (2 classes)", t: "any" }, { key: "features", label: "Variables explicatives", t: "multi" }] },
 ];
 const LABEL = Object.fromEntries(KINDS.map((k) => [k.id, k.label]));
@@ -58,7 +64,7 @@ export default function AnalysisPanel({ projectId, datasetId, columns }: { proje
       const v = vals[f.key] ?? (f.t === "select" ? f.options![0][0] : undefined);
       const empty = v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
       if (empty) { if (!f.optional) { setError(`Champ requis : ${f.label}`); return; } continue; }
-      params[f.key] = f.t === "alpha" ? Number(v) : f.key === "equal_var" ? v === "true" : v;
+      params[f.key] = f.t === "alpha" ? Number(v) : f.key === "equal_var" ? v === "true" : f.key === "degree" || f.key === "cv_folds" ? Number(v) : v;
     }
     if (params.target && Array.isArray(params.features) && params.features.includes(params.target)) { setError("La cible ne peut pas être aussi explicative."); return; }
     setError(null); setBusy(true);

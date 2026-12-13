@@ -345,3 +345,43 @@ def test_new_kinds_gated_and_working(client):
     assert two.status_code == 422 and "3 groupes" in two.json()["detail"]  # message métier lisible
     kinds = {k["kind"]: k["available_in_plan"] for k in client.get("/analyses/kinds").json()}
     assert kinds["tukey_hsd"] and kinds["wilcoxon"]
+
+
+# ---------------- espace « Analyse statistique » : nouvelles analyses ----------------
+def _stat_csv():
+    import numpy as np
+    rng = np.random.default_rng(3)
+    rows = ["a;b;y;t1;t2;t3;x"]
+    for i in range(48):
+        a, b = ("P", "Q")[i % 2], ("u", "v", "w")[i % 3]
+        y = 10 + (3 if a == "Q" else 0) + (2 if b == "w" else 0) + rng.normal(0, 1)
+        t1 = rng.normal(5, 1); x = rng.normal(0, 2)
+        rows.append(f"{a};{b};{y:.3f};{t1:.3f};{t1 + 0.8 + rng.normal(0, .3):.3f};{t1 + 1.6 + rng.normal(0, .3):.3f};{x:.3f}".replace(".", ","))
+    return "\n".join(rows)
+
+
+def test_statistical_analysis_new_kinds(client):
+    u = register(client)
+    ds = upload_csv(client, _project(client), _stat_csv()).json()["id"]
+    steps = [{"op": "cast", "params": {"column": c, "to": "numeric"}} for c in ("y", "t1", "t2", "t3", "x")]
+    assert client.post(f"/datasets/{ds}/transforms", json={"steps": steps}).status_code == 200
+    run = lambda kind, **p: client.post(f"/datasets/{ds}/analyses", json={"kind": kind, "params": p})
+    assert run("anova_twoway", value="y", factor_a="a", factor_b="b").status_code == 403  # offre FREE
+    set_plan(u["organization_id"], "STARTER")
+    tw = run("anova_twoway", value="y", factor_a="a", factor_b="b")
+    assert tw.status_code == 201, tw.text
+    eff = {e["effect"]: e for e in tw.json()["result"]["effects"]}
+    assert eff["a"]["significant"] and eff["b"]["significant"] and set(eff) == {"a", "b", "a × b"}
+    fr = run("friedman", columns=["t1", "t2", "t3"]).json()["result"]
+    assert fr["decision"] == "Rejet de H0" and fr["df"] == 2
+    assert run("welch_anova", value="y", group="b").status_code == 201
+    assert run("lilliefors", column="y").json()["result"]["p_value"] > 0
+    poly = run("polynomial_regression", target="y", feature="x", degree=3).json()["result"]
+    assert len(poly["curve"]["x"]) == 100 and poly["polynomial"]["degree"] == 3
+    reg = run("regularized_regression", target="y", features=["x", "t1", "a"], method="lasso")
+    assert reg.status_code == 201 and reg.json()["result"]["method"] == "lasso"
+    # erreurs lisibles et validation stricte
+    assert run("friedman", columns=["t1", "t2"]).status_code == 422
+    assert run("polynomial_regression", target="y", feature="x", degree=9).status_code == 422
+    bad = run("regularized_regression", target="y", features=["x"], method="svm")
+    assert bad.status_code == 422 and "Méthode inconnue" in bad.json()["detail"]

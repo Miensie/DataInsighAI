@@ -319,3 +319,163 @@ def test_wilcoxon_bartlett_levene_groups():
     b = H.bartlett(g, "y", "g")
     assert b["p_value"] == pytest.approx(stats.bartlett(g.y[:40], g.y[40:]).pvalue) and b["decision"] == "Rejet de H0"
     assert H.levene_groups(g, "y", "g")["p_value"] == pytest.approx(stats.levene(g.y[:40], g.y[40:], center="median").pvalue)
+
+
+# ---------- nouveaux tests : formules vérifiées à la main ou par implémentation indépendante ----------
+def test_twoway_anova_balanced_hand_computed():
+    # Plan 2x2, 2 répétitions/cellule : SS calculées à la main
+    a = ["A1"] * 4 + ["A2"] * 4
+    b = ["B1", "B1", "B2", "B2"] * 2
+    y = [1, 3, 5, 7,  2, 4, 10, 12]
+    df = pd.DataFrame({"y": y, "a": a, "b": b})
+    r = H.anova_twoway(df, "y", "a", "b")
+    grand = np.mean(y)
+    # moyennes : A1=4, A2=7 ; B1=2.5, B2=8.5 ; cellules A1B1=2, A1B2=6, A2B1=3, A2B2=11
+    ss_a = 4 * ((4 - grand) ** 2 + (7 - grand) ** 2)
+    ss_b = 4 * ((2.5 - grand) ** 2 + (8.5 - grand) ** 2)
+    ss_cells = 2 * sum((m - grand) ** 2 for m in (2, 6, 3, 11))
+    ss_ab = ss_cells - ss_a - ss_b
+    ss_res = sum((v - m) ** 2 for v, m in zip(y, (2, 2, 6, 6, 3, 3, 11, 11)))
+    e = {x["effect"]: x for x in r["effects"]}
+    assert e["a"]["ss"] == pytest.approx(ss_a) and e["b"]["ss"] == pytest.approx(ss_b)
+    assert e["a × b"]["ss"] == pytest.approx(ss_ab) and r["residual"]["ss"] == pytest.approx(ss_res)
+    assert e["a"]["f"] == pytest.approx((ss_a / 1) / (ss_res / 4))
+    assert e["b"]["partial_eta2"] == pytest.approx(ss_b / (ss_b + ss_res))
+    assert r["balanced"] is True and r["n"] == 8
+    assert r["assumptions"]["homogeneity"] is None  # écart identique partout : Levene non défini, aucune conclusion fausse
+
+
+def test_twoway_anova_input_errors():
+    df = pd.DataFrame({"y": [1.0, 2, 3, 4], "a": list("xxyy"), "b": list("uvuv")})
+    with pytest.raises(H.AnalysisInputError, match="répétition"):
+        H.anova_twoway(df, "y", "a", "b")
+    with pytest.raises(H.AnalysisInputError):
+        H.anova_twoway(df, "y", "a", "a")
+    with pytest.raises(H.AnalysisInputError):
+        H.anova_twoway(df.assign(y=["p", "q", "r", "s"]), "y", "a", "b")
+    # plan incomplet : la combinaison (y, v) n'a aucune observation
+    inc = pd.DataFrame({"y": [1.0, 2, 3, 4, 5, 6], "a": list("xxxxyy"), "b": list("uuvvuu")})
+    with pytest.raises(H.AnalysisInputError, match="incomplet"):
+        H.anova_twoway(inc, "y", "a", "b")
+    balanced = pd.DataFrame({
+        "y": [1.0, 3, 5, 7, 2, 4, 10, 12, 8],
+        "a": ["A1"] * 4 + ["A2"] * 4 + [None],
+        "b": ["B1", "B1", "B2", "B2"] * 2 + ["B1"],
+    })
+    result = H.anova_twoway(balanced, "y", "a", "b")
+    assert result["n"] == 8 and result["n_dropped_missing"] == 1
+
+
+def test_welch_anova_matches_statsmodels():
+    from statsmodels.stats.oneway import anova_oneway
+    rng = np.random.default_rng(11)
+    gs = [rng.normal(0, 1, 20), rng.normal(1, 3, 25), rng.normal(0.5, 2, 30)]
+    df = pd.DataFrame({"y": np.concatenate(gs), "g": ["A"] * 20 + ["B"] * 25 + ["C"] * 30})
+    r = H.anova_welch(df, "y", "g")
+    ref = anova_oneway(gs, use_var="unequal", welch_correction=True)
+    assert r["statistic"] == pytest.approx(float(ref.statistic)) and r["p_value"] == pytest.approx(float(ref.pvalue))
+    assert r["df"]["within"] == pytest.approx(float(ref.df[1])) and r["df"]["between"] == 2
+
+
+def test_friedman_hand_computed_and_errors():
+    # 6 sujets, 3 conditions ; rangs calculés à la main (pas d'ex-aequo)
+    df = pd.DataFrame({"c1": [1, 2, 3, 1, 2, 1.5], "c2": [2, 3, 4, 3, 4, 2.5], "c3": [3, 1, 5, 4, 5, 3.5]})
+    ranks = df.rank(axis=1)
+    n, k = 6, 3
+    chi2 = 12 / (n * k * (k + 1)) * (ranks.sum() ** 2).sum() - 3 * n * (k + 1)
+    r = H.friedman_test(df, ["c1", "c2", "c3"])
+    assert r["statistic"] == pytest.approx(chi2) and r["df"] == 2
+    assert r["p_value"] == pytest.approx(stats.chi2.sf(chi2, 2))
+    assert r["effect_size"]["value"] == pytest.approx(chi2 / (n * (k - 1)))
+    assert isinstance(r["conditions"], list) and set(r["measures"]) == {"c1", "c2", "c3"}  # « conditions » ne doit pas être écrasée
+    assert r["measures"]["c1"]["mean_rank"] == pytest.approx(ranks["c1"].mean())
+    with pytest.raises(H.AnalysisInputError):
+        H.friedman_test(df, ["c1", "c2"])
+    with pytest.raises(H.AnalysisInputError):
+        H.friedman_test(df.head(4), ["c1", "c2", "c3"])
+
+
+def test_lilliefors_statistic_by_hand():
+    rng = np.random.default_rng(4)
+    x = rng.normal(5, 2, 60)
+    r = H.normality_lilliefors(x)
+    xs = np.sort(x); n = len(xs)
+    cdf = stats.norm.cdf((xs - xs.mean()) / xs.std(ddof=1))
+    d = max(np.max(np.arange(1, n + 1) / n - cdf), np.max(cdf - np.arange(0, n) / n))
+    assert r["statistic"] == pytest.approx(d) and r["decision"] == "Non-rejet de H0"
+    assert H.normality_lilliefors(rng.exponential(size=300))["decision"] == "Rejet de H0"
+    with pytest.raises(H.AnalysisInputError):
+        H.normality_lilliefors([1, 1, 1, 1, 1])
+
+
+# ---------- régressions polynomiale et pénalisées ----------
+def test_polynomial_matches_numpy_polyfit():
+    rng = np.random.default_rng(8)
+    x = np.linspace(-3, 5, 60)
+    y = 2 + 3 * x - 0.5 * x**2 + rng.normal(0, 0.3, 60)
+    r = regression.polynomial_regression(pd.DataFrame({"x": x, "y": y}), "y", "x", degree=2)
+    ref = np.polyfit(x, y, 2)
+    assert r["curve"]["fit"] == pytest.approx(np.polyval(ref, np.array(r["curve"]["x"])), abs=1e-8)  # même courbe que polyfit
+    quad = [c for c in r["coefficients"] if c["term"].endswith("^2")][0]
+    assert quad["estimate"] == pytest.approx(ref[0])  # le terme de plus haut degré est inchangé par le centrage
+    assert r["r2"] > 0.99 and all(lo < f < hi for lo, f, hi in zip(r["curve"]["ci_lower"], r["curve"]["fit"], r["curve"]["ci_upper"]))
+    assert r["model"].endswith("degré 2)") and any("extrapol" in w for w in r["warnings"])
+    for bad in (1, 6):
+        with pytest.raises(H.AnalysisInputError):
+            regression.polynomial_regression(pd.DataFrame({"x": x, "y": y}), "y", "x", degree=bad)
+    with pytest.raises(H.AnalysisInputError, match="distinctes"):
+        regression.polynomial_regression(pd.DataFrame({"x": [1, 1, 2, 2, 3, 3.0], "y": range(6)}), "y", "x", degree=3)
+
+
+def _reg_data(n=200, seed=5):
+    rng = np.random.default_rng(seed)
+    X = rng.normal(size=(n, 6))
+    X[:, 1] = X[:, 0] + rng.normal(0, 0.3, n)  # corrélée à x0
+    y = 3 * X[:, 0] - 2 * X[:, 2] + 0.5 + rng.normal(0, 1, n)
+    return pd.DataFrame(X, columns=[f"x{i}" for i in range(6)]).assign(y=y)
+
+
+@pytest.mark.parametrize("method", ["ridge", "lasso", "elastic_net"])
+def test_regularized_coefficients_reproduce_predictions(method):
+    df = _reg_data()
+    feats = [f"x{i}" for i in range(6)]
+    r = regression.regularized_regression(df, "y", feats, method)
+    coef = np.array([c["coef_original"] for c in r["coefficients"]])
+    pred = df[feats].to_numpy() @ coef + r["intercept"]  # reconstruit les prédictions à partir des coefficients publiés
+    r2 = 1 - np.sum((df["y"] - pred) ** 2) / np.sum((df["y"] - df["y"].mean()) ** 2)
+    assert r2 == pytest.approx(r["r2_train"]) and r["rmse_train"] == pytest.approx(np.sqrt(np.mean((df["y"] - pred) ** 2)))
+    assert 0.8 < r["r2_train"] <= 1 and r["cv_rmse"] > 0
+    std = {c["term"]: c["coef_standardized"] for c in r["coefficients"]}
+    assert abs(std["x2"]) > 1.0 and abs(std["x4"]) < 0.3 and abs(std["x5"]) < 0.3  # variables de bruit écrasées
+    assert r["n_nonzero"] <= 6 and (method == "ridge" or r["n_nonzero"] >= 2)
+
+
+def test_ridge_shrinks_versus_ols_and_lasso_selects():
+    df = _reg_data()
+    feats = [f"x{i}" for i in range(6)]
+    Xs = ((df[feats] - df[feats].mean()) / df[feats].std(ddof=0)).to_numpy()
+    ols = np.linalg.lstsq(np.c_[np.ones(len(df)), Xs], df["y"].to_numpy(), rcond=None)[0][1:]
+    ridge = regression.regularized_regression(df, "y", feats, "ridge")
+    rn = np.linalg.norm([c["coef_standardized"] for c in ridge["coefficients"]])
+    assert rn <= np.linalg.norm(ols) + 1e-9  # propriété mathématique : ridge ne peut pas augmenter la norme
+    # signal très creux : Lasso met à zéro au moins une variable de bruit
+    rng = np.random.default_rng(1)
+    d2 = pd.DataFrame(rng.normal(size=(300, 10)), columns=[f"v{i}" for i in range(10)])
+    d2["y"] = 4 * d2["v0"] + rng.normal(0, 1, 300)
+    las = regression.regularized_regression(d2, "y", [f"v{i}" for i in range(10)], "lasso")
+    assert las["n_nonzero"] < 10 and [c for c in las["coefficients"] if c["term"] == "v0"][0]["selected"]
+
+
+def test_regularized_errors_and_more_features_than_rows():
+    df = _reg_data()
+    with pytest.raises(H.AnalysisInputError):
+        regression.regularized_regression(df, "y", ["x0"], "svm")
+    with pytest.raises(H.AnalysisInputError):
+        regression.regularized_regression(df, "y", ["x0"], "ridge", cv_folds=2)
+    with pytest.raises(H.AnalysisInputError, match="constante"):
+        regression.regularized_regression(df.assign(c=1.0), "y", ["x0", "c"], "lasso")
+    rng = np.random.default_rng(0)
+    wide = pd.DataFrame(rng.normal(size=(30, 40)), columns=[f"w{i}" for i in range(40)])
+    wide["y"] = wide["w0"] * 2 + rng.normal(0, 0.5, 30)
+    r = regression.regularized_regression(wide, "y", [f"w{i}" for i in range(40)], "lasso")
+    assert any("Plus de variables" in w for w in r["warnings"])

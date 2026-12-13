@@ -353,3 +353,168 @@ def tukey_hsd(df: pd.DataFrame, value: str, group: str, alpha: float = 0.05) -> 
                           "avec contrôle de l'erreur globale. " + PRACTICAL_NOTE,
         "assumptions": _assumption_block(groups, alpha),
     }
+
+
+def normality_lilliefors(x, alpha: float = 0.05) -> dict[str, Any]:
+    """Kolmogorov-Smirnov avec moyenne et écart-type estimés (Lilliefors).
+    Le KS classique est invalide quand les paramètres sont estimés sur l'échantillon."""
+    from statsmodels.stats.diagnostic import lilliefors
+    a = _clean(x)
+    if len(a) < 4:
+        raise AnalysisInputError("Lilliefors : au moins 4 observations requises.")
+    if a.std(ddof=1) == 0:
+        raise AnalysisInputError("Lilliefors : la variable est constante.")
+    d, p = lilliefors(a, dist="norm", pvalmethod="table")
+    return _result(
+        test="Kolmogorov-Smirnov (correction de Lilliefors)",
+        h0="L'échantillon provient d'une loi normale (moyenne et écart-type estimés).",
+        h1="L'échantillon ne provient pas d'une loi normale.",
+        conditions=["Observations indépendantes", "Au moins 4 observations"],
+        statistic=d, df=None, p=p, alpha=alpha, effect=None,
+        interpretation=("Les données sont compatibles avec la normalité au seuil choisi."
+                        if p >= alpha else "Écart significatif à la normalité détecté."),
+        extra={"n": int(len(a)),
+               "warning": "p-value approchée par table de simulation (Statsmodels) ; plancher observé à 0,001. "
+                          "Pour de petits échantillons, Shapiro-Wilk est généralement plus puissant."},
+    )
+
+
+def anova_welch(df: pd.DataFrame, value: str, group: str, alpha: float = 0.05) -> dict[str, Any]:
+    """ANOVA de Welch (variances inégales). Formules de Welch (1951), implémentées explicitement."""
+    groups = _group_arrays(df, value, group)
+    k = len(groups)
+    if k < 2:
+        raise AnalysisInputError("ANOVA de Welch : au moins 2 groupes requis.")
+    if any(len(a) < 2 for a in groups.values()):
+        raise AnalysisInputError("ANOVA de Welch : chaque groupe doit contenir au moins 2 observations.")
+    arrs = list(groups.values())
+    n = np.array([len(a) for a in arrs], dtype=float)
+    m = np.array([a.mean() for a in arrs])
+    v = np.array([a.var(ddof=1) for a in arrs])
+    if (v == 0).any():
+        raise AnalysisInputError("ANOVA de Welch : un groupe a une variance nulle.")
+    w = n / v
+    W = w.sum()
+    mw = (w * m).sum() / W
+    lam = ((1 - w / W) ** 2 / (n - 1)).sum()
+    f = ((w * (m - mw) ** 2).sum() / (k - 1)) / (1 + 2 * (k - 2) / (k**2 - 1) * lam)
+    df2 = (k**2 - 1) / (3 * lam)
+    p = float(stats.f.sf(f, k - 1, df2))
+    allv = np.concatenate(arrs)
+    ss_b = sum(len(a) * (a.mean() - allv.mean()) ** 2 for a in arrs)
+    eta2 = ss_b / ((allv - allv.mean()) ** 2).sum()
+    return _result(
+        test="ANOVA de Welch",
+        h0=f"Les moyennes de « {value} » sont égales dans tous les groupes de « {group} ».",
+        h1="Au moins une moyenne diffère.",
+        conditions=["Observations indépendantes", "Normalité approximative dans chaque groupe (ou effectifs suffisants)",
+                    "Variances égales NON requises"],
+        statistic=f, df={"between": k - 1, "within": float(df2)}, p=p, alpha=alpha,
+        effect={"name": "êta carré (η², descriptif sur l'échantillon)", "value": float(eta2),
+                "magnitude": "faible" if eta2 < 0.06 else "moyen" if eta2 < 0.14 else "élevé"},
+        interpretation=("Au moins un groupe diffère des autres (robuste à l'hétérogénéité des variances) ; "
+                        "un post-hoc adapté (ex. Games-Howell, non disponible ici) est nécessaire pour savoir lesquels."
+                        if p < alpha else f"Pas de différence significative entre les {k} groupes."),
+        assumptions=_assumption_block(groups, alpha),
+        extra={"groups": {k_: {"n": len(a), "mean": float(a.mean()), "std": float(a.std(ddof=1))} for k_, a in groups.items()}},
+    )
+
+
+def friedman_test(df: pd.DataFrame, columns: list[str], alpha: float = 0.05) -> dict[str, Any]:
+    """Friedman : k ≥ 3 mesures répétées (colonnes) sur les mêmes sujets (lignes), cas complets uniquement."""
+    if len(columns) != len(set(columns)):
+        raise AnalysisInputError("Friedman : colonnes en double.")
+    if len(columns) < 3:
+        raise AnalysisInputError("Friedman : au moins 3 mesures (colonnes) sont requises.")
+    for c in columns:
+        if c not in df.columns:
+            raise AnalysisInputError(f"Colonne introuvable : {c}")
+        if not pd.api.types.is_numeric_dtype(df[c]):
+            raise AnalysisInputError(f"La variable « {c} » doit être numérique.")
+    sub = df[columns].dropna().astype(float)
+    n, k = sub.shape
+    if n < 5:
+        raise AnalysisInputError(f"Friedman : au moins 5 sujets complets requis ({n} trouvés).")
+    stat, p = stats.friedmanchisquare(*[sub[c] for c in columns])
+    w = stat / (n * (k - 1))  # W de Kendall
+    ranks = sub.rank(axis=1).mean()
+    return _result(
+        test="Friedman",
+        h0="Les k mesures ont la même distribution (pas d'effet de la condition).",
+        h1="Au moins une mesure diffère.",
+        conditions=["Sujets indépendants entre eux", "Mêmes sujets pour toutes les mesures", "Variable au moins ordinale"],
+        statistic=stat, df=k - 1, p=p, alpha=alpha,
+        effect={"name": "W de Kendall (concordance, 0 à 1)", "value": float(w), "magnitude": None},
+        interpretation=("Au moins une condition diffère des autres ; un post-hoc par paires (ex. Wilcoxon avec correction) "
+                        "est nécessaire pour savoir lesquelles." if p < alpha else "Pas de différence significative entre les conditions."),
+        extra={"n_subjects": int(n), "n_dropped_incomplete": int(len(df) - n),
+               "measures": {c: {"median": float(sub[c].median()), "mean_rank": float(ranks[c])} for c in columns}},
+    )
+
+
+def anova_twoway(df: pd.DataFrame, value: str, factor_a: str, factor_b: str, alpha: float = 0.05) -> dict[str, Any]:
+    """ANOVA à deux facteurs avec interaction, sommes des carrés de type II."""
+    import statsmodels.formula.api as smf
+    from statsmodels.stats.anova import anova_lm
+    if factor_a == factor_b:
+        raise AnalysisInputError("Les deux facteurs doivent être différents.")
+    for c in (value, factor_a, factor_b):
+        if c not in df.columns:
+            raise AnalysisInputError(f"Colonne introuvable : {c}")
+    if not pd.api.types.is_numeric_dtype(df[value]):
+        raise AnalysisInputError(f"La variable « {value} » doit être numérique.")
+    complete = df[[value, factor_a, factor_b]].dropna()
+    sub = pd.DataFrame({
+        "y": complete[value].astype(float),
+        "A": complete[factor_a].astype(str),
+        "B": complete[factor_b].astype(str),
+    })
+    la, lb = sub["A"].nunique(), sub["B"].nunique()
+    if la < 2 or lb < 2:
+        raise AnalysisInputError("Chaque facteur doit avoir au moins 2 modalités.")
+    if la > 20 or lb > 20:
+        raise AnalysisInputError("Trop de modalités (maximum 20 par facteur).")
+    counts = sub.groupby(["A", "B"]).size()
+    if len(counts) < la * lb:
+        raise AnalysisInputError("Plan incomplet : au moins une combinaison de modalités n'a aucune observation.")
+    if (counts == 1).all():
+        raise AnalysisInputError("Aucune répétition par cellule : l'interaction n'est pas estimable.")
+    model = smf.ols("y ~ C(A) * C(B)", data=sub).fit()
+    tab = anova_lm(model, typ=2)
+    ss_res = float(tab.loc["Residual", "sum_sq"])
+    names = {"C(A)": factor_a, "C(B)": factor_b, "C(A):C(B)": f"{factor_a} × {factor_b}"}
+    effects = []
+    for key, label in names.items():
+        ss, dfe, f, p = (float(tab.loc[key, c]) for c in ("sum_sq", "df", "F", "PR(>F)"))
+        effects.append({"effect": label, "ss": ss, "df": dfe, "f": f, "p_value": p, "partial_eta2": ss / (ss + ss_res),
+                        "significant": p < alpha})
+    resid = model.resid.to_numpy()
+    cells = sub.groupby(["A", "B"])["y"]
+    multi = [g.to_numpy() for _, g in cells if len(g) >= 2]
+    assumptions: dict[str, Any] = {"normality": {}, "homogeneity": None}
+    if 3 <= len(resid) <= 5000:
+        sp = float(stats.shapiro(resid)[1])
+        assumptions["normality"]["résidus du modèle"] = {"p_value": sp, "ok": sp >= alpha, "n": int(len(resid))}
+    if len(multi) >= 2:
+        with np.errstate(divide="ignore", invalid="ignore"):
+            lp = float(stats.levene(*multi, center="median")[1])
+        if np.isfinite(lp):  # NaN si l'écart est strictement identique partout : on ne conclut pas
+            assumptions["homogeneity"] = {"p_value": lp, "ok": lp >= alpha}
+    inter = effects[2]
+    sig = [e["effect"] for e in effects if e["significant"]]
+    text = (f"Effet(s) significatif(s) : {', '.join(sig)}." if sig else "Aucun effet significatif au seuil choisi.")
+    if inter["significant"]:
+        text += " L'interaction est significative : les effets principaux ne s'interprètent pas isolément."
+    return {
+        "test": "ANOVA à deux facteurs (avec interaction, SS de type II)", "alpha": alpha,
+        "h0": "Pour chaque effet (facteur A, facteur B, interaction), la moyenne ne dépend pas de la modalité.",
+        "h1": "Au moins un effet est présent.",
+        "conditions": ["Observations indépendantes", "Normalité des résidus", "Homogénéité des variances entre cellules"],
+        "effects": effects, "residual": {"ss": ss_res, "df": float(tab.loc["Residual", "df"])},
+        "n": int(len(sub)), "n_dropped_missing": int(len(df) - len(sub)), "balanced": bool(counts.nunique() == 1),
+        "cells": [{"a": str(a), "b": str(b), "n": int(len(g)), "mean": float(g.mean()),
+                   "std": float(g.std(ddof=1)) if len(g) > 1 else None} for (a, b), g in cells],
+        "assumptions": assumptions,
+        "interpretation": text + " " + PRACTICAL_NOTE,
+        "warning": None if counts.nunique() == 1 else "Plan déséquilibré : sommes des carrés de type II ; interprétation prudente.",
+    }
