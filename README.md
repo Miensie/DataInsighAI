@@ -131,3 +131,8 @@ docs/            Architecture
 2. Régressions polynomiale, Ridge, Lasso, Elastic Net ; ANOVA multi-facteurs ; Q-Q plot des résidus.
 3. Rapports PDF/Excel (les analyses sont déjà stockées avec leurs paramètres et la version du moteur).
 4. Worker de calcul isolé + Assistant IA multi-fournisseurs, puis rapports PDF/Excel/Word.
+
+## Réinitialisation du mot de passe
+
+Pages : `/forgot-password` (demande) et `/reset-password?token=…` (nouveau mot de passe), lien « Mot de passe oublié ? » sur la page de connexion.
+**Aucun e-mail n'est encore envoyé** : en développement, le lien apparaît dans le terminal de l'API (ligne `[DEV] Lien de réinitialisation…`). Avant la mise en ligne, brancher un fournisseur d'e-mail dans `send_reset_email` (`apps/api/app/routers/auth.py`).

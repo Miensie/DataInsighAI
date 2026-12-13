@@ -6,6 +6,7 @@ os.environ["DATABASE_URL"] = f"sqlite:///{_tmp}/test.db"
 os.environ["STORAGE_DIR"] = f"{_tmp}/storage"
 os.environ["SECRET_KEY"] = "test-secret-key-test-secret-key-1234"
 os.environ["ENV"] = "test"
+os.environ["REFRESH_COOKIE_PATH"] = "/auth"  # indépendant du .env local (qui vaut /api/auth derrière le proxy)
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

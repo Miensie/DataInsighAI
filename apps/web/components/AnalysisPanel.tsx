@@ -1,0 +1,141 @@
+"use client";
+import { useCallback, useEffect, useState } from "react";
+import ResultView from "@/components/ResultView";
+import { api, post, type AnalysisRecord, type ColumnProfile } from "@/lib/api";
+
+type F = { key: string; label: string; t: "num" | "any" | "grp" | "multinum" | "multi" | "alpha" | "select"; optional?: boolean; options?: [string, string][] };
+const G = (extra: F[] = []): F[] => [{ key: "value", label: "Variable numérique", t: "num" }, { key: "group", label: "Variable de groupe", t: "grp" }, ...extra, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }];
+const PAIR: F[] = [{ key: "col_a", label: "Mesure A", t: "num" }, { key: "col_b", label: "Mesure B", t: "num" }, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }];
+
+const KINDS: { id: string; group: string; label: string; fields: F[] }[] = [
+  { id: "descriptive", group: "Descriptif", label: "Statistiques descriptives", fields: [{ key: "columns", label: "Variables (vide = toutes les numériques)", t: "multinum", optional: true }] },
+  { id: "correlation", group: "Descriptif", label: "Matrice de corrélation", fields: [{ key: "columns", label: "Variables (vide = toutes)", t: "multinum", optional: true }, { key: "method", label: "Méthode", t: "select", options: [["pearson", "Pearson"], ["spearman", "Spearman"], ["kendall", "Kendall"]] }] },
+  { id: "normality", group: "Conditions", label: "Normalité (Shapiro-Wilk)", fields: [{ key: "column", label: "Variable numérique", t: "num" }, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }] },
+  { id: "levene", group: "Conditions", label: "Homogénéité des variances (Levene)", fields: G() },
+  { id: "bartlett", group: "Conditions", label: "Homogénéité des variances (Bartlett)", fields: G() },
+  { id: "ttest_independent", group: "Comparaison de moyennes", label: "Test t (2 groupes indépendants)", fields: G([{ key: "equal_var", label: "Variantes", t: "select", options: [["false", "Welch (variances inégales) — recommandé"], ["true", "Student (variances égales)"]] }]) },
+  { id: "ttest_paired", group: "Comparaison de moyennes", label: "Test t apparié", fields: PAIR },
+  { id: "anova_oneway", group: "Comparaison de moyennes", label: "ANOVA à un facteur", fields: G() },
+  { id: "tukey_hsd", group: "Comparaison de moyennes", label: "Post-hoc de Tukey (après ANOVA)", fields: G() },
+  { id: "mann_whitney", group: "Non paramétriques", label: "Mann-Whitney (2 groupes)", fields: G() },
+  { id: "wilcoxon", group: "Non paramétriques", label: "Wilcoxon (appariés)", fields: PAIR },
+  { id: "kruskal_wallis", group: "Non paramétriques", label: "Kruskal-Wallis", fields: G() },
+  { id: "chi2", group: "Association", label: "Khi-deux d'indépendance", fields: [{ key: "col_a", label: "Variable A", t: "any" }, { key: "col_b", label: "Variable B", t: "any" }, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }] },
+  { id: "linear_regression", group: "Régression", label: "Régression linéaire multiple", fields: [{ key: "target", label: "Variable cible (numérique)", t: "num" }, { key: "features", label: "Variables explicatives", t: "multi" }] },
+  { id: "logistic_regression", group: "Régression", label: "Régression logistique", fields: [{ key: "target", label: "Variable cible (2 classes)", t: "any" }, { key: "features", label: "Variables explicatives", t: "multi" }] },
+];
+const LABEL = Object.fromEntries(KINDS.map((k) => [k.id, k.label]));
+const GROUPS = [...new Set(KINDS.map((k) => k.group))];
+
+export default function AnalysisPanel({ projectId, datasetId, columns }: { projectId: string; datasetId: string; columns: ColumnProfile[] }) {
+  const [kind, setKind] = useState("descriptive");
+  const [vals, setVals] = useState<Record<string, string | string[]>>({});
+  const [allowed, setAllowed] = useState<Record<string, boolean>>({});
+  const [current, setCurrent] = useState<AnalysisRecord | null>(null);
+  const [history, setHistory] = useState<AnalysisRecord[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const spec = KINDS.find((k) => k.id === kind)!;
+  const all = columns.map((c) => c.name);
+  const numeric = columns.filter((c) => c.kind === "numeric").map((c) => c.name);
+  const groups = columns.filter((c) => c.kind !== "numeric" || c.n_unique <= 20).map((c) => c.name);
+  const opts = (t: F["t"]) => (t === "num" || t === "multinum" ? numeric : t === "grp" ? groups : all);
+  const set = (k: string, v: string | string[]) => setVals((x) => ({ ...x, [k]: v }));
+
+  const loadHistory = useCallback(() => {
+    // Les entraînements ML ont leur propre espace (/machine-learning) : on ne les liste pas ici.
+    api<AnalysisRecord[]>(`/projects/${projectId}/analyses`).then((l) => setHistory(l.filter((h) => !h.kind.startsWith("ml_")))).catch(() => {});
+  }, [projectId]);
+  useEffect(() => {
+    loadHistory();
+    api<{ kind: string; available_in_plan: boolean }[]>("/analyses/kinds").then((l) => setAllowed(Object.fromEntries(l.map((k) => [k.kind, k.available_in_plan])))).catch(() => {});
+  }, [loadHistory]);
+
+  async function run() {
+    const params: Record<string, unknown> = {};
+    for (const f of spec.fields) {
+      const v = vals[f.key] ?? (f.t === "select" ? f.options![0][0] : undefined);
+      const empty = v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
+      if (empty) { if (!f.optional) { setError(`Champ requis : ${f.label}`); return; } continue; }
+      params[f.key] = f.t === "alpha" ? Number(v) : f.key === "equal_var" ? v === "true" : v;
+    }
+    if (params.target && Array.isArray(params.features) && params.features.includes(params.target)) { setError("La cible ne peut pas être aussi explicative."); return; }
+    setError(null); setBusy(true);
+    try {
+      const r = await post<AnalysisRecord>(`/datasets/${datasetId}/analyses`, { kind, params });
+      setCurrent(r); loadHistory();
+    } catch (e) { setError(e instanceof Error ? e.message : "Erreur"); }
+    finally { setBusy(false); }
+  }
+
+  async function rerun(id: string) {
+    setError(null);
+    try { setCurrent(await post<AnalysisRecord>(`/analyses/${id}/duplicate`)); loadHistory(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Erreur"); }
+  }
+  async function remove(id: string) {
+    await api(`/analyses/${id}`, { method: "DELETE" });
+    if (current?.id === id) setCurrent(null);
+    loadHistory();
+  }
+
+  return (
+    <section className="card space-y-4">
+      <h2 className="font-medium">Analyses statistiques</h2>
+      <label className="block text-sm"><span className="mb-1 block text-gray-600">Analyse</span>
+        <select className="input" value={kind} onChange={(e) => { setKind(e.target.value); setVals({}); setError(null); }}>
+          {GROUPS.map((g) => (
+            <optgroup key={g} label={g}>
+              {KINDS.filter((k) => k.group === g).map((k) => (
+                <option key={k.id} value={k.id} disabled={allowed[k.id] === false}>{k.label}{allowed[k.id] === false ? " — offre supérieure" : ""}</option>
+              ))}
+            </optgroup>
+          ))}
+        </select></label>
+      <div className="grid gap-3 md:grid-cols-3">
+        {spec.fields.map((f) => (
+          <label key={f.key} className="text-sm"><span className="mb-1 block text-gray-600">{f.label}</span>
+            {f.t === "select" && (
+              <select className="input" value={(vals[f.key] as string) ?? f.options![0][0]} onChange={(e) => set(f.key, e.target.value)}>
+                {f.options!.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>)}
+            {f.t === "alpha" && <input className="input" type="number" step="0.01" min="0.001" max="0.5" placeholder="0,05" value={(vals[f.key] as string) ?? ""} onChange={(e) => set(f.key, e.target.value)} />}
+            {(f.t === "num" || f.t === "any" || f.t === "grp") && (
+              <select className="input" value={(vals[f.key] as string) ?? ""} onChange={(e) => set(f.key, e.target.value)}>
+                <option value="" disabled>Choisir…</option>{opts(f.t).map((c) => <option key={c}>{c}</option>)}</select>)}
+            {(f.t === "multi" || f.t === "multinum") && (
+              <select multiple className="input h-28" value={(vals[f.key] as string[]) ?? []} onChange={(e) => set(f.key, Array.from(e.target.selectedOptions, (o) => o.value))}>
+                {opts(f.t).filter((c) => c !== vals.target).map((c) => <option key={c}>{c}</option>)}</select>)}
+          </label>
+        ))}
+      </div>
+      <button className="btn btn-primary" onClick={run} disabled={busy || allowed[kind] === false}>{busy ? "Calcul…" : "Lancer l'analyse"}</button>
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+
+      {current && (
+        <div className="space-y-2 border-t pt-4">
+          <p className="text-xs text-gray-500">Résultat de « {LABEL[current.kind] ?? current.kind} » — calculé par le moteur scientifique.</p>
+          <ResultView kind={current.kind} result={current.result} />
+        </div>
+      )}
+
+      {history.length > 0 && (
+        <div className="border-t pt-4">
+          <h3 className="mb-2 text-sm font-medium">Historique du projet</h3>
+          <ul className="divide-y text-sm">
+            {history.slice(0, 15).map((h) => (
+              <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span><strong>{LABEL[h.kind] ?? h.kind}</strong> <span className="text-gray-500">· {new Date(h.created_at).toLocaleString("fr-FR")}</span></span>
+                <span className="flex gap-2">
+                  <button className="btn btn-ghost px-2 py-1 text-xs" onClick={() => setCurrent(h)}>Afficher</button>
+                  <button className="btn btn-ghost px-2 py-1 text-xs" onClick={() => rerun(h.id)}>Relancer</button>
+                  <button className="btn btn-ghost px-2 py-1 text-xs" onClick={() => remove(h.id)}>Supprimer</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}

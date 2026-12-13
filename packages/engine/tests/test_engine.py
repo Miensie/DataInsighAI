@@ -291,3 +291,31 @@ def test_derive_whitelist_and_safety():
         with pytest.raises((transforms.TransformError, KeyError)):
             transforms.apply_steps(df, [{"op": "derive", "params": bad}])
     assert list(df.columns) == ["a", "b"]  # original intact
+
+
+# ---------- tests supplémentaires : recoupés avec SciPy / Statsmodels ----------
+def test_tukey_matches_statsmodels():
+    from statsmodels.stats.multicomp import pairwise_tukeyhsd
+    rng = np.random.default_rng(7)
+    df = pd.DataFrame({"y": np.r_[rng.normal(10, 2, 20), rng.normal(12, 2, 22), rng.normal(10.5, 2, 18)],
+                       "g": ["A"] * 20 + ["B"] * 22 + ["C"] * 18})
+    r = H.tukey_hsd(df, "y", "g")
+    ref = pairwise_tukeyhsd(df["y"], df["g"], alpha=0.05)
+    assert [p["p_value"] for p in r["pairs"]] == pytest.approx(list(ref.pvalues), abs=1e-3)  # même ordre (A-B, A-C, B-C)
+    assert [p["mean_diff"] for p in r["pairs"]] == pytest.approx([-d for d in ref.meandiffs], abs=1e-9)  # statsmodels = b - a
+    with pytest.raises(H.AnalysisInputError):
+        H.tukey_hsd(df[df.g != "C"], "y", "g")
+
+
+def test_wilcoxon_bartlett_levene_groups():
+    df = pd.DataFrame({"a": [5.1, 6.2, 7.3, 8.1, 9.4, 6.6, 7.9, 8.8], "b": [4.0, 6.0, 6.5, 7.0, 7.7, 6.0, 7.0, 8.0]})
+    w = H.wilcoxon_signed_rank(df, "a", "b")
+    ref = stats.wilcoxon(df["a"], df["b"])
+    assert w["p_value"] == pytest.approx(ref.pvalue) and w["effect_size"]["value"] == pytest.approx(1.0)  # tous positifs
+    with pytest.raises(H.AnalysisInputError):
+        H.wilcoxon_signed_rank(df.head(3), "a", "b")
+    rng = np.random.default_rng(3)
+    g = pd.DataFrame({"y": np.r_[rng.normal(0, 1, 40), rng.normal(0, 3, 40)], "g": ["A"] * 40 + ["B"] * 40})
+    b = H.bartlett(g, "y", "g")
+    assert b["p_value"] == pytest.approx(stats.bartlett(g.y[:40], g.y[40:]).pvalue) and b["decision"] == "Rejet de H0"
+    assert H.levene_groups(g, "y", "g")["p_value"] == pytest.approx(stats.levene(g.y[:40], g.y[40:], center="median").pvalue)

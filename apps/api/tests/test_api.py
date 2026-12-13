@@ -332,3 +332,16 @@ def test_derive_via_api_then_chart_and_current_profile(client):
     assert _chart(client, ds, "histogram", column="ratio").status_code == 200
     bad = {"op": "derive", "params": {"name": "z", "func": "add", "a": "valeur", "b": "__import__('os')"}}
     assert client.post(f"/datasets/{ds}/transforms", json={"steps": [bad]}).status_code == 422
+
+
+def test_new_kinds_gated_and_working(client):
+    u = register(client)
+    ds = upload_csv(client, _project(client)).json()["id"]
+    body = {"kind": "levene", "params": {"value": "valeur", "group": "groupe"}}
+    assert client.post(f"/datasets/{ds}/analyses", json=body).status_code == 403  # offre FREE
+    set_plan(u["organization_id"], "STARTER")
+    assert client.post(f"/datasets/{ds}/analyses", json=body).status_code == 201
+    two = client.post(f"/datasets/{ds}/analyses", json={"kind": "tukey_hsd", "params": {"value": "valeur", "group": "groupe"}})
+    assert two.status_code == 422 and "3 groupes" in two.json()["detail"]  # message métier lisible
+    kinds = {k["kind"]: k["available_in_plan"] for k in client.get("/analyses/kinds").json()}
+    assert kinds["tukey_hsd"] and kinds["wilcoxon"]

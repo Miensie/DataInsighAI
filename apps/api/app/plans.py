@@ -3,7 +3,8 @@ from dataclasses import dataclass
 
 _FREE = frozenset({"descriptive", "correlation", "normality"})
 _STARTER = _FREE | {"ttest_independent", "ttest_paired", "anova_oneway", "mann_whitney",
-                    "kruskal_wallis", "chi2", "linear_regression", "logistic_regression"}
+                    "kruskal_wallis", "chi2", "wilcoxon", "bartlett", "levene", "tukey_hsd",
+                    "linear_regression", "logistic_regression"}
 _PRO = _STARTER | {"ml_regression", "ml_classification"}
 
 

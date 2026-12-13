@@ -1,6 +1,9 @@
 export class ApiError extends Error {
   constructor(public status: number, public detail: unknown) {
-    super(typeof detail === "string" ? detail : (detail as { message?: string })?.message ?? `Erreur ${status}`);
+    super(
+      typeof detail === "string" ? detail
+      : Array.isArray(detail) ? detail.map((e: { loc?: unknown[]; msg?: string }) => `${(e.loc ?? []).slice(1).join(".")} : ${e.msg}`).join(" ; ")
+      : (detail as { message?: string })?.message ?? `Erreur ${status}`);
   }
 }
 
@@ -47,3 +50,8 @@ export type Usage = {
 
 export type ChartKind = "histogram" | "bar" | "boxplot" | "scatter" | "heatmap";
 export type Step = { op: string; params: Record<string, unknown> };
+
+export type AnalysisRecord = {
+  id: string; project_id: string; dataset_id: string; kind: string;
+  params: Record<string, unknown>; result: Record<string, any>; created_at: string; // eslint-disable-line @typescript-eslint/no-explicit-any
+};

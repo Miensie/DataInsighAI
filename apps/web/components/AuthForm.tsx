@@ -37,6 +37,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
         <input name="password" type="password" required minLength={isLogin ? 1 : 10} className="input"
                placeholder={isLogin ? "Mot de passe" : "Mot de passe (10 caractères minimum)"}
                autoComplete={isLogin ? "current-password" : "new-password"} />
+        {isLogin && <p className="text-right text-sm"><Link className="text-electric" href="/forgot-password">Mot de passe oublié ?</Link></p>}
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
         <button className="btn btn-primary w-full" disabled={busy}>{busy ? "…" : isLogin ? "Se connecter" : "Créer mon compte"}</button>
         <p className="text-center text-sm text-gray-600">

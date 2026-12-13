@@ -278,3 +278,78 @@ def chi2_independence(df: pd.DataFrame, col_a: str, col_b: str, alpha: float = 0
         assumptions={"share_expected_below_5": low, "ok": low <= 0.2},
         extra={"contingency_table": table.to_dict()},
     )
+
+
+def wilcoxon_signed_rank(df: pd.DataFrame, col_a: str, col_b: str, alpha: float = 0.05) -> dict[str, Any]:
+    for c in (col_a, col_b):
+        if c not in df.columns:
+            raise AnalysisInputError(f"Colonne introuvable : {c}")
+    sub = df[[col_a, col_b]].dropna().astype(float)
+    d = (sub[col_a] - sub[col_b]).to_numpy()
+    nz = d[d != 0]
+    if len(nz) < 5:
+        raise AnalysisInputError("Wilcoxon : au moins 5 paires avec une différence non nulle.")
+    res = stats.wilcoxon(sub[col_a], sub[col_b])
+    ranks = stats.rankdata(np.abs(nz))
+    w_plus, w_minus = ranks[nz > 0].sum(), ranks[nz < 0].sum()
+    r = (w_plus - w_minus) / (w_plus + w_minus)  # corrélation bisériale par rangs (paires appariées)
+    return _result(
+        test="Wilcoxon des rangs signés",
+        h0=f"La distribution des différences « {col_a} » − « {col_b} » est symétrique autour de 0.",
+        h1="Les différences ne sont pas centrées sur 0.",
+        conditions=["Paires indépendantes entre elles", "Différences symétriques autour de leur médiane", "Variable au moins ordinale"],
+        statistic=res.statistic, df=None, p=res.pvalue, alpha=alpha,
+        effect={"name": "corrélation bisériale par rangs (appariée)", "value": float(r),
+                "magnitude": "faible" if abs(r) < 0.3 else "moyen" if abs(r) < 0.5 else "élevé"},
+        interpretation=("Différence significative entre les deux mesures." if res.pvalue < alpha else "Pas de différence significative.")
+                       + f" Différence médiane = {float(np.median(d)):.4g}.",
+        extra={"n_pairs": int(len(d)), "n_zero_differences": int(len(d) - len(nz))},
+    )
+
+
+def bartlett(df: pd.DataFrame, value: str, group: str, alpha: float = 0.05) -> dict[str, Any]:
+    groups = _group_arrays(df, value, group)
+    if len(groups) < 2 or any(len(a) < 2 for a in groups.values()):
+        raise AnalysisInputError("Bartlett : au moins 2 groupes de 2 observations.")
+    stat, p = stats.bartlett(*groups.values())
+    return _result(
+        test="Bartlett",
+        h0="Les variances de tous les groupes sont égales.",
+        h1="Au moins une variance diffère.",
+        conditions=["Observations indépendantes", "Normalité dans chaque groupe (test sensible aux écarts à la normalité : préférer Levene sinon)"],
+        statistic=stat, df=len(groups) - 1, p=p, alpha=alpha, effect=None,
+        interpretation="Homogénéité des variances plausible." if p >= alpha else "Hétérogénéité des variances détectée.",
+        assumptions=_assumption_block(groups, alpha),
+    )
+
+
+def levene_groups(df: pd.DataFrame, value: str, group: str, alpha: float = 0.05) -> dict[str, Any]:
+    return levene(list(_group_arrays(df, value, group).values()), alpha)
+
+
+def tukey_hsd(df: pd.DataFrame, value: str, group: str, alpha: float = 0.05) -> dict[str, Any]:
+    """Comparaisons multiples par paires (post-hoc d'une ANOVA), avec contrôle de l'erreur de type I."""
+    groups = _group_arrays(df, value, group)
+    if len(groups) < 3:
+        raise AnalysisInputError("Tukey HSD : au moins 3 groupes (sinon utiliser un test t).")
+    if any(len(a) < 2 for a in groups.values()):
+        raise AnalysisInputError("Tukey HSD : chaque groupe doit contenir au moins 2 observations.")
+    names = list(groups)
+    res = stats.tukey_hsd(*groups.values())
+    ci = res.confidence_interval(confidence_level=1 - alpha)
+    pairs = []
+    for i in range(len(names)):
+        for j in range(i + 1, len(names)):
+            p = float(res.pvalue[i, j])
+            pairs.append({"group_a": names[i], "group_b": names[j], "mean_diff": float(res.statistic[i, j]),
+                          "ci_lower": float(ci.low[i, j]), "ci_upper": float(ci.high[i, j]), "p_value": p, "significant": p < alpha})
+    n_sig = sum(p["significant"] for p in pairs)
+    return {
+        "test": "Tukey HSD (post-hoc)", "alpha": alpha,
+        "h0": "Pour chaque paire, les moyennes des deux groupes sont égales.", "h1": "Les moyennes de la paire diffèrent.",
+        "conditions": ["Observations indépendantes", "Normalité des résidus", "Homogénéité des variances"],
+        "pairs": pairs,
+        "interpretation": f"{n_sig} paire(s) significativement différente(s) sur {len(pairs)} au seuil {alpha}, "
+                          "avec contrôle de l'erreur globale. " + PRACTICAL_NOTE,
+        "assumptions": _assumption_block(groups, alpha),
+    }

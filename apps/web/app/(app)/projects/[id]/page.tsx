@@ -1,13 +1,13 @@
 "use client";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import AnalysisPanel from "@/components/AnalysisPanel";
 import ChartPanel from "@/components/ChartPanel";
 import TransformPanel from "@/components/TransformPanel";
-import { api, post, type ColumnProfile, type Dataset, type Step } from "@/lib/api";
+import { api, type ColumnProfile, type Dataset, type Step } from "@/lib/api";
 
 type Preview = { columns: string[]; rows: Record<string, unknown>[]; n_rows: number };
 type Profile = { columns: ColumnProfile[]; n_duplicate_rows: number };
-type Desc = Record<string, { n: number; mean?: number; median?: number; std?: number; min?: number; max?: number }>;
 
 export default function ProjectPage() {
   const { id } = useParams<{ id: string }>();
@@ -16,7 +16,6 @@ export default function ProjectPage() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [steps, setSteps] = useState<Step[]>([]);
   const [preview, setPreview] = useState<Preview | null>(null);
-  const [desc, setDesc] = useState<Desc | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [drag, setDrag] = useState(false);
 
@@ -37,7 +36,7 @@ export default function ProjectPage() {
       api<Profile>(`/datasets/${dsId}/profile`),
       api<Preview>(`/datasets/${dsId}/preview?rows=20`),
     ]);
-    setSteps(meta.transform_steps); setProfile(prof); setPreview(prev); setDesc(null);
+    setSteps(meta.transform_steps); setProfile(prof); setPreview(prev);
   }, []);
 
   async function open(dsId: string) {
@@ -45,14 +44,6 @@ export default function ProjectPage() {
     try { await refresh(dsId); } catch (e) { setError(e instanceof Error ? e.message : "Erreur"); }
   }
 
-  async function runDescriptive() {
-    if (!selected) return;
-    setError(null);
-    try { setDesc((await post<{ result: Desc }>(`/datasets/${selected}/analyses`, { kind: "descriptive", params: {} })).result); }
-    catch (e) { setError(e instanceof Error ? e.message : "Erreur"); }
-  }
-
-  const fmt = (v: unknown) => (typeof v === "number" ? Number(v.toPrecision(5)).toString() : "—");
 
   return (
     <div className="space-y-6">
@@ -93,7 +84,6 @@ export default function ProjectPage() {
               ))}
             </tbody>
           </table>
-          <button onClick={runDescriptive} className="btn btn-primary mt-4">Statistiques descriptives</button>
         </section>
       )}
 
@@ -101,20 +91,9 @@ export default function ProjectPage() {
         <>
           <TransformPanel datasetId={selected} columns={profile.columns} steps={steps}
                           onChange={() => refresh(selected).catch((e) => setError(e instanceof Error ? e.message : "Erreur"))} />
+          <AnalysisPanel key={`a-${selected}-${steps.length}`} projectId={id} datasetId={selected} columns={profile.columns} />
           <ChartPanel key={`${selected}-${steps.length}`} datasetId={selected} columns={profile.columns} />
         </>
-      )}
-
-      {desc && (
-        <section className="card overflow-x-auto">
-          <h2 className="mb-3 font-medium">Statistiques descriptives</h2>
-          <table className="w-full text-left text-sm">
-            <thead><tr className="border-b text-gray-500"><th className="py-1">Variable</th><th>n</th><th>Moyenne</th><th>Médiane</th><th>Écart-type</th><th>Min</th><th>Max</th></tr></thead>
-            <tbody>{Object.entries(desc).map(([k, v]) => (
-              <tr key={k} className="border-b last:border-0"><td className="py-1 font-medium">{k}</td><td>{v.n}</td><td>{fmt(v.mean)}</td><td>{fmt(v.median)}</td><td>{fmt(v.std)}</td><td>{fmt(v.min)}</td><td>{fmt(v.max)}</td></tr>
-            ))}</tbody>
-          </table>
-        </section>
       )}
 
       {preview && (
