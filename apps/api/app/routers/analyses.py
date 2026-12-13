@@ -13,7 +13,7 @@ from ..analysis_registry import REGISTRY
 from ..deps import DB, CurrentUser, audit, get_org, get_owned
 from ..jsonutil import to_jsonable
 from ..models import Analysis, Dataset, Project
-from ..plans import limits_for
+from ..plans import effective_plan, limits_for
 from ..quotas import analyses_this_month, check_analysis_allowed
 from ..schemas import AnalysisIn, AnalysisOut
 
@@ -24,7 +24,7 @@ log = logging.getLogger("datainsight.analyses")
 @router.get("/analyses/kinds")
 def list_kinds(user: CurrentUser, db: DB):
     org = get_org(db, user)
-    allowed = limits_for(org.plan).kinds
+    allowed = limits_for(effective_plan(org.plan, org.plan_expires_at)).kinds
     return [{"kind": k, "available_in_plan": k in allowed} for k in REGISTRY]
 
 
@@ -93,10 +93,12 @@ def delete_analysis(analysis_id: str, user: CurrentUser, db: DB):
 @router.get("/usage")
 def usage(user: CurrentUser, db: DB):
     org = get_org(db, user)
-    lim = limits_for(org.plan)
+    plan = effective_plan(org.plan, org.plan_expires_at)
+    lim = limits_for(plan)
     n_proj = db.scalar(select(func.count()).select_from(Project).where(Project.organization_id == org.id))
     n_ds = db.scalar(select(func.count()).select_from(Dataset).where(Dataset.organization_id == org.id))
-    return {"plan": org.plan,
+    return {"plan": plan,
+            "plan_expires_at": org.plan_expires_at if plan != "FREE" else None,
             "projects": {"used": n_proj, "limit": lim.max_projects},
             "datasets": {"used": n_ds, "limit": lim.max_datasets},
             "analyses_this_month": {"used": analyses_this_month(db, org), "limit": lim.max_analyses_per_month},

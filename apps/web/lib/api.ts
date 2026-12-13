@@ -42,10 +42,17 @@ export type ColumnProfile = {
 };
 export type Usage = {
   plan: string;
+  plan_expires_at: string | null;
   projects: { used: number; limit: number };
   datasets: { used: number; limit: number };
   analyses_this_month: { used: number; limit: number };
   max_file_mb: number;
+};
+export type BillingPlan = {
+  plan: "STARTER" | "PROFESSIONAL" | "BUSINESS";
+  amount_xof: number;
+  interval: "month";
+  checkout_available: boolean;
 };
 
 export type ChartKind = "histogram" | "bar" | "boxplot" | "scatter" | "heatmap";

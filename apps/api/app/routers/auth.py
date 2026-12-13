@@ -6,7 +6,7 @@ from sqlalchemy import delete, select
 
 from ..config import get_settings
 from ..deps import DB, CurrentUser, audit
-from ..models import Dataset, Organization, PasswordResetToken, RefreshToken, User
+from ..models import Dataset, NovakouPayment, Organization, PasswordResetToken, RefreshToken, User
 from ..schemas import ForgotIn, LoginIn, RegisterIn, ResetIn, UserOut
 from ..security import (create_access_token, hash_password, hash_token, new_opaque_token, verify_password)
 from ..storage import get_storage
@@ -144,6 +144,7 @@ def delete_account(body: LoginIn, user: CurrentUser, db: DB, resp: Response):
     uids = [u.id for u in org.users]
     db.execute(delete(RefreshToken).where(RefreshToken.user_id.in_(uids)))
     db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id.in_(uids)))
+    db.execute(delete(NovakouPayment).where(NovakouPayment.organization_id == org.id))
     from ..models import AuditLog
     db.execute(delete(AuditLog).where(AuditLog.organization_id == org.id))
     db.delete(org)

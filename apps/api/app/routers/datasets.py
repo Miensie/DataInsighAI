@@ -15,6 +15,7 @@ from ..config import get_settings
 from ..deps import DB, CurrentUser, audit, get_org, get_owned
 from ..jsonutil import to_jsonable
 from ..models import Dataset, Project
+from ..plans import effective_plan
 from ..quotas import check_dataset_quota, max_file_bytes
 from ..schemas import DatasetOut, TransformIn
 from ..services import load_dataframe
@@ -48,7 +49,8 @@ def upload_dataset(project_id: str, file: UploadFile, user: CurrentUser, db: DB)
             while chunk := file.file.read(1024 * 1024):
                 size += len(chunk)
                 if size > limit:
-                    raise HTTPException(413, f"Fichier trop volumineux (maximum {limit // (1024 * 1024)} Mo pour l'offre {org.plan}).")
+                    plan = effective_plan(org.plan, org.plan_expires_at)
+                    raise HTTPException(413, f"Fichier trop volumineux (maximum {limit // (1024 * 1024)} Mo pour l'offre {plan}).")
                 out.write(chunk)
         if size == 0:
             raise HTTPException(422, "Fichier vide")
