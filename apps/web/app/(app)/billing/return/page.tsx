@@ -47,13 +47,28 @@ function PaymentReturn() {
   }, [ref, retry]);
 
   return (
-    <section className="card mx-auto max-w-xl space-y-4">
-      <h1 className="text-2xl font-semibold text-night">Vérification du paiement</h1>
+    <section className="card mx-auto max-w-xl space-y-4 text-center">
+      {result?.status === "confirmed" ? (
+        <>
+          <div
+            aria-hidden="true"
+            className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-100 text-lg font-bold text-green-700"
+          >
+            OK
+          </div>
+          <h1 className="text-2xl font-semibold text-night">Merci pour votre paiement !</h1>
+          <p className="text-sm text-gray-600">
+            Votre paiement est confirmé et votre abonnement est maintenant activé.
+          </p>
+        </>
+      ) : (
+        <h1 className="text-2xl font-semibold text-night">Vérification du paiement</h1>
+      )}
       {!ref && <p role="alert" className="text-sm text-red-600">Référence de paiement manquante. Vérifiez votre offre depuis la facturation.</p>}
       {ref && !result && !error && <p className="text-sm text-gray-600">Vérification de la confirmation sécurisée Novakou…</p>}
       {result?.status === "confirmed" && (
-        <div role="status" className="space-y-2 text-sm">
-          <p>Votre paiement est confirmé. L&apos;offre <strong>{result.plan}</strong> est activée.</p>
+        <div role="status" className="space-y-2 text-sm text-gray-700">
+          <p>Offre activée : <strong>{result.plan}</strong></p>
           {result.expires_at && <p>Valable jusqu&apos;au {new Date(result.expires_at).toLocaleDateString("fr-FR")}.</p>}
         </div>
       )}
