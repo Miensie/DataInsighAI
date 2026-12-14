@@ -98,6 +98,7 @@ export default function Home() {
             <a href="#demo" className="hidden px-3 py-2 text-blue-100 hover:text-white md:inline">Démonstration</a>
             <a href="#methodes" className="hidden px-3 py-2 text-blue-100 hover:text-white md:inline">Méthodes</a>
             <a href="#offres" className="hidden px-3 py-2 text-blue-100 hover:text-white md:inline">Offres</a>
+            <Link href="/contact" className="hidden px-3 py-2 text-blue-100 hover:text-white md:inline">Contact</Link>
             {user ? <Link href="/dashboard" className="btn btn-primary ml-2">Ouvrir mon espace</Link> : <>
               <Link href="/login" className="whitespace-nowrap px-2 py-2 font-medium text-white hover:text-blue-100 sm:px-3">Se connecter</Link>
               <Link href="/register" className="btn btn-primary ml-1 whitespace-nowrap px-3 sm:px-4"><span className="sm:hidden">S&apos;inscrire</span><span className="hidden sm:inline">Créer un compte</span></Link>
@@ -328,6 +329,7 @@ export default function Home() {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-10 text-sm text-blue-100/80 sm:px-6">
           <span className="inline-flex items-center gap-2"><Mark className="h-5 w-5" /> DataEasy</span>
           <span>Analyse de données, statistiques et Machine Learning.</span>
+          <Link href="/contact" className="underline-offset-4 hover:text-white hover:underline">Nous contacter</Link>
           {PHOTO_CREDITS.length > 0 && (
             <p className="w-full text-xs text-blue-100/55">Photos : {PHOTO_CREDITS.map((c, i) => (
               <span key={c.url}>{i > 0 && ", "}<a href={c.url} className="underline hover:text-white" target="_blank" rel="noreferrer">{c.who}</a></span>
