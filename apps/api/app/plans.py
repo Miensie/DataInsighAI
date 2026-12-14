@@ -1,6 +1,5 @@
 """Offres et limites. Toutes les limites sont appliquées CÔTÉ SERVEUR (voir quotas.py)."""
 from dataclasses import dataclass
-from datetime import datetime, timezone
 
 _FREE = frozenset({"descriptive", "correlation", "normality"})
 _STARTER = _FREE | {"ttest_independent", "ttest_paired", "anova_oneway", "mann_whitney",
@@ -30,14 +29,6 @@ PLANS: dict[str, PlanLimits] = {
     "PROFESSIONAL": PlanLimits(100, 1000, 100, 5000, 1_000_000, _PRO, True, 1),
     "BUSINESS": PlanLimits(1000, 10000, 250, 50_000, 5_000_000, _PRO, True, 50),
 }
-
-
-def effective_plan(plan: str, expires_at: datetime | None = None, now: datetime | None = None) -> str:
-    if plan == "FREE" or expires_at is None:
-        return plan
-    expiry = expires_at if expires_at.tzinfo else expires_at.replace(tzinfo=timezone.utc)
-    current = now or datetime.now(timezone.utc)
-    return "FREE" if expiry <= current else plan
 
 
 def limits_for(plan: str) -> PlanLimits:

@@ -13,7 +13,6 @@ from ..deps import DB, CurrentUser, audit, get_org, get_owned
 from ..models import Analysis, Dataset, Project, Report
 from ..plans import limits_for
 from ..reports.doc import DatasetSection, ReportDoc, Table, analysis_section
-from ..reports.figures import figures_for
 from ..reports.render import RENDERERS
 from ..storage import get_storage
 
@@ -53,6 +52,7 @@ def load_logo(org) -> bytes | None:
 
 def build_doc(db, user, org, project: Project, analyses: list[Analysis], body: ReportIn) -> ReportDoc:
     from ..services import load_dataframe
+    from ..reports.figures import figures_for  # import tardif : matplotlib (et son cache de polices) seulement à la 1re génération
     from datainsight_engine.profiling import profile_dataframe
     frames, ds_sections = {}, []
     for ds_id in dict.fromkeys(a.dataset_id for a in analyses):

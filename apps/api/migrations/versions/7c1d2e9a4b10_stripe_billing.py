@@ -1,7 +1,7 @@
 """stripe billing : identifiants Stripe sur l'organisation + table d'idempotence des webhooks
 
 Revision ID: 7c1d2e9a4b10
-Revises: b7c4f2a109d3
+Revises: 1a590b681422
 """
 from typing import Sequence, Union
 
@@ -9,7 +9,7 @@ import sqlalchemy as sa
 from alembic import op
 
 revision: str = "7c1d2e9a4b10"
-down_revision: Union[str, Sequence[str], None] = "b7c4f2a109d3"
+down_revision: Union[str, Sequence[str], None] = "1a590b681422"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
