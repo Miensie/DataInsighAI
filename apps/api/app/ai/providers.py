@@ -20,7 +20,10 @@ def _describe(e: Exception) -> tuple[int | None, str]:
     """Code HTTP et message court renvoyés par le fournisseur (jamais la clé), pour les journaux du serveur."""
     status = getattr(e, "status_code", None)
     msg = getattr(e, "message", None) or str(e)
-    return status, " ".join(str(msg).split())[:400]
+    body = getattr(e, "body", None)
+    if body and str(body) not in msg:  # Google renvoie parfois le détail seulement dans le corps
+        msg = f"{msg} | {body}"
+    return status, " ".join(str(msg).split())[:600]
 
 
 class AIProviderError(RuntimeError):
@@ -110,9 +113,15 @@ class OpenAIProvider:
         for m in messages:
             texts = [b["text"] for b in m["content"] if b["type"] == "text"]
             if m["role"] == "assistant":
-                calls = [{"id": b["id"], "type": "function",
-                          "function": {"name": b["name"], "arguments": json.dumps(b["input"], ensure_ascii=False)}}
-                         for b in m["content"] if b["type"] == "tool_call"]
+                calls = []
+                for b in m["content"]:
+                    if b["type"] != "tool_call":
+                        continue
+                    call = {"id": b["id"], "type": "function",
+                            "function": {"name": b["name"], "arguments": json.dumps(b["input"], ensure_ascii=False)}}
+                    if b.get("extra"):  # ex. signature de raisonnement Gemini 3, à renvoyer telle quelle
+                        call["extra_content"] = b["extra"]
+                    calls.append(call)
                 msg: dict = {"role": "assistant", "content": "\n".join(texts) or None}
                 if calls:
                     msg["tool_calls"] = calls
@@ -147,7 +156,11 @@ class OpenAIProvider:
                 args = json.loads(c.function.arguments or "{}")
             except json.JSONDecodeError:
                 args = {"_invalid_json": c.function.arguments}
-            calls.append({"id": c.id, "name": c.function.name, "input": args})
+            call = {"id": c.id, "name": c.function.name, "input": args}
+            extra = (getattr(c, "model_extra", None) or {}).get("extra_content") or getattr(c, "extra_content", None)
+            if extra:
+                call["extra"] = extra
+            calls.append(call)
         u = r.usage
         return Completion(msg.content or "", calls, (u.prompt_tokens if u else 0) or 0, (u.completion_tokens if u else 0) or 0)
 

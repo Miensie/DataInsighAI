@@ -284,3 +284,35 @@ def test_consent_notice_when_provider_may_train(client, monkeypatch):
     assert client.get("/ai/status").json()["provider_notice"] is None
     monkeypatch.setattr(get_settings(), "ai_provider_may_train", True)
     assert "améliorer ses produits" in client.get("/ai/status").json()["provider_notice"]
+
+
+def test_gemini_thought_signature_is_sent_back():
+    """Gemini 3 exige de renvoyer la signature de raisonnement reçue sur l'appel d'outil (sinon erreur 400)."""
+    from types import SimpleNamespace
+    from app.ai.providers import GeminiProvider
+    sent = []
+
+    class FakeCompletions:
+        def create(self, **kw):
+            sent.append(kw)
+            if len(sent) == 1:
+                tc = SimpleNamespace(id="c1", function=SimpleNamespace(name="get_dataset_profile", arguments="{}"),
+                                     model_extra={"extra_content": {"google": {"thought_signature": "SIG"}}})
+                msg = SimpleNamespace(content=None, tool_calls=[tc])
+            else:
+                msg = SimpleNamespace(content="ok", tool_calls=None)
+            return SimpleNamespace(choices=[SimpleNamespace(message=msg)],
+                                   usage=SimpleNamespace(prompt_tokens=1, completion_tokens=1))
+
+    client = SimpleNamespace(chat=SimpleNamespace(completions=FakeCompletions()))
+    prov = GeminiProvider("k", "m", 5, client=client)
+    from app.ai.tools import TOOLS
+    first = prov.complete("sys", [{"role": "user", "content": [{"type": "text", "text": "q"}]}], TOOLS, 100)
+    assert first.tool_calls[0]["extra"] == {"google": {"thought_signature": "SIG"}}
+    history = [{"role": "user", "content": [{"type": "text", "text": "q"}]},
+               {"role": "assistant", "content": [{"type": "tool_call", **first.tool_calls[0]}]},
+               {"role": "user", "content": [{"type": "tool_result", "id": "c1", "content": "{}"}]}]
+    prov.complete("sys", history, TOOLS, 100)
+    wire = sent[1]["messages"]
+    assistant = next(m for m in wire if m["role"] == "assistant")
+    assert assistant["tool_calls"][0]["extra_content"] == {"google": {"thought_signature": "SIG"}}
