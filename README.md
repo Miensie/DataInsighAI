@@ -1,8 +1,8 @@
-# DataInsight AI — Phases 1 à 4 MVP (v0.3.0)
+# DataInsight AI (v0.4.0)
 
 Plateforme SaaS d'analyse de données : « De vos données brutes aux décisions intelligentes. »
 
-Cette livraison couvre les **phases 1 à 3 en version réduite**. Tout ce qui est marqué ✅ a été exécuté et testé dans l'environnement de livraison ; rien n'est simulé : les résultats statistiques viennent de SciPy / Statsmodels.
+Cette livraison couvre les **8 phases du plan, avec les limites listées ci-dessous** (une version prête pour des utilisateurs pilotes, pas encore pour une mise en production : voir « Avant toute mise en production »). Tout ce qui est marqué ✅ a été exécuté et testé dans l'environnement de livraison ; rien n'est simulé : les résultats statistiques viennent de SciPy / Statsmodels.
 
 ## Statut des fonctionnalités
 
@@ -27,21 +27,26 @@ Légende : ✅ implémenté et testé · 🟡 implémenté, non vérifié compl�
 | Intervalles de prédiction | 🟡 | Fonction `predict_linear` testée dans le moteur, non exposée par l'API |
 | Régression polynomiale (degré 2 à 5, 1 variable), Ridge, Lasso, Elastic Net (hyperparamètres par validation croisée, coefficients standardisés) | ✅ | Pas de p-values pour les modèles pénalisés (inférence classique non valide). Polynomiale : l'affichage de la courbe est vérifié dans un DOM simulé, pas dans un vrai navigateur |
 | Espace « Analyse statistique » (page dédiée + panneau du Data Explorer) : 21 analyses, résultats structurés (hypothèses, conditions, décision, taille d'effet, diagnostics, graphiques), historique, relance, suppression | 🟡 | Offres : les analyses non incluses sont grisées. Rendu visuel non vérifié dans un navigateur |
-| Frontend : landing, connexion, tableau de bord, projets, Data Explorer (import par glisser-déposer, profil, aperçu, descriptives) | 🟡 | Compilation TypeScript OK et parcours vérifié par requêtes HTTP via le proxy ; **pas de tests automatisés d'interface**, non vérifié visuellement ni sur mobile |
-| Graphiques : histogramme, barres, boîte à moustaches, nuage de points, matrice de corrélation | 🟡 | Données calculées par le moteur (✅ testé, recoupé avec pandas), **rendu non vérifié visuellement** (aucun navigateur disponible à la livraison). Export SVG/PNG codé, jamais essayé. Titre modifiable ; zoom, légende configurable, courbes ROC/calibration, ACP, violin, secteurs, export PDF, tableaux de bord personnalisés : ⛔ |
+| Interface : page d'accueil commerciale (démonstration animée d'une régression calculée en direct), connexion, tableau de bord (chiffres clés, quotas, dernières activités), projets, Data Explorer, Analyse statistique, Machine Learning, Visualisations, Assistant IA, Rapports, Offre, Paramètres | 🟡 | Identité « carnet de laboratoire » (bleu nuit, bleu électrique, papier millimétré ; polices Newsreader et Hanken Grotesk auto-hébergées). Animations sur mesure, désactivées si « réduire les animations » est demandé par le système. Pages principales vérifiées dans Chromium (bureau et iPhone 13, sans débordement horizontal) ; **pas de tests automatisés d'interface**, Safari/Firefox non essayés |
+| Visualisations : histogramme, barres, secteurs, courbe (zoom par glissière), nuage de points, boîtes à moustaches, violons (densité par noyau), matrice de corrélation, ACP (scores + corrélations variables-composantes) | 🟡 | Données calculées par le moteur (ACP recoupée avec scikit-learn, densités intégrant à 1). Titre, titres d'axes et légende modifiables. Rendu vérifié dans Chromium (violons, ACP, secteurs). Export SVG/PNG codé, **non essayé** en téléchargement. Courbes ROC/calibration, graphiques de prédiction, export PDF d'un graphique, tableaux de bord personnalisés : ⛔ |
 | Machine Learning supervisé | 🟡 | Régression linéaire, Random Forest et arbres ; classification logistique, Random Forest et arbres ; comparaison sans sélection automatique, split test tenu à l'écart, validation croisée (2–10 plis), imputation des variables explicatives, métriques et importance des variables. Le déploiement Docker utilise Python 3.12. |
-| Multivarié, plans d'expériences, chimiométrie | ⛔ | Phases suivantes |
-| Paiement Stripe (abonnements, Checkout intégré) | 🟡 | Code + tests simulés ; **jamais testé contre le vrai Stripe** — voir `STRIPE_INTEGRATION_TODO.md` |
-| Assistant IA, rapports PDF/Excel/Word, CinetPay/Paystack | ⛔ | Phases 5 à 7 |
-| Migrations Alembic | 🟡 | Montée/descente vérifiées sur SQLite, **pas sur PostgreSQL** |
+| ACP (visualisation) | ✅ | Autres méthodes multivariées, plans d'expériences, chimiométrie (PLS…) : ⛔ |
+| Paiement Chariow : pass prépayés (Mobile Money, carte… selon le pays), activation/prolongation de l'offre, retour automatique en FREE à l'échéance, historique des paiements | 🟡 | Contrat d'API repris de chariow.dev ; 9 tests avec l'API Chariow simulée au niveau HTTP. **Jamais testé contre le vrai Chariow** (pas de clé ici). Pas de prélèvement automatique (non documenté par Chariow) — voir `CHARIOW_INTEGRATION.md` |
+| Assistant IA (Anthropic / OpenAI / compatibles OpenAI) | 🟡 | Boucle d'outils branchée au moteur (le modèle déclenche les vraies analyses), consentement de l'organisation, quota de tokens, signalement des chiffres non retrouvés dans les résultats. Testé avec un fournisseur simulé et dans un navigateur ; **jamais testé avec un vrai fournisseur** (pas de clé ici) |
+| Rapports PDF, Word, Excel, CSV | ✅ | Les 9 parties demandées (titre, données, objectif, méthodologie, résultats, tableaux et graphiques, interprétations, conclusion, limites), nom et logo de l'organisation. Interprétations = celles du moteur (aucun texte généré par une IA). Conclusion vide → synthèse des décisions, signalée comme automatique. Contenu des 4 formats vérifié par les tests contre les résultats enregistrés ; mise en page PDF contrôlée visuellement. Réservé aux offres payantes |
+| Paramètres : profil, mot de passe, nom et logo de l'organisation, suppression du compte | ✅ | Changer de mot de passe déconnecte les autres appareils |
+| CinetPay / Paystack, administration de la plateforme (back-office) | ⛔ | |
+| Migrations Alembic | ✅ | Montée/descente vérifiées sur SQLite et PostgreSQL 16 ; suite de tests API complète passée sur PostgreSQL 16 |
 | Docker Compose | 🟡 | **Jamais lancé** (Docker indisponible à la livraison) |
-| Stockage S3 | 🟡 | Code écrit, **jamais testé** |
+| Stockage S3 | 🟡 | Testé contre un S3 simulé (moto) ; jamais contre un vrai fournisseur |
 
 ## Tests réalisés
 
-- Moteur : 38 tests. Valeurs calculées à la main (variance, ANOVA à 1 et 2 facteurs, Friedman, Lilliefors, d de Cohen), recoupements avec SciPy, Statsmodels, NumPy (`lstsq`, `polyfit`), propriétés mathématiques (ridge ne peut pas augmenter la norme des coefficients), reproductibilité.
-- API : 24 tests (auth, CSRF, rotation, isolation, quotas, import, transformations, graphiques, analyses statistiques, suppression effective).
-- Interface : les 15 types de résultats (tests, régressions, descriptives, corrélations) sont rendus côté serveur à partir de **vrais résultats du moteur** sans erreur ; l'apparence réelle dans un navigateur n'a pas été vérifiée.
+- Moteur : 39 tests. Valeurs calculées à la main (variance, ANOVA à 1 et 2 facteurs, Friedman, Lilliefors, d de Cohen), recoupements avec SciPy, Statsmodels, NumPy (`lstsq`, `polyfit`), propriétés mathématiques (ridge ne peut pas augmenter la norme des coefficients), reproductibilité.
+- API : 53 tests (rapports dans les 4 formats, paramètres, logo, activité, auth, CSRF, rotation, isolation, quotas, import, transformations, graphiques, analyses statistiques, suppression effective, Chariow simulé, assistant IA avec fournisseur simulé et adaptateurs Anthropic/OpenAI sur de vrais objets des SDK).
+- Assistant IA : parcours vérifié dans Chromium (consentement → question → profil → analyse → réponse avec chiffre inventé signalé).
+- Interface : parcours vérifié dans Chromium (inscription → tableau de bord → visualisations → paramètres avec logo → génération et téléchargement d'un rapport PDF), en bureau et en mobile. `next build` et la construction Cloudflare (`npm run build:vinext`) réussissent ; les polices sont bien incluses dans le paquet Cloudflare.
+- Démonstration de la page d'accueil : les fonctions statistiques en JavaScript (`lib/stats.ts` : p-value et quantile de Student, moindres carrés) ont été recoupées avec SciPy (écarts < 1e-12).
 - Parcours de bout en bout : API + Next.js démarrés, inscription → projet → import CSV → transformation → analyse via le proxy `/api`.
 
 ## Lancer en local (sans Docker)
@@ -89,10 +94,46 @@ Si ça échoue, les endroits les plus probables sont : `apps/api/Dockerfile` (ch
 2. Envoi réel des e-mails de réinitialisation.
 3. **Limitation du débit** (connexion, inscription, import) : non implémentée.
 4. **Limites de ressources des calculs** : les analyses s'exécutent dans le processus de l'API, sans délai maximal ni quota mémoire. Prévoir un worker isolé (file de tâches) avant d'accepter des fichiers volumineux.
-5. Validation sur PostgreSQL, test du stockage S3, sauvegardes.
+5. Stockage S3 réel (ex. Cloudflare R2) et sauvegardes de la base.
 6. Antivirus / analyse des fichiers importés.
 7. Journal d'audit : les événements sont écrits en base, aucune interface de consultation.
 8. Les modèles ML exportés (joblib/pickle) ne devront **jamais** être rechargés depuis des fichiers fournis par un utilisateur (exécution de code).
+
+## Déploiement de l'API sur Render (https://datainsighai.onrender.com)
+
+Service Web Render construit avec `apps/api/Dockerfile` (contexte : racine du dépôt). Au démarrage, le conteneur applique
+les migrations (`alembic upgrade head`) puis écoute sur le port fourni par Render (`$PORT`).
+Si le service utilise plutôt l'environnement **Python** de Render (sans Docker) : commande de build
+`pip install ./packages/engine "./apps/api[s3]"`, commande de démarrage
+`cd apps/api && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+
+| Variable | Valeur |
+|---|---|
+| `ENV` | `production` |
+| `SECRET_KEY` | 48 caractères aléatoires : `python -c "import secrets; print(secrets.token_urlsafe(48))"` |
+| `COOKIE_SECURE` | `true` |
+| `REFRESH_COOKIE_PATH` | `/api/auth` |
+| `ALLOWED_ORIGINS` / `DOMAIN` | `https://datainsighai.koffimiensie.workers.dev` |
+| `DATABASE_URL` | **Supabase, pooler partagé en mode transaction** : `postgres://postgres.<ref>:<mot de passe>@aws-0-<région>.pooler.supabase.com:6543/postgres` (copié depuis Supabase > Connect). La connexion directe `db.<ref>.supabase.co` est en IPv6 et Render ne sort pas en IPv6. Avec le port 6543, l'API désactive les requêtes préparées et le pool local (recommandations Render/Supabase) ; `DB_TRANSACTION_POOLER=true` force ce mode si besoin |
+| `STORAGE_BACKEND`, `S3_BUCKET`, `S3_ENDPOINT_URL`, `S3_FORCE_PATH_STYLE` | Supabase Storage : `s3`, un bucket **privé** (ex. `datainsight`), `https://<ref>.storage.supabase.co/storage/v1/s3`, `true` |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_DEFAULT_REGION` | clés S3 générées dans Supabase > Storage > S3 ; région du projet indiquée sur la même page |
+| `CHARIOW_API_KEY`, `CHARIOW_PULSE_SECRET`, `CHARIOW_OFFERS` | voir `CHARIOW_INTEGRATION.md` |
+| `AI_PROVIDER`, `AI_MODEL`, clé IA | facultatif (assistant IA) |
+
+Côté Cloudflare : variable de build `API_URL=https://datainsighai.onrender.com`, puis redéployer (l'adresse est figée au build).
+Le navigateur ne parle qu'à `…workers.dev/api/…`, qui relaie vers Render : les cookies restent sur le domaine du site.
+
+**Limites de l'offre gratuite de Render** (documentation Render, décembre 2026) :
+- **Disque éphémère** : tout fichier écrit localement (fichiers importés, rapports, logo) disparaît à chaque redéploiement ou
+  redémarrage. La base est sur Supabase ; les fichiers doivent aller dans Supabase Storage (`STORAGE_BACKEND=s3`).
+- **Supabase (offre gratuite)** : un projet sans activité suffisante pendant 7 jours est mis en pause (données conservées,
+  restauration manuelle depuis le tableau de bord).
+- **Mise en veille après 15 min sans trafic**, environ 1 min pour redémarrer : la première requête est lente, et la première
+  tentative d'un Pulse Chariow (délai de 30 s) peut échouer ; Chariow réessaie (10 s, 100 s, ~17 min, ~2 h 47).
+
+Vérifié ici : migrations montées/descendues et **les 53 tests de l'API passent sur PostgreSQL 16, en direct et à travers
+PgBouncer en mode transaction** (comme le pooler Supabase) ; stockage S3 testé contre un S3 simulé (moto), y compris
+l'adressage « path-style ». Non vérifié : Render, Supabase et Supabase Storage réels (pas d'accès réseau à ces services).
 
 ## Déploiement du frontend sur Cloudflare (Workers)
 
@@ -113,25 +154,40 @@ Remarques :
 - Pas de build Docker du frontend : `NEXT_OUTPUT=standalone` y est défini ; sur Cloudflare cette option doit rester absente.
 - À vérifier au premier essai : que les cookies de connexion traversent bien le proxy `/api`.
 
+## Rapports
+
+Espace **Rapports** : choisir un projet, cocher jusqu'à 30 analyses, saisir titre, objectif et conclusion, choisir le format. Les fichiers sont stockés (comme les jeux de données) et téléchargeables ; supprimer le projet ou le compte les supprime. Dépendances serveur ajoutées : `reportlab`, `python-docx`, `openpyxl`, `matplotlib`, `pillow`. Les graphiques construits à partir des données ne sont inclus que si le jeu de données n'a pas été transformé depuis l'analyse (sinon ils ne correspondraient plus au résultat).
+
+## Assistant IA
+
+Variables (dans `apps/api/.env`) : `AI_PROVIDER` (`anthropic` ou `openai`), `AI_MODEL` (identifiant exact du modèle chez le fournisseur ; aucune valeur par défaut, vérifiez-le dans la documentation du fournisseur), `ANTHROPIC_API_KEY` ou `OPENAI_API_KEY`, optionnellement `AI_BASE_URL` (API compatible OpenAI), `AI_MAX_OUTPUT_TOKENS`, `AI_MAX_TOOL_ROUNDS`.
+
+- Le propriétaire de l'espace doit donner son **consentement** (page Assistant IA) avant tout envoi ; il peut le retirer.
+- Envoyé au fournisseur : la question, l'historique, le **profil agrégé** et les résultats d'analyses. **Jamais les lignes brutes.**
+- Le modèle ne calcule rien : il appelle des outils (`get_dataset_profile`, `list_analysis_kinds`, `run_analysis`, `list_previous_analyses`, `get_analysis_result`). `run_analysis` passe par les mêmes contrôles que l'API (offre, quota, validation stricte) et enregistre l'analyse.
+- Chaque nombre significatif de la réponse est comparé aux nombres des résultats transmis ; ceux qui ne sont pas retrouvés sont affichés en avertissement. C'est une heuristique : un nombre correctement dérivé (une différence, par exemple) sera aussi signalé.
+- Les tokens consommés (toutes les étapes) sont comptés par organisation et par mois (`ai_tokens_per_month` dans `plans.py`). Le coût en monnaie n'est pas calculé.
+
 ## Paiement
 
-Stripe est intégré (voir `STRIPE_INTEGRATION_TODO.md`), mais je n'ai pas pu vérifier si un compte marchand est possible pour une société en Côte d'Ivoire : vérifiez la liste des pays pris en charge. L'abstraction `PaymentProvider` permettra de brancher CinetPay ou Paystack. Aucun paiement n'est actif.
+Stripe a été abandonné (pays non éligible). Le paiement passe par **Chariow**, sous forme de pass prépayés : voir `CHARIOW_INTEGRATION.md`. Sans clés Chariow, le paiement est désactivé et toutes les organisations restent sur leur offre.
 
 ## Structure
 
 ```
-apps/api         FastAPI, SQLAlchemy, Alembic, tests
-apps/web         Next.js (App Router), Tailwind
+apps/api         FastAPI, SQLAlchemy, Alembic, tests ; app/ai (assistant), app/reports (rapports)
+apps/web         Next.js (App Router), Tailwind ; design dans app/globals.css (jetons, animations)
 packages/engine  Moteur scientifique indépendant et testé
 docs/            Architecture
 ```
 
 ## Prochaines étapes proposées
 
-1. Prédictions sur nouvelles observations, persistance et export sûrs des modèles.
-2. ANOVA à mesures répétées, post-hoc de Games-Howell ; Q-Q plot des résidus ; analyse de puissance.
-3. Rapports PDF/Excel (les analyses sont déjà stockées avec leurs paramètres et la version du moteur).
-4. Worker de calcul isolé + Assistant IA multi-fournisseurs, puis rapports PDF/Excel/Word.
+1. Tester le paiement Chariow avec un vrai produit (et vérifier le rachat d'un même pass) ; rappel par e-mail avant l'échéance d'un pass.
+2. Avant production : PostgreSQL + Docker validés, envoi réel des e-mails, limitation de débit, worker de calcul isolé avec limites de ressources, politique de conservation des fichiers.
+3. Prédictions sur nouvelles observations, export des modèles ; courbes ROC et de calibration.
+4. ANOVA à mesures répétées, Games-Howell, analyse de puissance ; plans d'expériences et chimiométrie (PLS).
+5. Back-office d'administration ; invitations de membres (offre Business).
 
 ## Réinitialisation du mot de passe
 

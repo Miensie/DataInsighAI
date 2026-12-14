@@ -1,5 +1,6 @@
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,6 +9,7 @@ class Settings(BaseSettings):
 
     env: str = "development"
     database_url: str = "sqlite:///./datainsight.db"
+    db_transaction_pooler: bool = False  # forcé à vrai si le port est 6543 (pooler Supabase en mode transaction)
     secret_key: str = "dev-insecure-change-me"
     access_token_minutes: int = 15
     refresh_token_days: int = 7
@@ -17,16 +19,35 @@ class Settings(BaseSettings):
     storage_dir: str = "./storage"
     s3_bucket: str = ""
     s3_endpoint_url: str = ""
+    s3_force_path_style: bool = False  # true pour Supabase Storage (URL du type …/storage/v1/s3/<bucket>/<clé>)
     max_rows: int = 1_000_000
     refresh_cookie_path: str = "/auth"  # "/api/auth" derrière le proxy Next.js
-    # --- Stripe (vide = paiement désactivé) ---
-    stripe_secret_key: str = ""
-    stripe_publishable_key: str = ""
-    stripe_webhook_secret: str = ""
-    stripe_price_starter: str = ""        # price_... (abonnement récurrent)
-    stripe_price_professional: str = ""
-    stripe_price_business: str = ""
+    # --- Paiement Chariow (vide = paiement désactivé) ---
+    chariow_api_key: str = ""          # sk_... (portées nécessaires : checkout.write, sales.read)
+    chariow_pulse_secret: str = ""     # whsec_... propre au Pulse (différent de la clé API)
+    chariow_api_base: str = "https://api.chariow.com/v1"
+    # Pass vendus, au format JSON : [{"id":"starter_30j","plan":"STARTER","days":30,"product_id":"prd_...",
+    #   "label":"Starter — 30 jours","price":"10 000 FCFA"}, ...]  (le prix affiché doit être celui du produit Chariow)
+    chariow_offers: str = "[]"
     domain: str = "http://localhost:3000"  # origine publique du site (pour return_url)
+    # --- Assistant IA (vide = assistant désactivé) ---
+    ai_provider: str = ""            # anthropic | openai  (openai couvre aussi les API compatibles via ai_base_url)
+    ai_model: str = ""               # identifiant exact du modèle chez le fournisseur (aucune valeur par défaut)
+    anthropic_api_key: str = ""
+    openai_api_key: str = ""
+    ai_base_url: str = ""            # optionnel : fournisseur compatible OpenAI
+    ai_max_output_tokens: int = 1500
+    ai_max_tool_rounds: int = 6      # nombre maximal d'allers-retours outil par question
+    ai_timeout_seconds: float = 60.0
+
+    @field_validator("database_url")
+    @classmethod
+    def _psycopg3(cls, v: str) -> str:
+        """Render/Heroku fournissent « postgres:// » ; SQLAlchemy a besoin du pilote installé (psycopg 3)."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
 
     def validate_for_runtime(self) -> None:
         if self.env == "production":

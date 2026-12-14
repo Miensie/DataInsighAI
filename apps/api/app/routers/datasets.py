@@ -15,7 +15,6 @@ from ..config import get_settings
 from ..deps import DB, CurrentUser, audit, get_org, get_owned
 from ..jsonutil import to_jsonable
 from ..models import Dataset, Project
-from ..plans import effective_plan
 from ..quotas import check_dataset_quota, max_file_bytes
 from ..schemas import DatasetOut, TransformIn
 from ..services import load_dataframe
@@ -49,8 +48,7 @@ def upload_dataset(project_id: str, file: UploadFile, user: CurrentUser, db: DB)
             while chunk := file.file.read(1024 * 1024):
                 size += len(chunk)
                 if size > limit:
-                    plan = effective_plan(org.plan, org.plan_expires_at)
-                    raise HTTPException(413, f"Fichier trop volumineux (maximum {limit // (1024 * 1024)} Mo pour l'offre {plan}).")
+                    raise HTTPException(413, f"Fichier trop volumineux (maximum {limit // (1024 * 1024)} Mo pour l'offre {org.plan}).")
                 out.write(chunk)
         if size == 0:
             raise HTTPException(422, "Fichier vide")
@@ -142,6 +140,11 @@ def undo_last_transform(dataset_id: str, user: CurrentUser, db: DB):
 def delete_dataset(dataset_id: str, user: CurrentUser, db: DB):
     ds = get_owned(db, Dataset, dataset_id, user.organization_id)
     get_storage().delete(ds.storage_key)
+    from sqlalchemy import delete
+    from ..models import AIConversation, AIMessage
+    conv_ids = select(AIConversation.id).where(AIConversation.dataset_id == ds.id)
+    db.execute(delete(AIMessage).where(AIMessage.conversation_id.in_(conv_ids)))
+    db.execute(delete(AIConversation).where(AIConversation.dataset_id == ds.id))
     audit(db, "dataset.deleted", user, dataset_id=ds.id)
     db.delete(ds)
     db.commit()

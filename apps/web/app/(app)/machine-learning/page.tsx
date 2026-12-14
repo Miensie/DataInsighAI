@@ -77,7 +77,7 @@ export default function MachineLearningPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold text-night">Machine Learning supervisé</h1>
+      <h1 className="page-title">Machine Learning supervisé</h1>
       <section className="card grid gap-4 md:grid-cols-2">
         <label className="text-sm">Projet
           <select className="input" value={projectId} onChange={(e) => setProjectId(e.target.value)}>

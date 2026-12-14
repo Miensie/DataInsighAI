@@ -42,20 +42,17 @@ export type ColumnProfile = {
 };
 export type Usage = {
   plan: string;
-  plan_expires_at: string | null;
   projects: { used: number; limit: number };
   datasets: { used: number; limit: number };
   analyses_this_month: { used: number; limit: number };
   max_file_mb: number;
-};
-export type BillingPlan = {
-  plan: "STARTER" | "PROFESSIONAL" | "BUSINESS";
-  amount_xof: number;
-  interval: "month";
-  checkout_available: boolean;
+  ai_tokens_per_month?: { used: number; limit: number };
+  analyses_total?: number;
+  can_export_reports?: boolean;
+  models_trained?: number;
 };
 
-export type ChartKind = "histogram" | "bar" | "boxplot" | "scatter" | "heatmap";
+export type ChartKind = "histogram" | "bar" | "pie" | "line" | "boxplot" | "violin" | "scatter" | "heatmap" | "pca";
 export type Step = { op: string; params: Record<string, unknown> };
 
 export type AnalysisRecord = {

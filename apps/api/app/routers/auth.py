@@ -2,11 +2,12 @@ import logging
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Cookie, HTTPException, Response
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, select
 
 from ..config import get_settings
 from ..deps import DB, CurrentUser, audit
-from ..models import Dataset, NovakouPayment, Organization, PasswordResetToken, RefreshToken, User
+from ..models import Dataset, Organization, PasswordResetToken, RefreshToken, User
 from ..schemas import ForgotIn, LoginIn, RegisterIn, ResetIn, UserOut
 from ..security import (create_access_token, hash_password, hash_token, new_opaque_token, verify_password)
 from ..storage import get_storage
@@ -102,6 +103,36 @@ def me(user: CurrentUser):
     return user
 
 
+class ProfileIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    full_name: str = Field(max_length=200)
+
+
+@router.patch("/me", response_model=UserOut)
+def update_me(body: ProfileIn, user: CurrentUser, db: DB):
+    user.full_name = body.full_name.strip()
+    db.commit()
+    return user
+
+
+class PasswordChangeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    current_password: str = Field(max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)
+
+
+@router.post("/change-password", status_code=204)
+def change_password(body: PasswordChangeIn, user: CurrentUser, db: DB, resp: Response):
+    if not verify_password(user.password_hash, body.current_password):
+        raise HTTPException(403, "Mot de passe actuel incorrect")
+    user.password_hash = hash_password(body.new_password)
+    for t in db.scalars(select(RefreshToken).where(RefreshToken.user_id == user.id)):
+        t.revoked = True  # déconnecte les autres appareils
+    audit(db, "auth.password_changed", user)
+    _set_cookies(resp, db, user)  # la session courante reste ouverte
+    db.commit()
+
+
 @router.post("/forgot-password")
 def forgot_password(body: ForgotIn, db: DB):
     user = db.scalar(select(User).where(User.email == body.email.lower()))
@@ -141,10 +172,17 @@ def delete_account(body: LoginIn, user: CurrentUser, db: DB, resp: Response):
     storage = get_storage()
     for ds in db.scalars(select(Dataset).where(Dataset.organization_id == org.id)):
         storage.delete(ds.storage_key)
+    from ..models import AIConversation, AIMessage, Report
+    for rep in db.scalars(select(Report).where(Report.organization_id == org.id)):
+        storage.delete(rep.storage_key)
+    if org.logo_key:
+        storage.delete(org.logo_key)
+    db.execute(delete(Report).where(Report.organization_id == org.id))
+    db.execute(delete(AIMessage).where(AIMessage.organization_id == org.id))
+    db.execute(delete(AIConversation).where(AIConversation.organization_id == org.id))
     uids = [u.id for u in org.users]
     db.execute(delete(RefreshToken).where(RefreshToken.user_id.in_(uids)))
     db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id.in_(uids)))
-    db.execute(delete(NovakouPayment).where(NovakouPayment.organization_id == org.id))
     from ..models import AuditLog
     db.execute(delete(AuditLog).where(AuditLog.organization_id == org.id))
     db.delete(org)

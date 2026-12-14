@@ -32,13 +32,6 @@ PLANS: dict[str, PlanLimits] = {
 }
 
 
-PAID_PLAN_PRICES_XOF = {
-    "STARTER": 5_000,
-    "PROFESSIONAL": 15_000,
-    "BUSINESS": 30_000,
-}
-
-
 def effective_plan(plan: str, expires_at: datetime | None = None, now: datetime | None = None) -> str:
     if plan == "FREE" or expires_at is None:
         return plan

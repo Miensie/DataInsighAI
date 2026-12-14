@@ -4,10 +4,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /srv
 COPY packages/engine /srv/packages/engine
 COPY apps/api /srv/apps/api
-RUN pip install --no-cache-dir /srv/packages/engine /srv/apps/api
+RUN pip install --no-cache-dir /srv/packages/engine "/srv/apps/api[s3]"
 WORKDIR /srv/apps/api
 RUN useradd -m app && mkdir -p /data/storage && chown -R app /data /srv
 USER app
 EXPOSE 8000
 # Migrations puis serveur
-CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+# PORT est fourni par l'hébergeur (Render) ; 8000 par défaut en local / Docker Compose
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

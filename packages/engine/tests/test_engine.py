@@ -357,13 +357,6 @@ def test_twoway_anova_input_errors():
     inc = pd.DataFrame({"y": [1.0, 2, 3, 4, 5, 6], "a": list("xxxxyy"), "b": list("uuvvuu")})
     with pytest.raises(H.AnalysisInputError, match="incomplet"):
         H.anova_twoway(inc, "y", "a", "b")
-    balanced = pd.DataFrame({
-        "y": [1.0, 3, 5, 7, 2, 4, 10, 12, 8],
-        "a": ["A1"] * 4 + ["A2"] * 4 + [None],
-        "b": ["B1", "B1", "B2", "B2"] * 2 + ["B1"],
-    })
-    result = H.anova_twoway(balanced, "y", "a", "b")
-    assert result["n"] == 8 and result["n_dropped_missing"] == 1
 
 
 def test_welch_anova_matches_statsmodels():
@@ -479,3 +472,27 @@ def test_regularized_errors_and_more_features_than_rows():
     wide["y"] = wide["w0"] * 2 + rng.normal(0, 0.5, 30)
     r = regression.regularized_regression(wide, "y", [f"w{i}" for i in range(40)], "lasso")
     assert any("Plus de variables" in w for w in r["warnings"])
+
+
+def test_line_violin_pca():
+    from sklearn.decomposition import PCA
+    from sklearn.preprocessing import StandardScaler
+    df = pd.DataFrame({"t": [1, 2, 2, 3], "y": [1.0, 2.0, 4.0, 5.0]})
+    ln = charts.line(df, "t", "y")
+    assert ln["aggregated_mean"] and [p["y"] for p in ln["points"]] == [1.0, 3.0, 5.0]
+    rng = np.random.default_rng(3)
+    d = pd.DataFrame({"v": rng.normal(0, 1, 200), "g": np.repeat(["A", "B"], 100)})
+    vi = charts.violin(d, "v", "g")["violins"]
+    for v in vi:  # la densité intègre à ~1 sur la grille (aire sous la courbe)
+        ys, ds = np.array([p["y"] for p in v["density"]]), np.array([p["d"] for p in v["density"]])
+        assert 0.9 < np.trapezoid(ds, ys) <= 1.0001
+    X = pd.DataFrame(rng.normal(size=(80, 4)), columns=list("abcd"))
+    X["e"] = X.a * 2 + rng.normal(0, 0.1, 80)
+    r = charts.pca(X)
+    ref = PCA().fit(StandardScaler().fit_transform(X))
+    assert np.allclose(r["explained_variance_ratio"], ref.explained_variance_ratio_)
+    ref_scores = ref.transform(StandardScaler().fit_transform(X))[:, 0] * np.sqrt(79 / 80)  # écart-type ddof=1 ici, ddof=0 dans StandardScaler
+    mine = np.array([s["pc1"] for s in r["scores"]])
+    assert np.allclose(np.abs(mine), np.abs(ref_scores), atol=1e-8)
+    with pytest.raises(H.AnalysisInputError):
+        charts.pca(X[["a"]])

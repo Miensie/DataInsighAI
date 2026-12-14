@@ -7,7 +7,7 @@ type F = { key: string; label: string; t: "num" | "any" | "grp" | "multinum" | "
 const G = (extra: F[] = []): F[] => [{ key: "value", label: "Variable numérique", t: "num" }, { key: "group", label: "Variable de groupe", t: "grp" }, ...extra, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }];
 const PAIR: F[] = [{ key: "col_a", label: "Mesure A", t: "num" }, { key: "col_b", label: "Mesure B", t: "num" }, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }];
 
-const KINDS: { id: string; group: string; label: string; fields: F[] }[] = [
+export const KINDS: { id: string; group: string; label: string; fields: F[] }[] = [
   { id: "descriptive", group: "Descriptif", label: "Statistiques descriptives", fields: [{ key: "columns", label: "Variables (vide = toutes les numériques)", t: "multinum", optional: true }] },
   { id: "correlation", group: "Descriptif", label: "Matrice de corrélation", fields: [{ key: "columns", label: "Variables (vide = toutes)", t: "multinum", optional: true }, { key: "method", label: "Méthode", t: "select", options: [["pearson", "Pearson"], ["spearman", "Spearman"], ["kendall", "Kendall"]] }] },
   { id: "normality", group: "Conditions", label: "Normalité (Shapiro-Wilk)", fields: [{ key: "column", label: "Variable numérique", t: "num" }, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }] },

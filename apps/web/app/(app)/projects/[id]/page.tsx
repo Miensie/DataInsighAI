@@ -47,7 +47,7 @@ export default function ProjectPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold text-night">Data Explorer</h1>
+      <h1 className="page-title">Data Explorer</h1>
       <label
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)}
         onDrop={(e) => { e.preventDefault(); setDrag(false); const f = e.dataTransfer.files[0]; if (f) upload(f); }}

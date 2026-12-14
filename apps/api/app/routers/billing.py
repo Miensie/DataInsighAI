@@ -1,190 +1,196 @@
-"""Abonnements Stripe (Checkout intégré, mode abonnement).
+"""Offres payantes vendues sous forme de pass prépayés via Chariow (Mobile Money, carte… selon le pays du client).
 
-- POST /billing/checkout-session : crée la session et renvoie {client_secret}.
-- POST /billing/webhook : seul endroit qui modifie `Organization.plan` (signature vérifiée, idempotent).
-Le navigateur ne peut JAMAIS changer d'offre lui-même : la page de retour ne fait que relire /usage.
-Sans clés Stripe configurées, les endpoints répondent 503 et rien n'est facturé.
+Flux : POST /billing/checkout -> page de paiement Chariow -> Pulse `successful.sale` (signé) -> l'offre est activée ou
+prolongée. Le navigateur ne peut jamais changer d'offre : seule une vente confirmée par l'API Chariow le fait.
 """
 import json
 import logging
+from datetime import datetime, timedelta, timezone
 
-import stripe
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from ..config import get_settings
 from ..deps import DB, CurrentUser, audit, get_org
-from ..models import Organization, StripeEvent
+from ..models import Organization, Payment, PulseDelivery
+from ..payments import chariow as C
 
 log = logging.getLogger("datainsight.billing")
 router = APIRouter(prefix="/billing", tags=["billing"])
 
-STRIPE_API_VERSION = "2026-03-25.dahlia"
-PAID_PLANS = ("STARTER", "PROFESSIONAL", "BUSINESS")
-# Statuts d'abonnement qui conservent l'accès payant (past_due : Stripe relance le paiement avant d'annuler).
-ACTIVE_STATUSES = {"active", "trialing", "past_due"}
-ENDED_STATUSES = {"canceled", "unpaid", "incomplete_expired"}
+
+def _aware(d: datetime | None) -> datetime | None:
+    return d if d is None or d.tzinfo else d.replace(tzinfo=timezone.utc)
 
 
-def _price_ids() -> dict[str, str]:
-    s = get_settings()
-    return {"STARTER": s.stripe_price_starter, "PROFESSIONAL": s.stripe_price_professional,
-            "BUSINESS": s.stripe_price_business}
-
-
-def _plan_for_price(price_id: str | None) -> str | None:
-    return next((plan for plan, pid in _price_ids().items() if pid and pid == price_id), None)
-
-
-def _client() -> stripe.StripeClient:
-    s = get_settings()
-    if not s.stripe_secret_key:
-        raise HTTPException(503, "Le paiement en ligne n'est pas configuré.")
-    return stripe.StripeClient(s.stripe_secret_key, stripe_version=STRIPE_API_VERSION)
+def _offer(offer_id: str) -> C.Offer:
+    o = next((o for o in C.offers() if o.id == offer_id), None)
+    if o is None:
+        raise HTTPException(422, "Pass inconnu.")
+    return o
 
 
 @router.get("/config")
-def billing_config(user: CurrentUser):
-    s = get_settings()
-    prices = _price_ids()
-    return {"enabled": bool(s.stripe_secret_key and s.stripe_publishable_key),
-            "publishable_key": s.stripe_publishable_key or None,  # clé publique : sans danger côté navigateur
-            "plans": {p: bool(prices[p]) for p in PAID_PLANS}}
+def billing_config(user: CurrentUser, db: DB):
+    org = get_org(db, user)
+    try:
+        offs = C.offers()
+    except C.ChariowError:
+        offs = []
+    return {"enabled": C.configured(), "provider": "chariow", "is_owner": user.role == "owner",
+            "plan": org.plan, "plan_expires_at": _aware(org.plan_expires_at).isoformat() if org.plan_expires_at else None,
+            "offers": [{"id": o.id, "plan": o.plan, "days": o.days, "label": o.label, "price": o.price} for o in offs]}
 
 
 class CheckoutIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    plan: str
+    offer_id: str = Field(max_length=50)
+    first_name: str = Field(min_length=1, max_length=50)
+    last_name: str = Field(min_length=1, max_length=50)
+    phone_number: str = Field(pattern=r"^[0-9]{6,15}$")
+    phone_country: str = Field(pattern=r"^[A-Z]{2}$")
 
 
-@router.post("/checkout-session")
-def create_checkout_session(body: CheckoutIn, user: CurrentUser, db: DB):
-    s = get_settings()
-    plan = body.plan.upper()
-    price_id = _price_ids().get(plan)
-    if plan not in PAID_PLANS:
-        raise HTTPException(422, "Offre inconnue.")
-    client = _client()
-    if not price_id:
-        raise HTTPException(503, f"Aucun prix Stripe configuré pour l'offre {plan}.")
+@router.post("/checkout")
+def create_checkout(body: CheckoutIn, request: Request, user: CurrentUser, db: DB):
     if user.role != "owner":
-        raise HTTPException(403, "Seul le propriétaire de l'espace peut gérer l'abonnement.")
+        raise HTTPException(403, "Seul le propriétaire de l'espace peut acheter un pass.")
+    if not C.configured():
+        raise HTTPException(503, "Le paiement en ligne n'est pas configuré.")
+    offer = _offer(body.offer_id)
     org = get_org(db, user)
-    if org.stripe_subscription_id and org.plan != "FREE":
-        raise HTTPException(409, "Un abonnement est déjà actif. Le changement d'offre n'est pas encore disponible.")
-
-    params: dict = {
-        # --- sample_only : valeurs propres à l'application ---
-        "mode": "subscription",
-        "return_url": f"{s.domain.rstrip('/')}/return?session_id={{CHECKOUT_SESSION_ID}}",
-        "line_items": [{"price": price_id, "quantity": 1}],
-        # --- fixed_by_ui : imposées par l'interface Stripe, ne pas modifier ---
-        "ui_mode": "form",
-        "billing_address_collection": "auto",
-        "phone_number_collection": {"enabled": False},
-        "automatic_tax": {"enabled": False},
-        "payment_method_collection": "always",  # uniquement valable en mode subscription
-        "submit_type": "auto",
-        "integration_identifier": "custom_embedded_web_0001",
-        # --- liaison avec notre base (lue par le webhook) ---
-        "client_reference_id": org.id,
-        "metadata": {"organization_id": org.id, "plan": plan},
-        "subscription_data": {"metadata": {"organization_id": org.id, "plan": plan}},
+    pay = Payment(organization_id=org.id, offer_id=offer.id, plan=offer.plan, days=offer.days, created_by=user.id)
+    db.add(pay)
+    db.flush()  # référence enregistrée AVANT l'appel à Chariow
+    req = {
+        "product_id": offer.product_id, "email": user.email,
+        "first_name": body.first_name.strip(), "last_name": body.last_name.strip(),
+        "phone": {"number": body.phone_number, "country_code": body.phone_country},
+        "custom_metadata": {"organization_id": org.id, "payment_id": pay.id, "offer_id": offer.id},
+        "redirect_url": f"{get_settings().domain.rstrip('/')}/return?ref={pay.id}",
     }
-    if org.stripe_customer_id:
-        params["customer"] = org.stripe_customer_id
-    else:
-        params["customer_email"] = user.email
+    # customer_ip volontairement omis : derrière Cloudflare puis Render, l'IP vue par l'API n'est pas celle du client.
+    # Chariow déduit alors le pays (et les moyens de paiement) de phone.country_code.
     try:
-        session = client.v1.checkout.sessions.create(params=params)
-    except stripe.StripeError as e:
-        log.warning("Stripe checkout error: %s", type(e).__name__)
-        raise HTTPException(502, "Le service de paiement est indisponible. Réessayez plus tard.") from e
-    audit(db, "billing.checkout_started", user, plan=plan)
+        data = C.client_factory().create_checkout(req)
+    except C.ChariowError as e:
+        db.rollback()
+        log.warning("Chariow checkout: %s", e)
+        raise HTTPException(502, f"Paiement indisponible : {e}") from e
+    step = data.get("step")
+    purchase = data.get("purchase") or {}
+    pay.sale_id = purchase.get("id")
+    pay.status = purchase.get("status") or step or "initiated"
+    if step == "already_purchased":
+        db.rollback()
+        raise HTTPException(409, "Chariow indique que ce pass a déjà été acheté avec cet e-mail. "
+                                 "Vérifiez dans Chariow que le rachat (renouvellement) est autorisé pour ce produit.")
+    audit(db, "billing.checkout_started", user, offer=offer.id)
     db.commit()
-    return {"client_secret": session.client_secret}
+    if step == "payment":
+        url = (data.get("payment") or {}).get("checkout_url")
+        if not url:
+            raise HTTPException(502, "Chariow n'a pas renvoyé de page de paiement.")
+        return {"checkout_url": url, "payment_id": pay.id}
+    # « completed » : produit gratuit ou réduction à 100 % ; l'activation passe quand même par la vérification de la vente
+    return {"checkout_url": None, "payment_id": pay.id}
 
 
-# ----------------------------------------------------------------------------------------------
-# Webhook
-# ----------------------------------------------------------------------------------------------
-def _find_org(db, *, org_id=None, subscription_id=None, customer_id=None) -> Organization | None:
-    if org_id:
-        org = db.get(Organization, org_id)
-        if org:
-            return org
-    for col, val in ((Organization.stripe_subscription_id, subscription_id),
-                     (Organization.stripe_customer_id, customer_id)):
-        if val:
-            org = db.scalar(select(Organization).where(col == val))
-            if org:
-                return org
-    return None
+def _apply_sale(db, pay: Payment, sale: dict) -> None:
+    """Prolonge l'offre une seule fois par vente, après contrôle du produit et du statut."""
+    status = sale.get("status")
+    pay.status = status or pay.status
+    amount = sale.get("amount") or {}
+    pay.amount = amount.get("formatted") if isinstance(amount, dict) else None
+    if status not in C.PAID_STATUSES or pay.applied_at is not None:
+        return
+    offer = next((o for o in C.offers() if o.id == pay.offer_id), None)
+    product_id = (sale.get("product") or {}).get("id")
+    if offer is None or (product_id and product_id != offer.product_id):
+        raise RuntimeError(f"Vente {pay.sale_id} : produit {product_id!r} inattendu pour le pass {pay.offer_id!r}")
+    org = db.get(Organization, pay.organization_id)
+    now = datetime.now(timezone.utc)
+    current_end = _aware(org.plan_expires_at)
+    # même offre encore active : on ajoute la durée à la fin actuelle ; sinon la période démarre maintenant
+    start = current_end if (org.plan == pay.plan and current_end and current_end > now) else now
+    org.plan, org.plan_expires_at = pay.plan, start + timedelta(days=pay.days)
+    pay.applied_at, pay.period_end = now, org.plan_expires_at
+    audit(db, "billing.plan_activated", org_id=org.id, plan=pay.plan, until=org.plan_expires_at.isoformat())
 
 
-def _apply_event(db, event: dict) -> None:
-    obj = event["data"]["object"]
-    etype = event["type"]
-    if etype == "checkout.session.completed":
-        if obj.get("mode") != "subscription":
-            return
-        org = _find_org(db, org_id=obj.get("client_reference_id") or (obj.get("metadata") or {}).get("organization_id"),
-                        customer_id=obj.get("customer"))
-        if not org:
-            log.warning("checkout.session.completed sans organisation correspondante")
-            return
-        org.stripe_customer_id = obj.get("customer") or org.stripe_customer_id
-        org.stripe_subscription_id = obj.get("subscription") or org.stripe_subscription_id
-        plan = (obj.get("metadata") or {}).get("plan")
-        if obj.get("payment_status") in ("paid", "no_payment_required") and plan in PAID_PLANS:
-            org.plan = plan
-            audit(db, "billing.plan_activated", org_id=org.id, plan=plan)
-    elif etype in ("customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"):
-        meta = obj.get("metadata") or {}
-        org = _find_org(db, org_id=meta.get("organization_id"), subscription_id=obj.get("id"),
-                        customer_id=obj.get("customer"))
-        if not org:
-            log.warning("%s sans organisation correspondante", etype)
-            return
-        items = ((obj.get("items") or {}).get("data")) or []
-        price_id = ((items[0].get("price") or {}).get("id")) if items else None
-        plan = _plan_for_price(price_id) or meta.get("plan")
-        org.stripe_customer_id = obj.get("customer") or org.stripe_customer_id
-        status = obj.get("status")
-        if etype == "customer.subscription.deleted" or status in ENDED_STATUSES:
-            org.plan, org.stripe_subscription_id = "FREE", None
-            audit(db, "billing.plan_downgraded", org_id=org.id, status=status)
-        elif status in ACTIVE_STATUSES and plan in PAID_PLANS:
-            org.stripe_subscription_id = obj.get("id")
-            org.plan = plan
-            audit(db, "billing.plan_synced", org_id=org.id, plan=plan, status=status)
-        # autres statuts (ex. "incomplete" : premier paiement en cours, "paused") : aucun changement
+def _refresh(db, pay: Payment) -> None:
+    if pay.sale_id:
+        _apply_sale(db, pay, C.client_factory().get_sale(pay.sale_id))
 
 
-@router.post("/webhook")
-async def stripe_webhook(request: Request, db: DB):
+@router.get("/payments/{payment_id}")
+def payment_status(payment_id: str, user: CurrentUser, db: DB):
+    """Page de retour : relit la vente chez Chariow (le paramètre d'URL n'autorise rien à lui seul)."""
+    pay = db.scalar(select(Payment).where(Payment.id == payment_id, Payment.organization_id == user.organization_id))
+    if pay is None:
+        raise HTTPException(404, "Paiement introuvable.")
+    if pay.applied_at is None and pay.sale_id:
+        try:
+            _refresh(db, pay)
+            db.commit()
+        except C.ChariowError as e:
+            db.rollback()
+            log.warning("Chariow get_sale: %s", e)
+    org = get_org(db, user)
+    return {"status": pay.status, "applied": pay.applied_at is not None, "plan": pay.plan,
+            "plan_expires_at": _aware(org.plan_expires_at).isoformat() if org.plan_expires_at else None}
+
+
+@router.get("/payments")
+def list_payments(user: CurrentUser, db: DB):
+    rows = db.scalars(select(Payment).where(Payment.organization_id == user.organization_id)
+                      .order_by(Payment.created_at.desc()).limit(50)).all()
+    return [{"id": p.id, "offer_id": p.offer_id, "plan": p.plan, "days": p.days, "status": p.status, "amount": p.amount,
+             "sale_id": p.sale_id, "created_at": _aware(p.created_at).isoformat(),
+             "period_end": _aware(p.period_end).isoformat() if p.period_end else None} for p in rows]
+
+
+# ---------------------------------------------------------------------------------------------- Pulses
+@router.post("/chariow/pulse")
+async def chariow_pulse(request: Request, db: DB):
     s = get_settings()
-    if not s.stripe_webhook_secret:
-        raise HTTPException(503, "Webhook Stripe non configuré.")
-    payload = await request.body()
-    try:
-        stripe.Webhook.construct_event(payload, request.headers.get("stripe-signature", ""), s.stripe_webhook_secret)
-    except (ValueError, stripe.SignatureVerificationError) as e:
-        raise HTTPException(400, "Signature Stripe invalide.") from e
-    event = json.loads(payload)  # dictionnaires simples (signature déjà vérifiée)
-    db.add(StripeEvent(id=event["id"], type=event["type"]))
+    if not s.chariow_pulse_secret:
+        raise HTTPException(503, "Pulse Chariow non configuré.")
+    raw = await request.body()
+    if not C.verify_pulse(raw, request.headers.get("x-chariow-signature"), s.chariow_pulse_secret):
+        raise HTTPException(401, "Signature invalide.")
+    delivery = request.headers.get("x-pulse-delivery-id")
+    payload = json.loads(raw)
+    event = payload.get("event") or request.headers.get("x-pulse-event") or ""
+    if not delivery:
+        raise HTTPException(400, "En-tête x-pulse-delivery-id manquant.")
+    db.add(PulseDelivery(id=delivery, event=event))
     try:
         db.flush()
-    except IntegrityError:  # déjà traité
+    except IntegrityError:
         db.rollback()
         return {"received": True, "duplicate": True}
     try:
-        _apply_event(db, event)
-        db.commit()  # l'événement et ses effets sont validés ensemble
+        if event in ("successful.sale", "failed.sale", "abandoned.sale"):
+            sale = payload.get("sale") or {}
+            meta = sale.get("custom_metadata") or {}
+            pay = db.scalar(select(Payment).where(Payment.sale_id == sale.get("id"))) if sale.get("id") else None
+            if pay is None and meta.get("payment_id"):
+                pay = db.get(Payment, meta["payment_id"])
+            if pay is None:
+                log.warning("Pulse %s : vente %s sans paiement correspondant (vente faite hors de l'application ?)",
+                            event, sale.get("id"))
+            else:
+                pay.sale_id = pay.sale_id or sale.get("id")
+                # on ne se fie pas au contenu du Pulse : on relit la vente chez Chariow
+                _apply_sale(db, pay, C.client_factory().get_sale(pay.sale_id))
+                if event == "failed.sale":
+                    audit(db, "billing.payment_failed", org_id=pay.organization_id, offer=pay.offer_id)
+        db.commit()
     except Exception:
         db.rollback()
-        log.exception("Échec du traitement de l'événement Stripe %s", event.get("type"))
-        raise HTTPException(500, "Erreur de traitement") from None  # Stripe réessaiera
+        log.exception("Échec du traitement du Pulse %s", event)
+        raise HTTPException(500, "Erreur de traitement")  # Chariow réessaie (5 tentatives au total)
     return {"received": True}

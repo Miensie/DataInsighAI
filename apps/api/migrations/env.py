@@ -62,10 +62,15 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
 
     """
+    from app.db import engine_options
+    opts = engine_options(get_settings().database_url, get_settings().db_transaction_pooler)
+    opts.pop("poolclass", None)
+    opts.pop("pool_pre_ping", None)
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        **opts,
     )
 
     with connectable.connect() as connection:

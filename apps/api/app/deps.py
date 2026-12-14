@@ -43,7 +43,17 @@ DB = Annotated[Session, Depends(get_db)]
 
 
 def get_org(db: Session, user: User) -> Organization:
-    return db.get(Organization, user.organization_id)
+    """Organisation de l'utilisateur. Un pass expiré ramène l'espace en FREE dès la première requête qui suit."""
+    from datetime import datetime, timezone
+    org = db.get(Organization, user.organization_id)
+    end = org.plan_expires_at
+    if org.plan != "FREE" and end is not None:
+        end = end if end.tzinfo else end.replace(tzinfo=timezone.utc)
+        if end <= datetime.now(timezone.utc):
+            org.plan, org.plan_expires_at = "FREE", None
+            audit(db, "billing.plan_expired", user)
+            db.commit()
+    return org
 
 
 def get_owned(db: Session, model: type[T], obj_id: str, org_id: str) -> T:

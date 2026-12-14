@@ -49,6 +49,15 @@ def delete_project(project_id: str, user: CurrentUser, db: DB):
     storage = get_storage()
     for ds in db.scalars(select(Dataset).where(Dataset.project_id == p.id)):
         storage.delete(ds.storage_key)
+    from sqlalchemy import delete
+    from ..models import AIConversation, AIMessage, Report
+    for rep in db.scalars(select(Report).where(Report.project_id == p.id)):
+        storage.delete(rep.storage_key)
+    db.execute(delete(Report).where(Report.project_id == p.id))
+    ds_ids = select(Dataset.id).where(Dataset.project_id == p.id)
+    conv_ids = select(AIConversation.id).where(AIConversation.dataset_id.in_(ds_ids))
+    db.execute(delete(AIMessage).where(AIMessage.conversation_id.in_(conv_ids)))
+    db.execute(delete(AIConversation).where(AIConversation.dataset_id.in_(ds_ids)))
     audit(db, "project.deleted", user, project_id=p.id)
     db.delete(p)
     db.commit()

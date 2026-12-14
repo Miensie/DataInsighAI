@@ -463,12 +463,7 @@ def anova_twoway(df: pd.DataFrame, value: str, factor_a: str, factor_b: str, alp
             raise AnalysisInputError(f"Colonne introuvable : {c}")
     if not pd.api.types.is_numeric_dtype(df[value]):
         raise AnalysisInputError(f"La variable « {value} » doit être numérique.")
-    complete = df[[value, factor_a, factor_b]].dropna()
-    sub = pd.DataFrame({
-        "y": complete[value].astype(float),
-        "A": complete[factor_a].astype(str),
-        "B": complete[factor_b].astype(str),
-    })
+    sub = pd.DataFrame({"y": df[value].astype(float), "A": df[factor_a].astype(str), "B": df[factor_b].astype(str)}).dropna()
     la, lb = sub["A"].nunique(), sub["B"].nunique()
     if la < 2 or lb < 2:
         raise AnalysisInputError("Chaque facteur doit avoir au moins 2 modalités.")

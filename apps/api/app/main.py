@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
 from .db import Base, engine
-from .routers import analyses, auth, billing, charts, datasets, projects
+from .routers import analyses, assistant, auth, billing, charts, datasets, organization, projects, reports
 
 
 @asynccontextmanager
@@ -38,5 +38,5 @@ def health():
     return {"status": "ok"}
 
 
-for r in (auth.router, projects.router, datasets.router, analyses.router, charts.router, billing.router):
+for r in (auth.router, projects.router, datasets.router, analyses.router, charts.router, billing.router, assistant.router, reports.router, organization.router):
     app.include_router(r)

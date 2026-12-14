@@ -37,17 +37,28 @@ class LocalStorage:
         self._path(key).unlink(missing_ok=True)
 
 
-class S3Storage:  # NON TESTÉ dans cette livraison : à valider contre MinIO/S3 réel
-    def __init__(self, bucket: str, endpoint_url: str = ""):
+class S3Storage:
+    """Stockage compatible S3 (AWS S3, Supabase Storage, Cloudflare R2, MinIO…). Identifiants lus par boto3 dans l'environnement :
+    AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_DEFAULT_REGION (région du projet pour Supabase, « auto » pour Cloudflare R2).
+    Testé avec un S3 simulé (moto), pas contre un vrai fournisseur."""
+    def __init__(self, bucket: str, endpoint_url: str = "", force_path_style: bool = False):
         import boto3
+        from botocore.config import Config
         self.bucket = bucket
-        self.client = boto3.client("s3", endpoint_url=endpoint_url or None)
+        cfg = Config(s3={"addressing_style": "path"}) if force_path_style else None
+        self.client = boto3.client("s3", endpoint_url=endpoint_url or None, config=cfg)
 
     def save(self, key, src):
         self.client.upload_file(str(src), self.bucket, key)
 
     def fetch(self, key, dest):
-        self.client.download_file(self.bucket, key, str(dest))
+        from botocore.exceptions import ClientError
+        try:
+            self.client.download_file(self.bucket, key, str(dest))
+        except ClientError as e:  # même contrat que le stockage local
+            if e.response.get("Error", {}).get("Code") in ("404", "NoSuchKey", "NotFound"):
+                raise FileNotFoundError(key) from e
+            raise
 
     def delete(self, key):
         self.client.delete_object(Bucket=self.bucket, Key=key)
@@ -60,5 +71,5 @@ def get_storage() -> Storage:
     global _storage
     if _storage is None:
         s = get_settings()
-        _storage = S3Storage(s.s3_bucket, s.s3_endpoint_url) if s.storage_backend == "s3" else LocalStorage(s.storage_dir)
+        _storage = S3Storage(s.s3_bucket, s.s3_endpoint_url, s.s3_force_path_style) if s.storage_backend == "s3" else LocalStorage(s.storage_dir)
     return _storage

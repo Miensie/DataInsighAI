@@ -96,3 +96,73 @@ def scatter(df: pd.DataFrame, x: str, y: str, color: str | None = None, max_poin
            for a, b, c in zip(shown["x"], shown["y"], shown["c"] if color else [None] * len(shown))]
     return {"x": x, "y": y, "color": color, "n_total": int(n), "n_shown": int(len(shown)),
             "pearson_r": r, "points": pts}
+
+
+def line(df: pd.DataFrame, x: str, y: str, max_points: int = 2000) -> dict[str, Any]:
+    """Courbe y = f(x). Si plusieurs observations partagent le même x, on trace la moyenne (signalé)."""
+    xs = _col(df, x)
+    sub = pd.DataFrame({"x": xs if pd.api.types.is_numeric_dtype(xs) else xs.astype(str), "y": _numeric(df, y)}).dropna()
+    if sub.empty:
+        raise AnalysisInputError("Aucune paire (x, y) complète.")
+    agg = sub.groupby("x", sort=True)["y"].mean()
+    aggregated = bool(len(agg) < len(sub))
+    if len(agg) > max_points:
+        agg = agg.iloc[np.linspace(0, len(agg) - 1, max_points).astype(int)]
+    return {"x": x, "y": y, "n_total": int(len(sub)), "aggregated_mean": aggregated, "x_numeric": bool(pd.api.types.is_numeric_dtype(sub["x"])),
+            "points": [{"x": (float(k) if pd.api.types.is_number(k) else str(k)), "y": float(v)} for k, v in agg.items()]}
+
+
+def violin(df: pd.DataFrame, value: str, group: str | None = None, grid_size: int = 64) -> dict[str, Any]:
+    """Densité par noyau gaussien (règle de Scott, scipy.stats.gaussian_kde) + quartiles, par groupe."""
+    from scipy.stats import gaussian_kde
+    v = _numeric(df, value)
+    if group is None:
+        parts = [(value, v.dropna().to_numpy())]
+    else:
+        sub = pd.DataFrame({"v": v, "g": _col(df, group)}).dropna()
+        if sub["g"].nunique() > MAX_GROUPS:
+            raise AnalysisInputError(f"Trop de groupes dans « {group} » ({sub['g'].nunique()} > {MAX_GROUPS}).")
+        parts = [(str(k), d["v"].to_numpy()) for k, d in sub.groupby("g", observed=True)]
+    out = []
+    for label, x in parts:
+        if len(x) < 3 or np.ptp(x) == 0:
+            out.append({"label": label, "n": int(len(x)), "density": [], "note": "Densité non estimable (n < 3 ou valeurs constantes)."})
+            continue
+        kde = gaussian_kde(x)
+        pad = 3 * float(np.sqrt(kde.covariance[0, 0]))  # 3 largeurs de bande : la densité retombe vers 0 aux extrémités
+        grid = np.linspace(x.min() - pad, x.max() + pad, grid_size)
+        dens = kde(grid)
+        q1, med, q3 = np.percentile(x, [25, 50, 75])
+        out.append({"label": label, "n": int(len(x)), "q1": float(q1), "median": float(med), "q3": float(q3),
+                    "density": [{"y": float(a), "d": float(b)} for a, b in zip(grid, dens)]})
+    return {"value": value, "group": group, "violins": out}
+
+
+def pca(df: pd.DataFrame, columns: list[str] | None = None, max_points: int = 3000, color: str | None = None) -> dict[str, Any]:
+    """ACP sur variables centrées-réduites (décomposition en valeurs singulières). Lignes incomplètes exclues."""
+    cols = columns or [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c]) and not pd.api.types.is_bool_dtype(df[c])]
+    if len(cols) < 2:
+        raise AnalysisInputError("L'ACP nécessite au moins 2 variables numériques.")
+    data = pd.DataFrame({c: _numeric(df, c) for c in cols})
+    if color:
+        data["__c"] = _col(df, color)
+    data = data.dropna()
+    X = data[cols].to_numpy(dtype=float)
+    n = len(X)
+    if n < 3:
+        raise AnalysisInputError("Trop peu d'observations complètes pour une ACP (n < 3).")
+    sd = X.std(axis=0, ddof=1)
+    if np.any(sd == 0):
+        raise AnalysisInputError("Variable constante : retirez-la de l'ACP.")
+    Z = (X - X.mean(axis=0)) / sd
+    U, S, Vt = np.linalg.svd(Z, full_matrices=False)
+    eig = S ** 2 / (n - 1)
+    ratio = eig / eig.sum()
+    scores = U[:, :2] * S[:2]
+    loadings = Vt[:2].T * np.sqrt(eig[:2])  # corrélations variable-composante
+    idx = np.linspace(0, n - 1, max_points).astype(int) if n > max_points else np.arange(n)
+    groups = data["__c"].astype(str).to_numpy() if color else None
+    return {"columns": cols, "n": int(n), "n_dropped": int(len(df) - n),
+            "explained_variance_ratio": [float(r) for r in ratio], "eigenvalues": [float(e) for e in eig],
+            "scores": [{"pc1": float(scores[i, 0]), "pc2": float(scores[i, 1]), **({"group": groups[i]} if color else {})} for i in idx],
+            "loadings": [{"variable": c, "pc1": float(loadings[j, 0]), "pc2": float(loadings[j, 1])} for j, c in enumerate(cols)]}

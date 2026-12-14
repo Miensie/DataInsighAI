@@ -1,12 +1,12 @@
 "use client";
 import { useState } from "react";
-import ChartView from "@/components/Charts";
+import ChartView, { type ChartOptions } from "@/components/Charts";
 import { post, type ChartKind, type ColumnProfile } from "@/lib/api";
 
 const KINDS: { id: ChartKind; label: string }[] = [
-  { id: "histogram", label: "Histogramme" }, { id: "bar", label: "Diagramme en barres" },
-  { id: "boxplot", label: "Boîte à moustaches" }, { id: "scatter", label: "Nuage de points" },
-  { id: "heatmap", label: "Matrice de corrélation" },
+  { id: "histogram", label: "Histogramme" }, { id: "bar", label: "Barres" }, { id: "pie", label: "Secteurs" },
+  { id: "line", label: "Courbe" }, { id: "scatter", label: "Nuage de points" }, { id: "boxplot", label: "Boîtes à moustaches" },
+  { id: "violin", label: "Violons" }, { id: "heatmap", label: "Corrélations" }, { id: "pca", label: "ACP" },
 ];
 
 function Select({ label, value, onChange, options, optional }: {
@@ -16,7 +16,7 @@ function Select({ label, value, onChange, options, optional }: {
     <label className="text-sm">
       <span className="mb-1 block text-gray-600">{label}</span>
       <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
-        {optional && <option value="">— aucune —</option>}
+        {optional && <option value="">Aucune</option>}
         {!optional && value === "" && <option value="" disabled>Choisir…</option>}
         {options.map((o) => <option key={o} value={o}>{o}</option>)}
       </select>
@@ -24,10 +24,12 @@ function Select({ label, value, onChange, options, optional }: {
   );
 }
 
-export default function ChartPanel({ datasetId, columns }: { datasetId: string; columns: ColumnProfile[] }) {
+export default function ChartPanel({ datasetId, columns, bare = false }: { datasetId: string; columns: ColumnProfile[]; bare?: boolean }) {
   const [kind, setKind] = useState<ChartKind>("histogram");
   const [a, setA] = useState(""); const [b, setB] = useState(""); const [g, setG] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
   const [title, setTitle] = useState("");
+  const [opts, setOpts] = useState<ChartOptions>({ legend: true, xLabel: "", yLabel: "" });
   const [out, setOut] = useState<{ kind: ChartKind; data: unknown; title: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -36,54 +38,87 @@ export default function ChartPanel({ datasetId, columns }: { datasetId: string; 
   const groups = columns.filter((c) => c.kind !== "numeric" || c.n_unique <= 20).map((c) => c.name);
   const all = columns.map((c) => c.name);
 
-  function reset(k: ChartKind) { setKind(k); setA(""); setB(""); setG(""); setTitle(""); setOut(null); setError(null); }
+  function reset(k: ChartKind) { setKind(k); setA(""); setB(""); setG(""); setPicked([]); setTitle(""); setOut(null); setError(null); setOpts({ legend: true, xLabel: "", yLabel: "" }); }
 
-  const ready = kind === "heatmap" || (kind === "scatter" ? a && b : a);
+  const ready = kind === "heatmap" || (kind === "pca" ? picked.length === 0 || picked.length >= 2 : ["scatter", "line"].includes(kind) ? a && b : a);
+  const axes = ["scatter", "line", "pca"].includes(kind);
 
   async function draw() {
     setError(null); setBusy(true);
     const params: Record<string, unknown> =
-      kind === "histogram" ? { column: a } : kind === "bar" ? { column: a }
-      : kind === "boxplot" ? { value: a, ...(g ? { group: g } : {}) }
-      : kind === "scatter" ? { x: a, y: b, ...(g ? { color: g } : {}) } : {};
+      kind === "histogram" || kind === "bar" || kind === "pie" ? { column: a }
+      : kind === "boxplot" || kind === "violin" ? { value: a, ...(g ? { group: g } : {}) }
+      : kind === "scatter" ? { x: a, y: b, ...(g ? { color: g } : {}) }
+      : kind === "line" ? { x: a, y: b }
+      : kind === "pca" ? { ...(picked.length ? { columns: picked } : {}), ...(g ? { color: g } : {}) } : {};
     try {
       const r = await post<{ data: unknown }>(`/datasets/${datasetId}/charts`, { kind, params });
-      const auto = kind === "histogram" ? `Distribution de ${a}` : kind === "bar" ? `Effectifs de ${a}`
-        : kind === "boxplot" ? `${a}${g ? ` selon ${g}` : ""}` : kind === "scatter" ? `${b} en fonction de ${a}` : "Corrélations";
-      setOut({ kind, data: r.data, title: title || auto });
+      const auto: Record<ChartKind, string> = {
+        histogram: `Distribution de ${a}`, bar: `Effectifs de ${a}`, pie: `Répartition de ${a}`, line: `${b} en fonction de ${a}`,
+        scatter: `${b} en fonction de ${a}`, boxplot: `${a}${g ? ` selon ${g}` : ""}`, violin: `${a}${g ? ` selon ${g}` : ""}`,
+        heatmap: "Corrélations", pca: "Analyse en composantes principales",
+      };
+      setOut({ kind, data: r.data, title: title || auto[kind] });
     } catch (e) { setOut(null); setError(e instanceof Error ? e.message : "Erreur"); }
     finally { setBusy(false); }
   }
 
   return (
-    <section className="card space-y-4">
-      <h2 className="font-medium">Visualisations</h2>
-      <div className="flex flex-wrap gap-2" role="tablist" aria-label="Type de graphique">
+    <section className={bare ? "space-y-5" : "card space-y-5"}>
+      {!bare && <h2 className="font-semibold text-night">Visualisations</h2>}
+      <div className="flex flex-wrap gap-1.5" role="tablist" aria-label="Type de graphique">
         {KINDS.map((k) => (
           <button key={k.id} role="tab" aria-selected={kind === k.id} onClick={() => reset(k.id)}
-                  className={`btn ${kind === k.id ? "btn-primary" : "btn-ghost"}`}>{k.label}</button>
+                  className={`rounded-full border px-3.5 py-1.5 text-sm transition-colors ${kind === k.id ? "border-night bg-night text-white" : "border-gray-300 bg-white text-gray-700 hover:border-gray-400"}`}>{k.label}</button>
         ))}
       </div>
       <div className="grid gap-3 md:grid-cols-4">
         {kind === "histogram" && <Select label="Variable numérique" value={a} onChange={setA} options={numeric} />}
-        {kind === "bar" && <Select label="Variable" value={a} onChange={setA} options={all} />}
-        {kind === "boxplot" && <>
+        {(kind === "bar" || kind === "pie") && <Select label="Variable" value={a} onChange={setA} options={all} />}
+        {(kind === "boxplot" || kind === "violin") && <>
           <Select label="Variable numérique" value={a} onChange={setA} options={numeric} />
           <Select label="Grouper par" value={g} onChange={setG} options={groups} optional />
         </>}
-        {kind === "scatter" && <>
-          <Select label="Axe X" value={a} onChange={setA} options={numeric} />
+        {(kind === "scatter" || kind === "line") && <>
+          <Select label="Axe X" value={a} onChange={setA} options={kind === "line" ? all : numeric} />
           <Select label="Axe Y" value={b} onChange={setB} options={numeric} />
-          <Select label="Couleur par" value={g} onChange={setG} options={groups} optional />
+          {kind === "scatter" && <Select label="Couleur par" value={g} onChange={setG} options={groups} optional />}
         </>}
+        {kind === "pca" && <Select label="Couleur par" value={g} onChange={setG} options={groups} optional />}
         {kind !== "heatmap" && (
-          <label className="text-sm"><span className="mb-1 block text-gray-600">Titre (optionnel)</span>
-            <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} /></label>
+          <label className="text-sm"><span className="mb-1 block text-gray-600">Titre</span>
+            <input className="input" value={title} placeholder="Automatique" onChange={(e) => setTitle(e.target.value)} /></label>
         )}
       </div>
-      <button className="btn btn-primary" disabled={!ready || busy} onClick={draw}>{busy ? "…" : "Tracer"}</button>
-      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      {out && <ChartView kind={out.kind} data={out.data} title={out.title} />}
+      {kind === "pca" && (
+        <fieldset className="text-sm">
+          <legend className="mb-1 text-gray-600">Variables (toutes les numériques si aucune n&apos;est cochée ; au moins 2 sinon)</legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-1">
+            {numeric.map((c) => (
+              <label key={c} className="inline-flex items-center gap-1.5">
+                <input type="checkbox" checked={picked.includes(c)} className="accent-electric"
+                       onChange={(e) => setPicked((p) => e.target.checked ? [...p, c] : p.filter((x) => x !== c))} />{c}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      {(axes || kind === "pie" || kind === "scatter") && (
+        <details className="text-sm">
+          <summary className="cursor-pointer text-gray-600">Personnaliser l&apos;affichage</summary>
+          <div className="mt-3 grid gap-3 md:grid-cols-3">
+            <label className="inline-flex items-center gap-2"><input type="checkbox" className="accent-electric" checked={opts.legend}
+                   onChange={(e) => setOpts({ ...opts, legend: e.target.checked })} />Afficher la légende</label>
+            {axes && <>
+              <input className="input" placeholder="Titre de l'axe X" value={opts.xLabel} onChange={(e) => setOpts({ ...opts, xLabel: e.target.value })} />
+              <input className="input" placeholder="Titre de l'axe Y" value={opts.yLabel} onChange={(e) => setOpts({ ...opts, yLabel: e.target.value })} />
+            </>}
+          </div>
+        </details>
+      )}
+      <button className="btn btn-primary" disabled={!ready || busy} onClick={draw}>{busy ? "Calcul…" : "Tracer le graphique"}</button>
+      {error && <p role="alert" className="text-sm text-alerte">{error}</p>}
+      {out && <div className="anim-fade"><ChartView kind={out.kind} data={out.data} title={out.title} options={opts} /></div>}
     </section>
   );
 }
