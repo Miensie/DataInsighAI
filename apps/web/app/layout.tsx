@@ -3,7 +3,7 @@ import "./globals.css";
 
 // Adresse publique du site (balises de partage, adresse canonique). À définir dans Cloudflare si elle change.
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://dataeasy.inovgen.app";
-const DESCRIPTION = "DataEasy est un logiciel d'analyse de données en ligne, en français : statistiques (tests t, ANOVA, "
+const DESCRIPTION = "DataEasy est un logiciel d'analyse de données en ligne : statistiques (tests t, ANOVA, "
   + "khi-deux, régressions), ACP, Machine Learning et prédictions, graphiques et rapports PDF ou Word. Importez un fichier "
   + "Excel ou CSV et obtenez des résultats calculés et expliqués. Offre gratuite.";
 

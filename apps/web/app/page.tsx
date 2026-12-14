@@ -38,7 +38,7 @@ const AUDIENCES = [
   { img: "/images/entreprise.jpg", alt: "Équipe discutant de graphiques de résultats",
     t: "Entreprises et équipes", d: "Ventes, production, satisfaction : passez du tableur à des conclusions chiffrées et partagez-les en rapport à votre logo." },
   { img: "/images/etudes.jpg", alt: "Étudiant travaillant sur des données avec un ordinateur portable",
-    t: "Étudiants et chercheurs", d: "Mémoire, thèse ou article : les bonnes méthodes, des résultats reproductibles et une interprétation en français." },
+    t: "Étudiants et chercheurs", d: "Mémoire, thèse ou article : les bonnes méthodes, des résultats reproductibles et une interprétation claire." },
 ];
 // Données structurées (schema.org) : aident Google à comprendre qu'il s'agit d'une application. Aucune note ni avis inventés.
 const JSON_LD = {
@@ -111,13 +111,13 @@ export default function Home() {
         <section className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-28 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-36">
           <div>
             <p className="anim-fade inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-blue-100" style={{ animationDelay: ".05s" }}>
-              <span className="h-1.5 w-1.5 rounded-full bg-signal" /> Statistiques, Machine Learning et IA, en français
+              <span className="h-1.5 w-1.5 rounded-full bg-signal" /> Statistiques, Machine Learning et IA
             </p>
             <h1 className="anim-fade mt-5 text-[2.5rem] leading-[1.06] text-white sm:text-[3.6rem]" style={{ animationDelay: ".15s" }}>
               Vos données parlent.<br />DataEasy les fait comprendre.
             </h1>
             <p className="anim-fade mt-6 max-w-xl text-lg leading-relaxed text-blue-100/90" style={{ animationDelay: ".3s" }}>
-              Le logiciel d&apos;analyse de données en ligne, en français. Importez un fichier Excel ou CSV, obtenez le bon test
+              Le logiciel d&apos;analyse de données en ligne. Importez un fichier Excel ou CSV, obtenez le bon test
               statistique, le bon graphique et un rapport prêt à partager. Les calculs sont faits par un vrai moteur scientifique,
               pas devinés par une IA.
             </p>
@@ -327,7 +327,7 @@ export default function Home() {
       <footer className="graph-paper-night border-t border-white/10">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-10 text-sm text-blue-100/80 sm:px-6">
           <span className="inline-flex items-center gap-2"><Mark className="h-5 w-5" /> DataEasy</span>
-          <span>Analyse de données, statistiques et Machine Learning, en français.</span>
+          <span>Analyse de données, statistiques et Machine Learning.</span>
           {PHOTO_CREDITS.length > 0 && (
             <p className="w-full text-xs text-blue-100/55">Photos : {PHOTO_CREDITS.map((c, i) => (
               <span key={c.url}>{i > 0 && ", "}<a href={c.url} className="underline hover:text-white" target="_blank" rel="noreferrer">{c.who}</a></span>
