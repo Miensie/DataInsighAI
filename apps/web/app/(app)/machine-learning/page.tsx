@@ -35,6 +35,13 @@ export default function MachineLearningPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => { api<Project[]>("/projects").then(setProjects).catch(() => {}); }, []);
+  // Le Machine Learning dépend de l'offre : null = inconnu (chargement), false = non inclus
+  const [mlAllowed, setMlAllowed] = useState<boolean | null>(null);
+  useEffect(() => {
+    api<{ kind: string; available_in_plan: boolean }[]>("/analyses/kinds")
+      .then((l) => setMlAllowed(l.some((k) => k.kind === "ml_regression" && k.available_in_plan)))
+      .catch(() => setMlAllowed(null));
+  }, []);
 
   useEffect(() => {
     setDatasets([]); setDatasetId(""); setColumns([]); setTarget(""); setFeatures([]);
@@ -79,6 +86,12 @@ export default function MachineLearningPage() {
   return (
     <div className="space-y-6">
       <h1 className="page-title">Machine Learning supervisé</h1>
+      {mlAllowed === false && (
+        <p className="rounded-xl border border-ambre/30 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+          Le Machine Learning et les prédictions ne sont pas inclus dans votre offre actuelle (disponibles à partir de
+          l&apos;offre Professional). <a className="font-medium underline" href="/billing">Voir les offres</a>
+        </p>
+      )}
       <section className="card grid gap-4 md:grid-cols-2">
         <label className="text-sm">Projet
           <select className="input" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
@@ -117,7 +130,7 @@ export default function MachineLearningPage() {
             {columns.filter((c) => c.name !== target).map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
           </select>
         </label>
-        <button className="btn btn-primary md:col-span-2" disabled={!datasetId || !target || features.length === 0 || busy}
+        <button className="btn btn-primary md:col-span-2" disabled={!datasetId || !target || features.length === 0 || busy || mlAllowed === false}
                 onClick={train}>{busy ? "Entraînement…" : "Entraîner le modèle"}</button>
       </section>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
@@ -163,7 +176,7 @@ export default function MachineLearningPage() {
           )}
         </section>
       )}
-      {projectId && <ModelsPanel projectId={projectId} datasetId={datasetId} datasets={datasets} task={task}
+      {projectId && <ModelsPanel allowed={mlAllowed !== false} projectId={projectId} datasetId={datasetId} datasets={datasets} task={task}
                                  algorithm={algorithm} target={target} features={features} cvFolds={cvFolds} />}
     </div>
   );

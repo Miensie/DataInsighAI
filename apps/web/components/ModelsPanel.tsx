@@ -20,9 +20,9 @@ function headline(m: SavedModel) {
 /** Enregistre le modèle configuré sur la page ML, puis l'applique à un autre jeu de données du projet. */
 export default function ModelsPanel(props: {
   projectId: string; datasetId: string; datasets: Dataset[]; task: "ml_regression" | "ml_classification";
-  algorithm: string; target: string; features: string[]; cvFolds: number;
+  algorithm: string; target: string; features: string[]; cvFolds: number; allowed?: boolean;
 }) {
-  const { projectId, datasetId, datasets, task, algorithm, target, features, cvFolds } = props;
+  const { projectId, datasetId, datasets, task, algorithm, target, features, cvFolds, allowed = true } = props;
   const [models, setModels] = useState<SavedModel[]>([]);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -76,7 +76,7 @@ export default function ModelsPanel(props: {
         <label className="text-sm">Nom du modèle
           <input className="input" value={name} maxLength={200} placeholder="Ex. Rendement — Random Forest" onChange={(e) => setName(e.target.value)} />
         </label>
-        <button className="btn btn-primary" disabled={!canSave || busy} onClick={save}>{busy ? "Entraînement…" : "Entraîner et enregistrer"}</button>
+        <button className="btn btn-primary" disabled={!canSave || busy || !allowed} onClick={save}>{busy ? "Entraînement…" : "Entraîner et enregistrer"}</button>
       </div>
       {algorithm === "compare" && <p className="text-xs text-gray-500">Choisissez un algorithme précis (pas « Comparer ») pour enregistrer un modèle.</p>}
       <p className="text-xs text-gray-500">Le modèle est évalué sur un échantillon de test, puis ré-entraîné sur toutes les lignes. L&apos;entraînement compte comme une analyse dans votre quota mensuel.</p>
@@ -104,7 +104,7 @@ export default function ModelsPanel(props: {
                   {datasets.map((d) => <option key={d.id} value={d.id}>{d.name}{d.id === model.dataset_id ? " (jeu d'entraînement)" : ""}</option>)}
                 </select>
               </label>
-              <button className="btn btn-primary" disabled={!newData || busy} onClick={runPrediction}>{busy ? "Calcul…" : "Lancer la prédiction"}</button>
+              <button className="btn btn-primary" disabled={!newData || busy || !allowed} onClick={runPrediction}>{busy ? "Calcul…" : "Lancer la prédiction"}</button>
             </div>
           )}
         </div>
