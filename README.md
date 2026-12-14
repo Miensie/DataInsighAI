@@ -160,8 +160,9 @@ Espace **Rapports** : choisir un projet, cocher jusqu'à 30 analyses, saisir tit
 
 ## Assistant IA
 
-Variables (dans `apps/api/.env`) : `AI_PROVIDER` (`anthropic` ou `openai`), `AI_MODEL` (identifiant exact du modèle chez le fournisseur ; aucune valeur par défaut, vérifiez-le dans la documentation du fournisseur), `ANTHROPIC_API_KEY` ou `OPENAI_API_KEY`, optionnellement `AI_BASE_URL` (API compatible OpenAI), `AI_MAX_OUTPUT_TOKENS`, `AI_MAX_TOOL_ROUNDS`.
+Variables (dans `apps/api/.env` ou sur Render) : `AI_PROVIDER` (`anthropic`, `openai` ou `gemini`), `AI_MODEL` (identifiant exact du modèle chez le fournisseur ; aucune valeur par défaut, vérifiez-le dans la documentation du fournisseur), `ANTHROPIC_API_KEY`, `OPENAI_API_KEY` ou `GEMINI_API_KEY` (Google AI Studio, via la couche de compatibilité OpenAI de Google, encore en bêta), optionnellement `AI_BASE_URL` (API compatible OpenAI), `AI_MAX_OUTPUT_TOKENS`, `AI_MAX_TOOL_ROUNDS`.
 
+- `AI_PROVIDER_MAY_TRAIN=true` affiche un avertissement sur l'écran de consentement quand l'offre du fournisseur réutilise les données (cas du quota gratuit de Gemini).
 - Le propriétaire de l'espace doit donner son **consentement** (page Assistant IA) avant tout envoi ; il peut le retirer.
 - Envoyé au fournisseur : la question, l'historique, le **profil agrégé** et les résultats d'analyses. **Jamais les lignes brutes.**
 - Le modèle ne calcule rien : il appelle des outils (`get_dataset_profile`, `list_analysis_kinds`, `run_analysis`, `list_previous_analyses`, `get_analysis_result`). `run_analysis` passe par les mêmes contrôles que l'API (offre, quota, validation stricte) et enregistre l'analyse.

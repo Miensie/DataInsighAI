@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from ..ai.assistant import ask, tokens_used_this_month
 from ..ai.providers import get_provider, provider_status
+from ..config import get_settings
 from ..deps import DB, CurrentUser, audit, get_org, get_owned
 from ..models import AIConversation, AIMessage, Dataset
 from ..plans import limits_for
@@ -34,7 +35,10 @@ def status(user: CurrentUser, db: DB):
             "consent_at": org.ai_consent_at.isoformat() if org.ai_consent_at else None,
             "can_manage_consent": user.role == "owner",
             "tokens": {"used": tokens_used_this_month(db, org.id), "limit": limits_for(org.plan).ai_tokens_per_month},
-            "data_sent": DATA_SENT, "data_not_sent": DATA_NOT_SENT}
+            "data_sent": DATA_SENT, "data_not_sent": DATA_NOT_SENT,
+            "provider_notice": ("L'offre actuelle du fournisseur d'IA l'autorise à utiliser ces données pour améliorer "
+                                "ses produits, avec une relecture humaine possible. N'envoyez pas de données "
+                                "confidentielles ou personnelles.") if get_settings().ai_provider_may_train else None}
 
 
 class ConsentIn(BaseModel):

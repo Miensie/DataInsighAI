@@ -229,3 +229,58 @@ def test_openai_adapter():
     msgs = Fake.chat.completions.kw["messages"]
     assert [m["role"] for m in msgs] == ["system", "user", "assistant", "tool"]
     assert msgs[2]["tool_calls"][0]["function"]["name"] == "get_dataset_profile" and msgs[3]["tool_call_id"] == "c1"
+
+
+def test_gemini_adapter_uses_compat_layer_and_sanitized_schemas():
+    from openai.types.chat import ChatCompletion
+    from app.ai.providers import GEMINI_OPENAI_BASE_URL, GeminiProvider
+    from app.ai.tools import TOOLS
+
+    ARGS = json.dumps({"kind": "descriptive", "params": json.dumps({"columns": ["valeur"]})})
+
+    class Fake:
+        class chat:  # noqa: N801
+            class completions:  # noqa: N801
+                kw = None
+
+                @classmethod
+                def create(cls, **kw):
+                    cls.kw = kw
+                    return ChatCompletion.model_validate({
+                        "id": "c", "object": "chat.completion", "created": 0, "model": "m",
+                        "choices": [{"index": 0, "finish_reason": "tool_calls", "message": {
+                            "role": "assistant", "content": None, "tool_calls": [{"id": "g1", "type": "function",
+                                "function": {"name": "run_analysis", "arguments": ARGS}}]}}],
+                        "usage": {"prompt_tokens": 3, "completion_tokens": 2, "total_tokens": 5}})
+
+    p = GeminiProvider("k", "gemini-model", 10, client=Fake)
+    c = p.complete("SYS", NEUTRAL, TOOLS, 100)
+    kw = Fake.chat.completions.kw
+    assert "max_tokens" in kw and "max_completion_tokens" not in kw
+    fns = {t["function"]["name"]: t["function"] for t in kw["tools"]}
+    assert "parameters" not in fns["get_dataset_profile"]  # fonction sans paramètre : pas d'objet vide
+    rp = fns["run_analysis"]["parameters"]
+    assert "additionalProperties" not in json.dumps(kw["tools"]) and rp["properties"]["params"]["type"] == "string"
+    assert c.tool_calls[0]["input"]["params"] == '{"columns": ["valeur"]}'
+    assert GEMINI_OPENAI_BASE_URL == "https://generativelanguage.googleapis.com/v1beta/openai/"
+
+
+def test_params_as_json_string_are_accepted(client):
+    ds, conv = _setup(client)
+    client.post("/ai/consent", json={"accept": True})
+    set_provider_override(Scripted([
+        Completion("", [{"id": "a", "name": "run_analysis",
+                         "input": {"kind": "descriptive", "params": '{"columns": ["valeur"]}'}}], 1, 1),
+        Completion("", [{"id": "b", "name": "run_analysis", "input": {"kind": "descriptive", "params": "{pas du json"}}], 1, 1),
+        Completion("ok", [], 1, 1)]))
+    m = client.post(f"/ai/conversations/{conv['id']}/messages", json={"question": "Q"}).json()
+    assert m["meta"]["analyses"][0]["kind"] == "descriptive"
+    assert m["meta"]["tools"][1]["error"].startswith("Paramètres JSON invalides")
+
+
+def test_consent_notice_when_provider_may_train(client, monkeypatch):
+    from app.config import get_settings
+    register(client)
+    assert client.get("/ai/status").json()["provider_notice"] is None
+    monkeypatch.setattr(get_settings(), "ai_provider_may_train", True)
+    assert "améliorer ses produits" in client.get("/ai/status").json()["provider_notice"]

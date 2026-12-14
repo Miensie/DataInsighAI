@@ -97,8 +97,15 @@ class ToolContext:
         allowed = limits_for(get_org(self.db, self.user).plan).kinds
         return {k: _schema(REGISTRY[k][0]) for k in REGISTRY if k in allowed}
 
-    def _t_run_analysis(self, kind: str, params: dict):
+    def _t_run_analysis(self, kind: str, params: dict | str):
         from ..routers.analyses import _run  # mêmes contrôles que l'API : offre, quota, validation stricte
+        if isinstance(params, str):  # certains fournisseurs (Gemini) transmettent l'objet encodé en texte
+            try:
+                params = json.loads(params or "{}")
+            except json.JSONDecodeError as e:
+                raise HTTPException(422, f"Paramètres JSON invalides : {e}") from e
+            if not isinstance(params, dict):
+                raise HTTPException(422, "Les paramètres doivent être un objet JSON.")
         a = _run(self.db, self.user, self.ds, kind, params or {})
         self.analyses_created.append({"id": a.id, "kind": a.kind})
         return {"analysis_id": a.id, "kind": a.kind, "params": a.params, "result": a.result}

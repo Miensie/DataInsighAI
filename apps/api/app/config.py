@@ -31,10 +31,14 @@ class Settings(BaseSettings):
     chariow_offers: str = "[]"
     domain: str = "http://localhost:3000"  # origine publique du site (pour return_url)
     # --- Assistant IA (vide = assistant désactivé) ---
-    ai_provider: str = ""            # anthropic | openai  (openai couvre aussi les API compatibles via ai_base_url)
+    ai_provider: str = ""            # anthropic | openai | gemini  (openai couvre aussi les API compatibles via ai_base_url)
     ai_model: str = ""               # identifiant exact du modèle chez le fournisseur (aucune valeur par défaut)
     anthropic_api_key: str = ""
     openai_api_key: str = ""
+    gemini_api_key: str = ""         # clé Google AI Studio
+    # À mettre à true si l'offre du fournisseur l'autorise à réutiliser les données (ex. quota GRATUIT de Gemini) :
+    # l'écran de consentement le signale alors explicitement.
+    ai_provider_may_train: bool = False
     ai_base_url: str = ""            # optionnel : fournisseur compatible OpenAI
     ai_max_output_tokens: int = 1500
     ai_max_tool_rounds: int = 6      # nombre maximal d'allers-retours outil par question

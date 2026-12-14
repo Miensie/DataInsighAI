@@ -6,6 +6,7 @@ import { api, post, type Dataset, type Project } from "@/lib/api";
 type AIStatus = {
   configured: boolean; provider: string | null; model: string | null; consent: boolean; consent_at: string | null;
   can_manage_consent: boolean; tokens: { used: number; limit: number }; data_sent: string[]; data_not_sent: string[];
+  provider_notice?: string | null;
 };
 type ToolLog = { name: string; input: Record<string, unknown>; error: string | null };
 type Msg = {
@@ -112,6 +113,7 @@ export default function AIAssistantPage() {
           <ul className="list-disc pl-5">{status.data_sent.map((d) => <li key={d}>{d}</li>)}</ul>
           <p>Ne sont jamais transmis :</p>
           <ul className="list-disc pl-5">{status.data_not_sent.map((d) => <li key={d}>{d}</li>)}</ul>
+          {status.provider_notice && <p className="rounded-lg bg-amber-50 px-3 py-2 text-amber-800">{status.provider_notice}</p>}
           {status.can_manage_consent
             ? <button className="btn btn-primary" onClick={() => setConsent(true)}>J&apos;accepte pour mon espace</button>
             : <p className="text-gray-500">Seul le propriétaire de l&apos;espace peut donner ce consentement.</p>}

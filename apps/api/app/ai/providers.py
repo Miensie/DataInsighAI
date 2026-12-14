@@ -113,15 +113,20 @@ class OpenAIProvider:
                     out.append({"role": "user", "content": "\n".join(texts)})
         return out
 
+    max_tokens_param = "max_completion_tokens"
+    label = "OpenAI"
+
+    def tool_schema(self, t: ToolSpec) -> dict:
+        return {"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.parameters}}
+
     def complete(self, system, messages, tools, max_tokens) -> Completion:
         import openai
         try:
             r = self.client.chat.completions.create(
-                model=self.model, max_completion_tokens=max_tokens, messages=self.to_wire(system, messages),
-                tools=[{"type": "function", "function": {"name": t.name, "description": t.description,
-                                                         "parameters": t.parameters}} for t in tools])
+                model=self.model, messages=self.to_wire(system, messages), **{self.max_tokens_param: max_tokens},
+                tools=[self.tool_schema(t) for t in tools])
         except openai.APIError as e:
-            raise AIProviderError(f"OpenAI : {type(e).__name__}") from e
+            raise AIProviderError(f"{self.label} : {type(e).__name__}") from e
         msg = r.choices[0].message
         calls = []
         for c in msg.tool_calls or []:
@@ -132,6 +137,42 @@ class OpenAIProvider:
             calls.append({"id": c.id, "name": c.function.name, "input": args})
         u = r.usage
         return Completion(msg.content or "", calls, (u.prompt_tokens if u else 0) or 0, (u.completion_tokens if u else 0) or 0)
+
+
+# ------------------------------------------------------------------------- Google Gemini (AI Studio)
+GEMINI_OPENAI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
+
+
+def _gemini_schema(schema: dict) -> dict:
+    """Adapte un JSON Schema au sous-ensemble accepté par les déclarations de fonctions Gemini :
+    pas d'`additionalProperties`, et pas d'objet sans propriétés (remplacé par une chaîne JSON)."""
+    out = {k: v for k, v in schema.items() if k != "additionalProperties"}
+    if out.get("type") == "object" and "properties" in out:
+        out["properties"] = {}
+        for name, sub in schema["properties"].items():
+            if sub.get("type") == "object" and not sub.get("properties"):
+                out["properties"][name] = {"type": "string",
+                                           "description": "Objet JSON encodé en texte, par exemple {\"columns\": [\"x\"]}"}
+            else:
+                out["properties"][name] = _gemini_schema(sub)
+    return out
+
+
+class GeminiProvider(OpenAIProvider):
+    """Gemini via la couche de compatibilité OpenAI de Google (clé créée dans Google AI Studio).
+    Google indique que cette compatibilité est encore en bêta ; `max_tokens` plutôt que `max_completion_tokens`."""
+    name = "gemini"
+    label = "Gemini"
+    max_tokens_param = "max_tokens"
+
+    def __init__(self, api_key: str, model: str, timeout: float, base_url: str = "", client: Any = None):
+        super().__init__(api_key, model, timeout, base_url or GEMINI_OPENAI_BASE_URL, client)
+
+    def tool_schema(self, t: ToolSpec) -> dict:
+        fn: dict = {"name": t.name, "description": t.description}
+        if t.parameters.get("properties"):  # une fonction sans paramètre n'envoie pas d'objet vide
+            fn["parameters"] = _gemini_schema(t.parameters)
+        return {"type": "function", "function": fn}
 
 
 # ------------------------------------------------------------------------------------------ Sélection
@@ -146,10 +187,11 @@ def set_provider_override(p: AIProvider | None) -> None:
 def provider_status() -> dict[str, Any]:
     s = get_settings()
     if _override is not None:
-        return {"configured": True, "provider": _override.name, "model": _override.model}
-    key = {"anthropic": s.anthropic_api_key, "openai": s.openai_api_key}.get(s.ai_provider, "")
+        return {"configured": True, "provider": _override.name, "model": _override.model,
+                "provider_may_train": bool(s.ai_provider_may_train)}
+    key = {"anthropic": s.anthropic_api_key, "openai": s.openai_api_key, "gemini": s.gemini_api_key}.get(s.ai_provider, "")
     return {"configured": bool(s.ai_provider and s.ai_model and key), "provider": s.ai_provider or None,
-            "model": s.ai_model or None}
+            "model": s.ai_model or None, "provider_may_train": bool(s.ai_provider_may_train)}
 
 
 def get_provider() -> AIProvider | None:
@@ -162,4 +204,6 @@ def get_provider() -> AIProvider | None:
         return AnthropicProvider(s.anthropic_api_key, s.ai_model, s.ai_timeout_seconds)
     if s.ai_provider == "openai":
         return OpenAIProvider(s.openai_api_key, s.ai_model, s.ai_timeout_seconds, s.ai_base_url)
+    if s.ai_provider == "gemini":
+        return GeminiProvider(s.gemini_api_key, s.ai_model, s.ai_timeout_seconds, s.ai_base_url)
     return None
