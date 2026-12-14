@@ -1,0 +1,1 @@
+Déposer ici hero.mp4 (vidéo verticale, sans son, 2 à 4 Mo conseillés). Sans fichier, l'image public/images/hero-poster.jpg s'affiche.

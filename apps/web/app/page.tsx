@@ -5,6 +5,7 @@ import LiveFit from "@/components/LiveFit";
 import Logo, { Mark } from "@/components/Logo";
 import Photo from "@/components/Photo";
 import Reveal from "@/components/Reveal";
+import HeroMedia from "@/components/HeroMedia";
 import { api, type User } from "@/lib/api";
 
 const STEPS = [
@@ -39,6 +40,13 @@ const AUDIENCES = [
   { img: "/images/etudes.jpg", alt: "Étudiant travaillant sur des données avec un ordinateur portable",
     t: "Étudiants et chercheurs", d: "Mémoire, thèse ou article : les bonnes méthodes, des résultats reproductibles et une interprétation en français." },
 ];
+// Données structurées (schema.org) : aident Google à comprendre qu'il s'agit d'une application. Aucune note ni avis inventés.
+const JSON_LD = {
+  "@context": "https://schema.org", "@type": "SoftwareApplication", name: "DataEasy",
+  applicationCategory: "BusinessApplication", operatingSystem: "Web", inLanguage: "fr",
+  description: "Logiciel d'analyse de données en ligne : statistiques, ACP, Machine Learning, graphiques et rapports.",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "XOF", description: "Offre gratuite" },
+};
 const PHOTO_CREDITS: { who: string; url: string }[] = [];
 
 type PlanInfo = {
@@ -81,6 +89,7 @@ export default function Home() {
 
   return (
     <div className="bg-white">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(JSON_LD) }} />
       <nav aria-label="Navigation"
            className={`fixed inset-x-0 top-0 z-30 transition-[background-color,box-shadow] duration-300 ${scrolled ? "bg-night/95 shadow-[0_8px_30px_-12px_rgba(0,0,0,.45)] backdrop-blur" : "bg-transparent"}`}>
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
@@ -98,7 +107,7 @@ export default function Home() {
       </nav>
 
       <header className="graph-paper-night relative overflow-hidden">
-        <div aria-hidden="true" className="pointer-events-none absolute -right-40 -top-40 h-[34rem] w-[34rem] rounded-full bg-electric/25 blur-[120px]" />
+        <HeroMedia />
         <section className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-28 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-36">
           <div>
             <p className="anim-fade inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-blue-100" style={{ animationDelay: ".05s" }}>
@@ -108,8 +117,9 @@ export default function Home() {
               Vos données parlent.<br />DataEasy les fait comprendre.
             </h1>
             <p className="anim-fade mt-6 max-w-xl text-lg leading-relaxed text-blue-100/90" style={{ animationDelay: ".3s" }}>
-              Importez un fichier Excel ou CSV, choisissez une question, obtenez le bon test, le bon graphique et un rapport
-              prêt à partager. Les calculs sont faits par un vrai moteur scientifique, pas devinés par une IA.
+              Le logiciel d&apos;analyse de données en ligne, en français. Importez un fichier Excel ou CSV, obtenez le bon test
+              statistique, le bon graphique et un rapport prêt à partager. Les calculs sont faits par un vrai moteur scientifique,
+              pas devinés par une IA.
             </p>
             <div className="anim-fade mt-8 flex flex-wrap gap-3" style={{ animationDelay: ".45s" }}>
               <Link href={start} className="btn btn-primary px-5 py-3 text-base">{user ? "Ouvrir mon espace" : "Commencer gratuitement"}</Link>
@@ -122,9 +132,7 @@ export default function Home() {
             </dl>
           </div>
 
-          <div className="relative mx-auto w-full max-w-md lg:max-w-none">
-            <Photo src="/images/hero.jpg" alt="Analyste examinant des graphiques sur son ordinateur" priority
-                   className="anim-photo aspect-[4/5] rounded-[28px] ring-1 ring-white/10" />
+          <div className="relative hidden min-h-[460px] md:block">
             <div className="anim-pop absolute -left-4 top-10 sm:-left-10" style={{ animationDelay: ".9s" }}>
               <div className="anim-float rounded-2xl bg-white p-4 shadow-[0_24px_50px_-20px_rgba(0,0,0,.55)]" style={{ animationDelay: "1.6s" }}>
                 <p className="text-[11px] text-gray-500">ANOVA à un facteur</p>
@@ -132,7 +140,7 @@ export default function Home() {
                 <p className="tabular mt-1 text-xs text-gray-600">F = 18,27 · p &lt; 0,001</p>
               </div>
             </div>
-            <div className="anim-pop absolute -right-3 top-1/2 sm:-right-8" style={{ animationDelay: "1.15s" }}>
+            <div className="anim-pop absolute -right-3 top-0 sm:-right-6" style={{ animationDelay: "1.15s" }}>
               <div className="anim-float rounded-2xl bg-white p-4 shadow-[0_24px_50px_-20px_rgba(0,0,0,.55)]" style={{ animationDelay: "2.4s" }}>
                 <p className="text-[11px] text-gray-500">Distribution</p>
                 <svg viewBox="0 0 120 44" className="mt-1 h-11 w-28" aria-hidden="true">
@@ -306,7 +314,7 @@ export default function Home() {
         </section>
 
         <section className="relative overflow-hidden bg-night">
-          <Photo src="/images/equipe.jpg" alt="" className="absolute inset-0 h-full w-full opacity-30" />
+          <div aria-hidden="true" className="absolute inset-0 opacity-35"><Photo src="/images/equipe.jpg" alt="" className="h-full w-full" /></div>
           <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-night via-night/90 to-night/40" />
           <Reveal className="relative mx-auto max-w-6xl px-4 py-24 sm:px-6">
             <h2 className="display max-w-xl text-4xl leading-tight text-white">Votre prochaine analyse prend cinq minutes.</h2>

@@ -1,9 +1,27 @@
 import type { Metadata } from "next";
 import "./globals.css";
 
+// Adresse publique du site (balises de partage, adresse canonique). À définir dans Cloudflare si elle change.
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://dataeasy.app";
+const DESCRIPTION = "DataEasy est un logiciel d'analyse de données en ligne, en français : statistiques (tests t, ANOVA, "
+  + "khi-deux, régressions), ACP, Machine Learning et prédictions, graphiques et rapports PDF ou Word. Importez un fichier "
+  + "Excel ou CSV et obtenez des résultats calculés et expliqués. Offre gratuite.";
+
 export const metadata: Metadata = {
-  title: "DataEasy — L'analyse de données, simplement et rigoureusement",
-  description: "Plateforme d'analyse de données, de statistiques et de Machine Learning.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: "DataEasy — Logiciel d'analyse de données et de statistiques en ligne", template: "%s · DataEasy" },
+  description: DESCRIPTION,
+  applicationName: "DataEasy",
+  // Ignoré par Google, mais lu par d'autres moteurs : sans effet négatif.
+  keywords: ["analyse de données", "logiciel de statistiques", "analyse statistique en ligne", "ANOVA", "test t",
+    "régression linéaire", "ACP", "Machine Learning", "analyse Excel", "rapport statistique", "Côte d'Ivoire", "Afrique"],
+  openGraph: {
+    type: "website", locale: "fr_FR", siteName: "DataEasy",
+    title: "DataEasy — L'analyse de données, simplement et rigoureusement", description: DESCRIPTION,
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "DataEasy, logiciel d'analyse de données en ligne" }],
+  },
+  twitter: { card: "summary_large_image", title: "DataEasy — Analyse de données en ligne", description: DESCRIPTION, images: ["/og.png"] },
+  robots: { index: true, follow: true },
   icons: {
     icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/favicon.ico", sizes: "48x48" }],
     apple: "/apple-touch-icon.png",

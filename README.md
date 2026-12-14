@@ -177,6 +177,11 @@ Si l'assistant n'est pas configuré, les utilisateurs voient seulement « L'assi
 
 Logo : une droite ajustée et les écarts (résidus) de trois observations, sur une tuile bleu électrique (`#2f6bff`, droite bleu nuit `#0b1f4b`). Fichiers : `apps/web/public/icon.svg` (favicon), `favicon.ico`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` ; composant `components/Logo.tsx`.
 
+## Page d'accueil : vidéo et photos
+
+- Vidéo de fond du haut de page : `apps/web/public/videos/hero.mp4` (verticale, sans son ; jouée seulement sur écran large, jamais si l'utilisateur demande moins d'animations ou active l'économie de données). Sans vidéo, `public/images/hero-poster.jpg` s'affiche.
+- Photos des sections : `public/images/qualite.jpg`, `entreprise.jpg`, `etudes.jpg`, `equipe.jpg`. Une photo manquante est remplacée par un aplat aux couleurs de la marque. Vérifiez que vous avez le droit d'utiliser chaque image ou vidéo.
+
 ## Paiement
 
 Stripe a été abandonné (pays non éligible). Le paiement passe par **Chariow**, sous forme de pass prépayés : voir `CHARIOW_INTEGRATION.md`. Sans clés Chariow, le paiement est désactivé et toutes les organisations restent sur leur offre.
