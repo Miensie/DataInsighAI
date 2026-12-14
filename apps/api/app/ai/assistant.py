@@ -1,6 +1,7 @@
 """Boucle de l'assistant : question -> (appels d'outils du moteur)* -> réponse interprétée et vérifiée."""
 from __future__ import annotations
 
+import logging
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -13,6 +14,8 @@ from ..plans import limits_for
 from .grounding import numbers_in, unverified_numbers
 from .providers import AIProvider, AIProviderError
 from .tools import TOOLS, ToolContext
+
+log = logging.getLogger("datainsight.ai")
 
 HISTORY_MESSAGES = 12
 
@@ -93,6 +96,10 @@ def ask(db, provider: AIProvider, user: User, org: Organization, conv: AIConvers
     except AIProviderError as e:
         _save(db, conv, org, provider, user_text=question, answer="", meta={"error": str(e), "tools": tool_log,
               "analyses": ctx.analyses_created}, tin=tin, tout=tout)
+        # détail complet pour l'administrateur (journaux Render) ; message simple pour l'utilisateur
+        log.warning("Erreur du fournisseur d'IA : %s", e)
+        if getattr(e, "status", None) == 429:
+            raise HTTPException(503, "Le service d'IA reçoit trop de demandes pour le moment. Réessayez dans une minute.") from e
         raise HTTPException(502, "Le fournisseur d'IA n'a pas répondu correctement. Réessayez plus tard.") from e
 
     if stopped == "quota":

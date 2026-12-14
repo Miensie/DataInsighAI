@@ -16,8 +16,19 @@ from typing import Any, Protocol
 from ..config import get_settings
 
 
+def _describe(e: Exception) -> tuple[int | None, str]:
+    """Code HTTP et message court renvoyés par le fournisseur (jamais la clé), pour les journaux du serveur."""
+    status = getattr(e, "status_code", None)
+    msg = getattr(e, "message", None) or str(e)
+    return status, " ".join(str(msg).split())[:400]
+
+
 class AIProviderError(RuntimeError):
     """Erreur côté fournisseur (réseau, clé invalide, quota fournisseur…). Le message ne contient jamais la clé."""
+
+    def __init__(self, message: str, status: int | None = None):
+        super().__init__(message)
+        self.status = status
 
 
 @dataclass
@@ -75,7 +86,8 @@ class AnthropicProvider:
                 model=self.model, max_tokens=max_tokens, system=system, messages=self.to_wire(messages),
                 tools=[{"name": t.name, "description": t.description, "input_schema": t.parameters} for t in tools])
         except anthropic.APIError as e:
-            raise AIProviderError(f"Anthropic : {type(e).__name__}") from e
+            status, msg = _describe(e)
+            raise AIProviderError(f"Anthropic : {type(e).__name__} ({status}) {msg}", status=status) from e
         text = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
         calls = [{"id": b.id, "name": b.name, "input": dict(b.input or {})}
                  for b in r.content if getattr(b, "type", "") == "tool_use"]
@@ -126,7 +138,8 @@ class OpenAIProvider:
                 model=self.model, messages=self.to_wire(system, messages), **{self.max_tokens_param: max_tokens},
                 tools=[self.tool_schema(t) for t in tools])
         except openai.APIError as e:
-            raise AIProviderError(f"{self.label} : {type(e).__name__}") from e
+            status, msg = _describe(e)
+            raise AIProviderError(f"{self.label} : {type(e).__name__} ({status}) {msg}", status=status) from e
         msg = r.choices[0].message
         calls = []
         for c in msg.tool_calls or []:
