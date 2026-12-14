@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import LiveFit from "@/components/LiveFit";
 import Logo, { Mark } from "@/components/Logo";
+import Photo from "@/components/Photo";
+import Reveal from "@/components/Reveal";
 import { api, type User } from "@/lib/api";
 
 const STEPS = [
@@ -23,6 +25,21 @@ const CAPABILITIES = [
   { t: "Équipe", d: "Offre Business : invitez jusqu'à 10 membres qui partagent les projets, les analyses et les modèles de l'espace." },
   { t: "Sécurité", d: "Espaces isolés par organisation, mots de passe Argon2, consentement avant tout envoi à un fournisseur d'IA, suppression effective du compte." },
 ];
+
+const METHODS = ["Test t de Welch", "ANOVA à deux facteurs", "Tukey HSD", "Mann-Whitney", "Kruskal-Wallis", "Khi-deux",
+  "Shapiro-Wilk", "Régression multiple", "Régression logistique", "Lasso", "Elastic Net", "ACP", "k-means",
+  "Classification hiérarchique", "Random Forest", "Validation croisée", "Prédictions CSV", "Rapport PDF"];
+
+// Photos : fichiers dans public/images (crédits dans PHOTO_CREDITS, affichés en pied de page)
+const AUDIENCES = [
+  { img: "/images/qualite.jpg", alt: "Technicienne de laboratoire analysant des échantillons",
+    t: "Laboratoires et contrôle qualité", d: "Comparez des lots, vérifiez une méthode, suivez la dérive d'un procédé. Chaque test affiche ses conditions d'application." },
+  { img: "/images/entreprise.jpg", alt: "Équipe discutant de graphiques de résultats",
+    t: "Entreprises et équipes", d: "Ventes, production, satisfaction : passez du tableur à des conclusions chiffrées et partagez-les en rapport à votre logo." },
+  { img: "/images/etudes.jpg", alt: "Étudiant travaillant sur des données avec un ordinateur portable",
+    t: "Étudiants et chercheurs", d: "Mémoire, thèse ou article : les bonnes méthodes, des résultats reproductibles et une interprétation en français." },
+];
+const PHOTO_CREDITS: { who: string; url: string }[] = [];
 
 type PlanInfo = {
   plan: string; max_projects: number; max_datasets: number; max_file_mb: number; max_analyses_per_month: number;
@@ -51,66 +68,154 @@ function Check({ on }: { on: boolean }) {
 export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [plans, setPlans] = useState<PlanInfo[] | null>(null);
+  const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     api<User>("/auth/me").then(setUser).catch(() => {});
     api<PlanInfo[]>("/plans").then(setPlans).catch(() => setPlans([]));
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
   }, []);
+  const start = user ? "/dashboard" : "/register";
 
   return (
     <div className="bg-white">
-      <header className="graph-paper-night">
-        <nav className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4 sm:px-6" aria-label="Navigation">
-          <Link href="/" aria-label="DataInsight AI, accueil"><Logo /></Link>
-          <div className="flex items-center gap-2 text-sm">
+      <nav aria-label="Navigation"
+           className={`fixed inset-x-0 top-0 z-30 transition-[background-color,box-shadow] duration-300 ${scrolled ? "bg-night/95 shadow-[0_8px_30px_-12px_rgba(0,0,0,.45)] backdrop-blur" : "bg-transparent"}`}>
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+          <Link href="/" aria-label="DataEasy, accueil"><Logo /></Link>
+          <div className="flex items-center gap-1 text-sm">
+            <a href="#demo" className="hidden px-3 py-2 text-blue-100 hover:text-white md:inline">Démonstration</a>
             <a href="#methodes" className="hidden px-3 py-2 text-blue-100 hover:text-white md:inline">Méthodes</a>
             <a href="#offres" className="hidden px-3 py-2 text-blue-100 hover:text-white md:inline">Offres</a>
-            {user ? <Link href="/dashboard" className="btn btn-primary">Ouvrir mon espace</Link> : <>
-              <Link href="/login" className="px-3 py-2 font-medium text-white hover:text-blue-100">Se connecter</Link>
-              <Link href="/register" className="btn btn-primary">Créer un compte</Link>
+            {user ? <Link href="/dashboard" className="btn btn-primary ml-2">Ouvrir mon espace</Link> : <>
+              <Link href="/login" className="whitespace-nowrap px-2 py-2 font-medium text-white hover:text-blue-100 sm:px-3">Se connecter</Link>
+              <Link href="/register" className="btn btn-primary ml-1 whitespace-nowrap px-3 sm:px-4"><span className="sm:hidden">S&apos;inscrire</span><span className="hidden sm:inline">Créer un compte</span></Link>
             </>}
           </div>
-        </nav>
+        </div>
+      </nav>
 
-        <section className="mx-auto grid max-w-6xl items-center gap-12 px-4 pb-20 pt-10 sm:px-6 lg:grid-cols-[1fr_1.08fr] lg:pb-28 lg:pt-16">
+      <header className="graph-paper-night relative overflow-hidden">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-40 -top-40 h-[34rem] w-[34rem] rounded-full bg-electric/25 blur-[120px]" />
+        <section className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-28 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-36">
           <div>
-            <h1 className="text-[2.6rem] leading-[1.05] text-white sm:text-6xl">
-              Des données brutes aux décisions, sans chiffre inventé.
-            </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-blue-100/90">
-              Importez un fichier, nettoyez-le, lancez le bon test ou entraînez un modèle. Les résultats sont calculés
-              par un moteur Python (SciPy, statsmodels, scikit-learn) ; l&apos;assistant IA vous les explique en français.
+            <p className="anim-fade inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-blue-100" style={{ animationDelay: ".05s" }}>
+              <span className="h-1.5 w-1.5 rounded-full bg-signal" /> Statistiques, Machine Learning et IA, en français
             </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link href={user ? "/dashboard" : "/register"} className="btn btn-primary px-5 py-3 text-base">
-                {user ? "Ouvrir mon espace" : "Créer un compte gratuit"}
-              </Link>
-              <a href="#parcours" className="btn border border-white/25 px-5 py-3 text-base text-white hover:bg-white/10">Voir le parcours</a>
+            <h1 className="anim-fade mt-5 text-[2.5rem] leading-[1.06] text-white sm:text-[3.6rem]" style={{ animationDelay: ".15s" }}>
+              Vos données parlent.<br />DataEasy les fait comprendre.
+            </h1>
+            <p className="anim-fade mt-6 max-w-xl text-lg leading-relaxed text-blue-100/90" style={{ animationDelay: ".3s" }}>
+              Importez un fichier Excel ou CSV, choisissez une question, obtenez le bon test, le bon graphique et un rapport
+              prêt à partager. Les calculs sont faits par un vrai moteur scientifique, pas devinés par une IA.
+            </p>
+            <div className="anim-fade mt-8 flex flex-wrap gap-3" style={{ animationDelay: ".45s" }}>
+              <Link href={start} className="btn btn-primary px-5 py-3 text-base">{user ? "Ouvrir mon espace" : "Commencer gratuitement"}</Link>
+              <a href="#demo" className="btn border border-white/25 px-5 py-3 text-base text-white hover:bg-white/10">Voir un calcul en direct</a>
             </div>
+            <dl className="anim-fade mt-10 grid max-w-md grid-cols-3 gap-6 border-t border-white/10 pt-6" style={{ animationDelay: ".6s" }}>
+              {[["24", "méthodes statistiques"], ["4", "formats de rapport"], ["0", "ligne brute envoyée à l'IA"]].map(([v, k]) => (
+                <div key={k}><dt className="sr-only">{k}</dt><dd className="text-3xl font-semibold text-white">{v}</dd><p className="mt-1 text-xs leading-snug text-blue-100/75">{k}</p></div>
+              ))}
+            </dl>
           </div>
-          <LiveFit />
+
+          <div className="relative mx-auto w-full max-w-md lg:max-w-none">
+            <Photo src="/images/hero.jpg" alt="Analyste examinant des graphiques sur son ordinateur" priority
+                   className="anim-photo aspect-[4/5] rounded-[28px] ring-1 ring-white/10" />
+            <div className="anim-pop absolute -left-4 top-10 sm:-left-10" style={{ animationDelay: ".9s" }}>
+              <div className="anim-float rounded-2xl bg-white p-4 shadow-[0_24px_50px_-20px_rgba(0,0,0,.55)]" style={{ animationDelay: "1.6s" }}>
+                <p className="text-[11px] text-gray-500">ANOVA à un facteur</p>
+                <p className="mt-0.5 text-sm font-semibold text-night">Différence significative</p>
+                <p className="tabular mt-1 text-xs text-gray-600">F = 18,27 · p &lt; 0,001</p>
+              </div>
+            </div>
+            <div className="anim-pop absolute -right-3 top-1/2 sm:-right-8" style={{ animationDelay: "1.15s" }}>
+              <div className="anim-float rounded-2xl bg-white p-4 shadow-[0_24px_50px_-20px_rgba(0,0,0,.55)]" style={{ animationDelay: "2.4s" }}>
+                <p className="text-[11px] text-gray-500">Distribution</p>
+                <svg viewBox="0 0 120 44" className="mt-1 h-11 w-28" aria-hidden="true">
+                  {[8, 15, 26, 38, 42, 33, 21, 11, 5].map((h, i) => (
+                    <rect key={i} x={i * 13 + 2} y={44 - h} width="10" height={h} rx="1.5" fill={i === 4 ? "#2f6bff" : "#c9d6f5"}
+                          className="anim-settle" style={{ animationDelay: `${1.3 + i * 0.06}s` }} />
+                  ))}
+                </svg>
+              </div>
+            </div>
+            <div className="anim-pop absolute -bottom-5 left-6 sm:left-10" style={{ animationDelay: "1.4s" }}>
+              <div className="flex items-center gap-3 rounded-2xl bg-night px-4 py-3 text-white shadow-[0_24px_50px_-20px_rgba(0,0,0,.6)] ring-1 ring-white/10">
+                <span className="grid h-8 w-8 place-items-center rounded-lg bg-signal/20 text-signal" aria-hidden="true">
+                  <svg viewBox="0 0 16 16" className="h-4 w-4"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                </span>
+                <span><span className="block text-sm font-medium">Rapport PDF prêt</span><span className="block text-[11px] text-blue-100/70">avec votre logo</span></span>
+              </div>
+            </div>
+            <p className="sr-only">Les cartes posées sur la photo sont des exemples d&apos;écrans de DataEasy.</p>
+          </div>
         </section>
       </header>
 
+      <div className="marquee-wrap overflow-hidden border-b border-gray-200 bg-white py-5" aria-label="Méthodes disponibles">
+        <ul className="marquee gap-3">
+          {[...METHODS, ...METHODS].map((m, i) => (
+            <li key={i} aria-hidden={i >= METHODS.length} className="whitespace-nowrap rounded-full border border-gray-200 bg-surface px-4 py-1.5 text-sm text-gray-700">{m}</li>
+          ))}
+        </ul>
+      </div>
+
       <main>
-        <section id="parcours" className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
-          <h2 className="display max-w-2xl text-4xl text-night">Du fichier au rapport, dans le même espace</h2>
-          <ol className="mt-12 grid gap-10 md:grid-cols-5 md:gap-6">
+        <section id="demo" className="bg-surface">
+          <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-24 sm:px-6 lg:grid-cols-[0.85fr_1.15fr]">
+            <Reveal>
+              <h2 className="display text-4xl leading-tight text-night">Un calcul en direct, pas une image</h2>
+              <p className="mt-4 text-gray-600">Ce graphique est recalculé dans votre navigateur à chaque tirage : moindres carrés, intervalle de
+                confiance à 95 %, R² et p-value. Dans DataEasy, le même principe s&apos;applique à vos fichiers, avec SciPy,
+                statsmodels et scikit-learn côté serveur.</p>
+              <ul className="mt-6 space-y-3 text-sm text-gray-700">
+                {["Chaque résultat indique la méthode, les hypothèses et les conditions vérifiées",
+                  "Le fichier d'origine n'est jamais modifié : chaque transformation peut être annulée",
+                  "Les analyses sont enregistrées et peuvent être relancées à l'identique"].map((t) => (
+                  <li key={t} className="flex gap-3"><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-electric" />{t}</li>
+                ))}
+              </ul>
+            </Reveal>
+            <Reveal delay={120}><LiveFit /></Reveal>
+          </div>
+        </section>
+
+        <section id="parcours" className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
+          <Reveal><h2 className="display max-w-2xl text-4xl leading-tight text-night">Du fichier au rapport, dans le même espace</h2></Reveal>
+          <Reveal as="ol" className="relative mt-14 grid gap-10 md:grid-cols-5 md:gap-6">
+            <span aria-hidden="true" className="progress-line absolute left-[18px] right-[18px] top-[18px] hidden h-0.5 bg-gradient-to-r from-electric to-signal md:block" />
             {STEPS.map((s, i) => (
               <li key={s.t} className="relative">
-                <div className="flex items-center gap-3">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full border-2 border-electric font-display text-lg text-night">{i + 1}</span>
-                  {i < STEPS.length - 1 && <span className="hidden h-px flex-1 bg-trame md:block" aria-hidden="true" />}
-                </div>
+                <span className="step-dot relative grid h-9 w-9 place-items-center rounded-full bg-night text-sm font-semibold text-white ring-4 ring-white"
+                      style={{ animationDelay: `${0.25 + i * 0.3}s` }}>{i + 1}</span>
                 <h3 className="mt-4 font-semibold text-night">{s.t}</h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-gray-600">{s.d}</p>
               </li>
             ))}
-          </ol>
+          </Reveal>
         </section>
 
+        <section className="border-t border-gray-200 bg-white">
+          <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
+            <Reveal><h2 className="display max-w-2xl text-4xl leading-tight text-night">Pensé pour ceux qui décident avec des chiffres</h2></Reveal>
+            <div className="mt-12 grid gap-8 md:grid-cols-3">
+              {AUDIENCES.map((a, i) => (
+                <Reveal key={a.t} delay={i * 120} className="group">
+                  <Photo src={a.img} alt={a.alt} className="aspect-[4/3] rounded-2xl" imgClassName="transition-transform duration-700 group-hover:scale-[1.04]" />
+                  <h3 className="mt-5 text-lg font-semibold text-night">{a.t}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-gray-600">{a.d}</p>
+                </Reveal>
+              ))}
+            </div>
+          </div>
+        </section>
         <section className="border-y border-gray-200 bg-surface">
-          <div className="mx-auto grid max-w-6xl gap-12 px-4 py-20 sm:px-6 lg:grid-cols-2 lg:items-center">
-            <div>
+          <div className="mx-auto grid max-w-6xl gap-12 px-4 py-24 sm:px-6 lg:grid-cols-2 lg:items-center">
+            <Reveal>
               <h2 className="display text-4xl text-night">Un assistant qui montre ses calculs</h2>
               <dl className="mt-8 space-y-6">
                 <div>
@@ -126,8 +231,8 @@ export default function Home() {
                   <dd className="mt-1 text-gray-600">Chaque nombre de la réponse est comparé aux résultats calculés ; ceux qu&apos;on ne retrouve pas sont mis en évidence.</dd>
                 </div>
               </dl>
-            </div>
-            <figure className="rounded-2xl border border-gray-200 bg-white p-5 text-sm shadow-[0_24px_60px_-34px_rgba(11,31,75,.4)]">
+            </Reveal>
+            <Reveal delay={120}><figure className="rounded-2xl border border-gray-200 bg-white p-5 text-sm shadow-[0_24px_60px_-34px_rgba(11,31,75,.4)]">
               <figcaption className="mb-4 text-xs text-gray-500">Exemple d&apos;échange (valeurs illustratives)</figcaption>
               <p className="ml-auto w-fit max-w-[85%] rounded-xl bg-electric px-4 py-2 text-white">Les trois lots ont-ils la même pureté moyenne ?</p>
               <ul className="mt-4 space-y-1.5 border-l-2 border-trame pl-4 text-xs text-gray-600">
@@ -142,24 +247,24 @@ export default function Home() {
                   Chiffre non retrouvé dans les résultats calculés : 4,1. Vérifiez-le dans les analyses.
                 </p>
               </div>
-            </figure>
+            </figure></Reveal>
           </div>
         </section>
 
-        <section id="methodes" className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+        <section id="methodes" className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
           <h2 className="display max-w-2xl text-4xl text-night">Les méthodes disponibles</h2>
           <dl className="mt-10 grid gap-x-12 gap-y-8 md:grid-cols-2">
-            {CAPABILITIES.map((c) => (
-              <div key={c.t} className="border-t border-gray-200 pt-5">
+            {CAPABILITIES.map((c, i) => (
+              <Reveal key={c.t} delay={(i % 2) * 90} className="border-t border-gray-200 pt-5">
                 <dt className="font-semibold text-night">{c.t}</dt>
                 <dd className="mt-1.5 text-sm leading-relaxed text-gray-600">{c.d}</dd>
-              </div>
+              </Reveal>
             ))}
           </dl>
         </section>
 
         <section id="offres" className="border-t border-gray-200 bg-surface">
-          <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+          <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
             <h2 className="display text-4xl text-night">Offres</h2>
             <p className="mt-3 max-w-2xl text-gray-600">Commencez gratuitement. Les tarifs des offres payantes seront affichés à l&apos;ouverture du paiement en ligne.</p>
             {plans && plans.length === 0 && <p className="mt-10 text-sm text-gray-500">Les offres n&apos;ont pas pu être chargées.</p>}
@@ -199,12 +304,27 @@ export default function Home() {
             </Link>
           </div>
         </section>
+
+        <section className="relative overflow-hidden bg-night">
+          <Photo src="/images/equipe.jpg" alt="" className="absolute inset-0 h-full w-full opacity-30" />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-night via-night/90 to-night/40" />
+          <Reveal className="relative mx-auto max-w-6xl px-4 py-24 sm:px-6">
+            <h2 className="display max-w-xl text-4xl leading-tight text-white">Votre prochaine analyse prend cinq minutes.</h2>
+            <p className="mt-4 max-w-lg text-blue-100/85">Créez votre espace gratuitement, importez un fichier et lancez votre premier test. Sans carte bancaire.</p>
+            <Link href={start} className="btn btn-primary mt-8 px-5 py-3 text-base">{user ? "Ouvrir mon espace" : "Créer mon espace gratuit"}</Link>
+          </Reveal>
+        </section>
       </main>
 
-      <footer className="graph-paper-night">
+      <footer className="graph-paper-night border-t border-white/10">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-10 text-sm text-blue-100/80 sm:px-6">
-          <span className="inline-flex items-center gap-2"><Mark className="h-5 w-5" /> DataInsight AI</span>
+          <span className="inline-flex items-center gap-2"><Mark className="h-5 w-5" /> DataEasy</span>
           <span>Analyse de données, statistiques et Machine Learning, en français.</span>
+          {PHOTO_CREDITS.length > 0 && (
+            <p className="w-full text-xs text-blue-100/55">Photos : {PHOTO_CREDITS.map((c, i) => (
+              <span key={c.url}>{i > 0 && ", "}<a href={c.url} className="underline hover:text-white" target="_blank" rel="noreferrer">{c.who}</a></span>
+            ))} sur Unsplash.</p>
+          )}
         </div>
       </footer>
     </div>

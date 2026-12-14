@@ -16,7 +16,7 @@ from .tools import TOOLS, ToolContext
 
 HISTORY_MESSAGES = 12
 
-SYSTEM_PROMPT = """Tu es l'assistant d'analyse de données de DataInsight AI. Tu réponds en français, de façon claire et rigoureuse.
+SYSTEM_PROMPT = """Tu es l'assistant d'analyse de données de DataEasy. Tu réponds en français, de façon claire et rigoureuse.
 
 RÈGLES ABSOLUES
 1. Tu ne calcules jamais toi-même une statistique, une p-value, un coefficient, un intervalle ou une performance de modèle.

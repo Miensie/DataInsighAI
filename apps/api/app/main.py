@@ -22,7 +22,7 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="DataInsight AI API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="DataEasy API", version="0.1.0", lifespan=lifespan)
 _s = get_settings()
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in _s.allowed_origins.split(",") if o.strip()],
                    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])

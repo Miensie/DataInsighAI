@@ -1,11 +1,10 @@
 @import "tailwindcss";
-@import "@fontsource-variable/newsreader/index.css";
-@import "@fontsource-variable/hanken-grotesk/index.css";
+@import "@fontsource-variable/ibm-plex-sans/index.css";
 
 /* ------------------------------------------------------------------------------------------------
-   DataInsight AI — système visuel « carnet de laboratoire »
+   DataEasy — système visuel « carnet de laboratoire »
    Bleu nuit (structure), bleu électrique (action), papier millimétré (fond des zones de données).
-   Titres en Newsreader (écriture de publication scientifique), interface en Hanken Grotesk.
+   Une seule famille, IBM Plex Sans (dessinée pour l'ingénierie) : titres en graisse 600 serrée, texte en 400.
    ------------------------------------------------------------------------------------------------ */
 @theme {
   --color-night: #0b1f4b;
@@ -30,20 +29,20 @@
   --color-gray-700: #3a4559;
   --color-gray-800: #232d3e;
 
-  --font-sans: "Hanken Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Newsreader Variable", Georgia, "Times New Roman", serif;
+  --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
 
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
 }
 
 html { -webkit-font-smoothing: antialiased; }
-body { color: var(--color-ink); background: white; font-feature-settings: "ss01"; }
+body { color: var(--color-ink); background: white; }
 ::selection { background: color-mix(in srgb, var(--color-electric) 22%, white); }
 
 /* Les nombres s'alignent en colonnes partout */
 .tabular, table, .card, [role="progressbar"] { font-variant-numeric: tabular-nums; }
 
-h1, .display { font-family: var(--font-display); letter-spacing: -0.015em; font-weight: 500; }
+h1, .display { font-family: var(--font-display); letter-spacing: -0.028em; font-weight: 600; }
 
 :focus-visible { outline: 2px solid var(--color-electric); outline-offset: 2px; border-radius: 6px; }
 
@@ -113,8 +112,39 @@ h1, .display { font-family: var(--font-display); letter-spacing: -0.015em; font-
 .compute-bars span:nth-child(2) { animation-delay: .15s; }
 .compute-bars span:nth-child(3) { animation-delay: .3s; }
 
+/* ----- page d'accueil ----- */
+
+/* Révélation au défilement : la classe is-in est posée par un IntersectionObserver (components/Reveal.tsx) */
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity .7s var(--ease-out-quart), transform .7s var(--ease-out-quart); }
+.reveal.is-in { opacity: 1; transform: none; }
+
+/* Chiffres clés qui « sortent » du calcul, l'un après l'autre */
+@keyframes pop { 0% { opacity: 0; transform: translateY(10px) scale(.92); } 60% { opacity: 1; transform: translateY(-2px) scale(1.02); } 100% { opacity: 1; transform: none; } }
+.anim-pop { opacity: 0; animation: pop .6s var(--ease-out-quart) forwards; }
+
+/* Flottement lent des cartes posées sur la photo */
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+.anim-float { animation: float 6s ease-in-out infinite; }
+
+/* Bandeau des méthodes qui défile en continu (contenu dupliqué, décalage de -50 %) */
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.marquee { display: flex; width: max-content; animation: marquee 48s linear infinite; }
+.marquee-wrap:hover .marquee { animation-play-state: paused; }
+.marquee-wrap { mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent); }
+
+/* Ligne du parcours qui se trace quand la section arrive à l'écran */
+.progress-line { transform: scaleX(0); transform-origin: left; transition: transform 1.6s var(--ease-out-quart) .2s; }
+.is-in .progress-line { transform: scaleX(1); }
+.is-in .step-dot { animation: pop .5s var(--ease-out-quart) both; }
+
+/* Photo : léger zoom à l'apparition */
+@keyframes photo-in { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
+.anim-photo { opacity: 0; animation: photo-in 1.2s var(--ease-out-quart) forwards; }
+
 @media (prefers-reduced-motion: reduce) {
-  .anim-draw, .anim-settle, .anim-band, .anim-fade, .anim-fill { animation: none; opacity: 1; transform: none; stroke-dashoffset: 0; }
+  .anim-draw, .anim-settle, .anim-band, .anim-fade, .anim-fill, .anim-pop, .anim-photo { animation: none; opacity: 1; transform: none; stroke-dashoffset: 0; }
+  .anim-float, .marquee { animation: none; }
+  .reveal, .progress-line { opacity: 1; transform: none; transition: none; }
   .compute-bars span { animation: none; }
   * { scroll-behavior: auto !important; transition-duration: 0s !important; }
 }

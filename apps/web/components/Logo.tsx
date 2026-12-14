@@ -23,7 +23,7 @@ export default function Logo({ tone = "light" }: { tone?: "light" | "dark" }) {
     <span className="inline-flex items-center gap-2.5">
       <Mark tone={tone} />
       <span className={`text-[1.05rem] font-semibold tracking-tight ${tone === "light" ? "text-white" : "text-night"}`}>
-        DataInsight <span className="text-electric">AI</span>
+        Data<span className={tone === "light" ? "text-[#8fb0ff]" : "text-electric"}>Easy</span>
       </span>
     </span>
   );

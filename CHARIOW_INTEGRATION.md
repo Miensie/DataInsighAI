@@ -1,4 +1,4 @@
-# Paiement Chariow — DataInsight AI
+# Paiement Chariow — DataEasy
 
 > Référence unique pour la configuration du paiement (14/12/2026). Stripe a été abandonné : ton pays n'est pas éligible.
 > Le contrat d'API ci-dessous vient de la documentation publique de Chariow (chariow.dev). Je n'ai pas pu tester avec
@@ -16,7 +16,7 @@ abonnement à prélèvement automatique**. Chaque offre payante est donc vendue 
 
 ## 2. À créer dans Chariow (app.chariow.com)
 
-1. **Un produit par pass**, par exemple « DataInsight AI — Starter 30 jours », prix unique en XOF. Type de produit : ⚠ la doc
+1. **Un produit par pass**, par exemple « DataEasy — Starter 30 jours », prix unique en XOF. Type de produit : ⚠ la doc
    précise que les types `service`, `coaching` et prix libre ne sont **pas** pris en charge par l'API de paiement ; un produit
    `downloadable` ou `license` convient a priori.
 2. ⚠ **Rachat** : l'API renvoie `already_purchased` si un client a déjà acheté le produit. Vérifie qu'un même client peut

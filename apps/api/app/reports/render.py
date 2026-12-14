@@ -7,7 +7,7 @@ import io
 from .doc import ReportDoc, Table, _flat, fmt
 
 NIGHT, ELECTRIC = "#0B1F4B", "#2F6BFF"
-GENERAL_METHOD = ("Tous les calculs ont été réalisés par le moteur scientifique de DataInsight AI (Python : NumPy, "
+GENERAL_METHOD = ("Tous les calculs ont été réalisés par le moteur scientifique de DataEasy (Python : NumPy, "
                   "pandas, SciPy, statsmodels, scikit-learn) à partir du fichier d'origine, sur lequel ont été rejouées "
                   "les transformations listées. Les paramètres de chaque analyse sont indiqués ci-dessous.")
 
