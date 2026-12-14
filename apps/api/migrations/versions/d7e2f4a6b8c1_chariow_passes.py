@@ -14,9 +14,14 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+def _has_column(table: str, column: str) -> bool:
+    return column in {c["name"] for c in sa.inspect(op.get_bind()).get_columns(table)}
+
+
 def upgrade() -> None:
-    with op.batch_alter_table("organizations") as b:
-        b.add_column(sa.Column("plan_expires_at", sa.DateTime(timezone=True), nullable=True))
+    if not _has_column("organizations", "plan_expires_at"):  # peut déjà exister (migration Novakou b7c4f2a109d3)
+        with op.batch_alter_table("organizations") as b:
+            b.add_column(sa.Column("plan_expires_at", sa.DateTime(timezone=True), nullable=True))
     op.create_table(
         "payments",
         sa.Column("id", sa.String(length=36), nullable=False),
@@ -49,5 +54,6 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.drop_table("pulse_deliveries")
     op.drop_table("payments")
-    with op.batch_alter_table("organizations") as b:
-        b.drop_column("plan_expires_at")
+    if _has_column("organizations", "plan_expires_at"):
+        with op.batch_alter_table("organizations") as b:
+            b.drop_column("plan_expires_at")

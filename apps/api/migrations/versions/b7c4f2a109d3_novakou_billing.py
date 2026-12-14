@@ -15,8 +15,21 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+def _has_column(table: str, column: str) -> bool:
+    return column in {c["name"] for c in sa.inspect(op.get_bind()).get_columns(table)}
+
+
+def _has_table(table: str) -> bool:
+    return sa.inspect(op.get_bind()).has_table(table)
+
+
+# Tentative Novakou (abandonnée au profit de Chariow). Rendue idempotente le 14/12/2026 : la colonne plan_expires_at
+# est aussi créée par d7e2f4a6b8c1 ; les deux branches sont réunies par e9f1a3c5d7b2.
 def upgrade() -> None:
-    op.add_column("organizations", sa.Column("plan_expires_at", sa.DateTime(timezone=True), nullable=True))
+    if not _has_column("organizations", "plan_expires_at"):
+        op.add_column("organizations", sa.Column("plan_expires_at", sa.DateTime(timezone=True), nullable=True))
+    if _has_table("novakou_payments"):
+        return
     op.create_table(
         "novakou_payments",
         sa.Column("id", sa.String(length=36), nullable=False),
@@ -37,7 +50,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
-    op.drop_index("ix_novakou_payments_payment_ref", table_name="novakou_payments")
-    op.drop_index("ix_novakou_payments_organization_id", table_name="novakou_payments")
-    op.drop_table("novakou_payments")
-    op.drop_column("organizations", "plan_expires_at")
+    if _has_table("novakou_payments"):
+        op.drop_index("ix_novakou_payments_payment_ref", table_name="novakou_payments")
+        op.drop_index("ix_novakou_payments_organization_id", table_name="novakou_payments")
+        op.drop_table("novakou_payments")
+    # plan_expires_at est conservée : elle appartient aussi à la branche Chariow (d7e2f4a6b8c1)

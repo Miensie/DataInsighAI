@@ -1,121 +1,15 @@
-"use client";
-import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import Logo from "@/components/Logo";
-import { api, post, type User } from "@/lib/api";
+import type { Metadata } from "next";
+import "./globals.css";
 
-/* Icônes au trait (24 × 24), dessinées pour l'application */
-const I = {
-  dashboard: "M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 7h6V4h-6z",
-  projects: "M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z",
-  stats: "M4 19h16M7 16V9M12 16V5M17 16v-4",
-  ml: "M6 6a2 2 0 1 0 0 .01M18 6a2 2 0 1 0 0 .01M12 18a2 2 0 1 0 0 .01M7.5 7.5l3.5 8.5M16.5 7.5L13 16M8 6h8",
-  viz: "M4 19h16M4 19V5M7 15l4-5 3 3 5-7",
-  ai: "M12 3v3M12 18v3M3 12h3M18 12h3M7 7l1.8 1.8M15.2 15.2L17 17M7 17l1.8-1.8M15.2 8.8L17 7M9.5 12a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0",
-  reports: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6",
-  billing: "M3 7h18v10H3zM3 10h18M7 14h3",
-  settings: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.6 15H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 9.6 4.4V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1.3z",
+export const metadata: Metadata = {
+  title: "DataInsight AI — De vos données brutes aux décisions intelligentes",
+  description: "Plateforme d'analyse de données, de statistiques et de Machine Learning.",
 };
 
-const NAV: { href: string; label: string; icon: keyof typeof I }[] = [
-  { href: "/dashboard", label: "Tableau de bord", icon: "dashboard" },
-  { href: "/projects", label: "Projets et données", icon: "projects" },
-  { href: "/statistical-analysis", label: "Analyse statistique", icon: "stats" },
-  { href: "/machine-learning", label: "Machine Learning", icon: "ml" },
-  { href: "/visualizations", label: "Visualisations", icon: "viz" },
-  { href: "/ai-assistant", label: "Assistant IA", icon: "ai" },
-  { href: "/reports", label: "Rapports", icon: "reports" },
-  { href: "/billing", label: "Offre et quotas", icon: "billing" },
-  { href: "/settings", label: "Paramètres", icon: "settings" },
-];
-
-function Icon({ d }: { d: string }) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth="1.7"
-         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
-  );
-}
-
-export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
-  const path = usePathname();
-  const [user, setUser] = useState<User | null>(null);
-  const [open, setOpen] = useState(false);
-  const navRef = useRef<HTMLElement>(null);
-  const [marker, setMarker] = useState<{ top: number; height: number } | null>(null);
-
-  useEffect(() => {
-    api<User>("/auth/me").then(setUser).catch(() => router.replace("/login"));
-  }, [router]);
-  useEffect(() => { setOpen(false); }, [path]);
-
-  // Repère actif qui glisse d'une entrée à l'autre (répond à la navigation)
-  const active = NAV.find((n) => path.startsWith(n.href))?.href ?? (path.startsWith("/return") ? "/billing" : null);
-  useLayoutEffect(() => {
-    const el = navRef.current?.querySelector<HTMLElement>(`[data-href="${active}"]`);
-    setMarker(el ? { top: el.offsetTop, height: el.offsetHeight } : null);
-  }, [active, user, open]);
-
-  if (!user) {
-    return (
-      <div className="grid min-h-screen place-items-center bg-surface">
-        <span className="compute-bars" aria-label="Chargement"><span /><span /><span /></span>
-      </div>
-    );
-  }
-  const initials = (user.full_name || user.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]?.toUpperCase()).join("");
-
-  const sidebar = (
-    <aside className="graph-paper-night flex h-full w-64 flex-col px-4 py-5 text-sm text-blue-100">
-      <Link href="/dashboard" className="mb-8 px-2"><Logo /></Link>
-      <nav ref={navRef} className="relative space-y-0.5" aria-label="Navigation principale">
-        {marker && (
-          <span aria-hidden="true" className="absolute left-0 right-0 rounded-lg bg-electric transition-[transform,height] duration-300 ease-[cubic-bezier(.25,1,.5,1)]"
-                style={{ transform: `translateY(${marker.top}px)`, height: marker.height, top: 0 }} />
-        )}
-        {NAV.map((n) => {
-          const on = n.href === active;
-          return (
-            <Link key={n.href} href={n.href} data-href={n.href} aria-current={on ? "page" : undefined}
-                  className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors ${on ? "text-white" : "hover:bg-white/[.07] hover:text-white"}`}>
-              <Icon d={I[n.icon]} />{n.label}
-            </Link>
-          );
-        })}
-      </nav>
-      <div className="mt-auto flex items-center gap-3 border-t border-white/10 px-2 pt-4">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-semibold text-white">{initials}</span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-medium text-white">{user.full_name || "Mon compte"}</p>
-          <button className="text-xs text-blue-200 underline-offset-2 hover:underline"
-                  onClick={async () => { await post("/auth/logout"); router.push("/"); }}>Se déconnecter</button>
-        </div>
-      </div>
-    </aside>
-  );
-
-  return (
-    <div className="min-h-screen bg-surface lg:flex">
-      <div className="sticky top-0 hidden h-screen lg:block">{sidebar}</div>
-      <header className="sticky top-0 z-30 flex items-center justify-between bg-night px-4 py-3 lg:hidden">
-        <Link href="/dashboard"><Logo /></Link>
-        <button className="rounded-lg p-2 text-white hover:bg-white/10" aria-expanded={open} aria-controls="mobile-nav"
-                onClick={() => setOpen((o) => !o)} aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}>
-          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-            {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
-          </svg>
-        </button>
-      </header>
-      {open && (
-        <div className="fixed inset-0 z-40 lg:hidden" id="mobile-nav">
-          <button className="absolute inset-0 bg-night/50" aria-label="Fermer le menu" onClick={() => setOpen(false)} />
-          <div className="anim-fade relative h-full w-64">{sidebar}</div>
-        </div>
-      )}
-      <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-10">
-        <div className="mx-auto max-w-6xl">{children}</div>
-      </main>
-    </div>
+    <html lang="fr">
+      <body className="font-sans antialiased">{children}</body>
+    </html>
   );
 }
