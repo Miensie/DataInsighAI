@@ -4,7 +4,7 @@ version = "0.2.0"
 requires-python = ">=3.11"
 dependencies = [
   "fastapi", "uvicorn[standard]", "sqlalchemy", "pydantic", "pydantic-settings", "email-validator",
-  "python-multipart", "argon2-cffi", "pyjwt", "alembic", "psycopg[binary]",
+  "python-multipart", "argon2-cffi", "pyjwt", "alembic", "psycopg[binary]", "stripe>=17.1",
 ]
 [project.optional-dependencies]
 dev = ["pytest", "httpx"]

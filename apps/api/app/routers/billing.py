@@ -1,260 +1,190 @@
-from __future__ import annotations
+"""Abonnements Stripe (Checkout intégré, mode abonnement).
 
-import calendar
-import hashlib
-import hmac
+- POST /billing/checkout-session : crée la session et renvoie {client_secret}.
+- POST /billing/webhook : seul endroit qui modifie `Organization.plan` (signature vérifiée, idempotent).
+Le navigateur ne peut JAMAIS changer d'offre lui-même : la page de retour ne fait que relire /usage.
+Sans clés Stripe configurées, les endpoints répondent 503 et rien n'est facturé.
+"""
 import json
 import logging
-import re
-from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
-from typing import Literal
 
-from fastapi import APIRouter, Header, HTTPException, Query, Request
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, ValidationError
-from sqlalchemy import func, select
+import stripe
+from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
-from ..config import Settings, get_settings
+from ..config import get_settings
 from ..deps import DB, CurrentUser, audit, get_org
-from ..models import NovakouPayment, Organization, User
-from ..plans import PAID_PLAN_PRICES_XOF, effective_plan
+from ..models import Organization, StripeEvent
 
-router = APIRouter(tags=["billing"])
 log = logging.getLogger("datainsight.billing")
-_LINK_SLUG = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-_SIGNATURE = re.compile(r"^[0-9a-fA-F]{64}$")
-_MAX_WEBHOOK_BYTES = 64 * 1024
+router = APIRouter(prefix="/billing", tags=["billing"])
+
+STRIPE_API_VERSION = "2026-03-25.dahlia"
+PAID_PLANS = ("STARTER", "PROFESSIONAL", "BUSINESS")
+# Statuts d'abonnement qui conservent l'accès payant (past_due : Stripe relance le paiement avant d'annuler).
+ACTIVE_STATUSES = {"active", "trialing", "past_due"}
+ENDED_STATUSES = {"canceled", "unpaid", "incomplete_expired"}
 
 
-@dataclass(frozen=True)
-class PaymentLink:
-    plan: str
-    amount: int
-    link_id: str
-    slug: str
-    secret: str
-
-    @property
-    def configured(self) -> bool:
-        return bool(
-            self.link_id
-            and _LINK_SLUG.fullmatch(self.slug)
-            and self.secret
-        )
+def _price_ids() -> dict[str, str]:
+    s = get_settings()
+    return {"STARTER": s.stripe_price_starter, "PROFESSIONAL": s.stripe_price_professional,
+            "BUSINESS": s.stripe_price_business}
 
 
-def _payment_links(settings: Settings) -> dict[str, PaymentLink]:
-    return {
-        "STARTER": PaymentLink(
-            "STARTER", PAID_PLAN_PRICES_XOF["STARTER"],
-            settings.novakou_starter_link_id, settings.novakou_starter_link_slug,
-            settings.novakou_starter_webhook_secret,
-        ),
-        "PROFESSIONAL": PaymentLink(
-            "PROFESSIONAL", PAID_PLAN_PRICES_XOF["PROFESSIONAL"],
-            settings.novakou_professional_link_id, settings.novakou_professional_link_slug,
-            settings.novakou_professional_webhook_secret,
-        ),
-        "BUSINESS": PaymentLink(
-            "BUSINESS", PAID_PLAN_PRICES_XOF["BUSINESS"],
-            settings.novakou_business_link_id, settings.novakou_business_link_slug,
-            settings.novakou_business_webhook_secret,
-        ),
-    }
+def _plan_for_price(price_id: str | None) -> str | None:
+    return next((plan for plan, pid in _price_ids().items() if pid and pid == price_id), None)
 
 
-def _utc(value: datetime) -> datetime:
-    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
+def _client() -> stripe.StripeClient:
+    s = get_settings()
+    if not s.stripe_secret_key:
+        raise HTTPException(503, "Le paiement en ligne n'est pas configuré.")
+    return stripe.StripeClient(s.stripe_secret_key, stripe_version=STRIPE_API_VERSION)
 
 
-def _next_month(value: datetime) -> datetime:
-    value = _utc(value)
-    year = value.year + (1 if value.month == 12 else 0)
-    month = 1 if value.month == 12 else value.month + 1
-    day = min(value.day, calendar.monthrange(year, month)[1])
-    return value.replace(year=year, month=month, day=day)
+@router.get("/config")
+def billing_config(user: CurrentUser):
+    s = get_settings()
+    prices = _price_ids()
+    return {"enabled": bool(s.stripe_secret_key and s.stripe_publishable_key),
+            "publishable_key": s.stripe_publishable_key or None,  # clé publique : sans danger côté navigateur
+            "plans": {p: bool(prices[p]) for p in PAID_PLANS}}
 
 
 class CheckoutIn(BaseModel):
-    plan: Literal["STARTER", "PROFESSIONAL", "BUSINESS"]
+    model_config = ConfigDict(extra="forbid")
+    plan: str
 
 
-class PaymentEvent(BaseModel):
-    model_config = ConfigDict(extra="ignore")
-
-    event: str = Field(min_length=1, max_length=80)
-    payment_ref: str = Field(alias="paymentRef", min_length=1, max_length=200)
-    link_id: str = Field(alias="linkId", min_length=1, max_length=100)
-    link_slug: str = Field(alias="linkSlug", min_length=1, max_length=150)
-    amount: int = Field(gt=0)
-    currency: str = Field(min_length=3, max_length=3)
-    buyer_email: EmailStr | None = Field(alias="buyerEmail")
-    created_at: datetime = Field(alias="createdAt")
-
-
-@router.get("/billing/plans")
-def list_billing_plans(user: CurrentUser):
-    links = _payment_links(get_settings())
-    return {
-        "plans": [
-            {"plan": plan, "amount_xof": link.amount, "interval": "month",
-             "checkout_available": link.configured}
-            for plan, link in links.items()
-        ]
-    }
-
-
-@router.post("/billing/checkout")
-def create_checkout(body: CheckoutIn, user: CurrentUser, db: DB):
+@router.post("/checkout-session")
+def create_checkout_session(body: CheckoutIn, user: CurrentUser, db: DB):
+    s = get_settings()
+    plan = body.plan.upper()
+    price_id = _price_ids().get(plan)
+    if plan not in PAID_PLANS:
+        raise HTTPException(422, "Offre inconnue.")
+    client = _client()
+    if not price_id:
+        raise HTTPException(503, f"Aucun prix Stripe configuré pour l'offre {plan}.")
+    if user.role != "owner":
+        raise HTTPException(403, "Seul le propriétaire de l'espace peut gérer l'abonnement.")
     org = get_org(db, user)
-    link = _payment_links(get_settings())[body.plan]
-    if not link.configured:
-        raise HTTPException(503, "Le lien de paiement Novakou de cette offre n'est pas encore configuré.")
+    if org.stripe_subscription_id and org.plan != "FREE":
+        raise HTTPException(409, "Un abonnement est déjà actif. Le changement d'offre n'est pas encore disponible.")
 
-    current_plan = effective_plan(org.plan, org.plan_expires_at)
-    if current_plan != "FREE":
-        raise HTTPException(409, "Un forfait payant est déjà actif. Le changement de forfait sera possible après son expiration.")
-
-    return {
-        "checkout_url": f"https://novakou.com/payer/{link.slug}",
-        "plan": link.plan,
-        "amount_xof": link.amount,
+    params: dict = {
+        # --- sample_only : valeurs propres à l'application ---
+        "mode": "subscription",
+        "return_url": f"{s.domain.rstrip('/')}/return?session_id={{CHECKOUT_SESSION_ID}}",
+        "line_items": [{"price": price_id, "quantity": 1}],
+        # --- fixed_by_ui : imposées par l'interface Stripe, ne pas modifier ---
+        "ui_mode": "form",
+        "billing_address_collection": "auto",
+        "phone_number_collection": {"enabled": False},
+        "automatic_tax": {"enabled": False},
+        "payment_method_collection": "always",  # uniquement valable en mode subscription
+        "submit_type": "auto",
+        "integration_identifier": "custom_embedded_web_0001",
+        # --- liaison avec notre base (lue par le webhook) ---
+        "client_reference_id": org.id,
+        "metadata": {"organization_id": org.id, "plan": plan},
+        "subscription_data": {"metadata": {"organization_id": org.id, "plan": plan}},
     }
-
-
-@router.get("/billing/payment-status")
-def payment_status(
-    user: CurrentUser,
-    db: DB,
-    ref: str = Query(min_length=1, max_length=200),
-):
-    payment = db.scalar(select(NovakouPayment).where(
-        NovakouPayment.payment_ref == ref,
-        NovakouPayment.organization_id == user.organization_id,
-    ))
-    if payment is None:
-        return {"status": "pending"}
-    return {
-        "status": "confirmed",
-        "plan": payment.plan,
-        "expires_at": payment.expires_at,
-    }
-
-
-@router.post("/webhooks/novakou")
-async def novakou_webhook(
-    request: Request,
-    db: DB,
-    x_novakou_event: str = Header(default=""),
-    x_novakou_signature: str = Header(default=""),
-):
-    raw_body = await request.body()
-    if len(raw_body) > _MAX_WEBHOOK_BYTES:
-        raise HTTPException(413, "Corps du webhook trop volumineux.")
+    if org.stripe_customer_id:
+        params["customer"] = org.stripe_customer_id
+    else:
+        params["customer_email"] = user.email
     try:
-        untrusted = json.loads(raw_body)
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        raise HTTPException(400, "JSON de webhook invalide.")
-    if not isinstance(untrusted, dict):
-        raise HTTPException(400, "Le webhook doit contenir un objet JSON.")
+        session = client.v1.checkout.sessions.create(params=params)
+    except stripe.StripeError as e:
+        log.warning("Stripe checkout error: %s", type(e).__name__)
+        raise HTTPException(502, "Le service de paiement est indisponible. Réessayez plus tard.") from e
+    audit(db, "billing.checkout_started", user, plan=plan)
+    db.commit()
+    return {"client_secret": session.client_secret}
 
-    settings = get_settings()
-    matches = [
-        link for link in _payment_links(settings).values()
-        if link.link_id and link.link_id == untrusted.get("linkId")
-    ]
-    if len(matches) != 1:
-        raise HTTPException(404, "Lien Novakou inconnu ou mal configuré.")
-    link = matches[0]
-    if not link.secret:
-        raise HTTPException(503, "Secret webhook Novakou non configuré.")
-    if not _SIGNATURE.fullmatch(x_novakou_signature):
-        raise HTTPException(401, "Signature Novakou invalide.")
-    expected = hmac.new(link.secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
-    if not hmac.compare_digest(expected, x_novakou_signature.lower()):
-        raise HTTPException(401, "Signature Novakou invalide.")
 
+# ----------------------------------------------------------------------------------------------
+# Webhook
+# ----------------------------------------------------------------------------------------------
+def _find_org(db, *, org_id=None, subscription_id=None, customer_id=None) -> Organization | None:
+    if org_id:
+        org = db.get(Organization, org_id)
+        if org:
+            return org
+    for col, val in ((Organization.stripe_subscription_id, subscription_id),
+                     (Organization.stripe_customer_id, customer_id)):
+        if val:
+            org = db.scalar(select(Organization).where(col == val))
+            if org:
+                return org
+    return None
+
+
+def _apply_event(db, event: dict) -> None:
+    obj = event["data"]["object"]
+    etype = event["type"]
+    if etype == "checkout.session.completed":
+        if obj.get("mode") != "subscription":
+            return
+        org = _find_org(db, org_id=obj.get("client_reference_id") or (obj.get("metadata") or {}).get("organization_id"),
+                        customer_id=obj.get("customer"))
+        if not org:
+            log.warning("checkout.session.completed sans organisation correspondante")
+            return
+        org.stripe_customer_id = obj.get("customer") or org.stripe_customer_id
+        org.stripe_subscription_id = obj.get("subscription") or org.stripe_subscription_id
+        plan = (obj.get("metadata") or {}).get("plan")
+        if obj.get("payment_status") in ("paid", "no_payment_required") and plan in PAID_PLANS:
+            org.plan = plan
+            audit(db, "billing.plan_activated", org_id=org.id, plan=plan)
+    elif etype in ("customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted"):
+        meta = obj.get("metadata") or {}
+        org = _find_org(db, org_id=meta.get("organization_id"), subscription_id=obj.get("id"),
+                        customer_id=obj.get("customer"))
+        if not org:
+            log.warning("%s sans organisation correspondante", etype)
+            return
+        items = ((obj.get("items") or {}).get("data")) or []
+        price_id = ((items[0].get("price") or {}).get("id")) if items else None
+        plan = _plan_for_price(price_id) or meta.get("plan")
+        org.stripe_customer_id = obj.get("customer") or org.stripe_customer_id
+        status = obj.get("status")
+        if etype == "customer.subscription.deleted" or status in ENDED_STATUSES:
+            org.plan, org.stripe_subscription_id = "FREE", None
+            audit(db, "billing.plan_downgraded", org_id=org.id, status=status)
+        elif status in ACTIVE_STATUSES and plan in PAID_PLANS:
+            org.stripe_subscription_id = obj.get("id")
+            org.plan = plan
+            audit(db, "billing.plan_synced", org_id=org.id, plan=plan, status=status)
+        # autres statuts (ex. "incomplete" : premier paiement en cours, "paused") : aucun changement
+
+
+@router.post("/webhook")
+async def stripe_webhook(request: Request, db: DB):
+    s = get_settings()
+    if not s.stripe_webhook_secret:
+        raise HTTPException(503, "Webhook Stripe non configuré.")
+    payload = await request.body()
     try:
-        event = PaymentEvent.model_validate(untrusted)
-    except ValidationError:
-        raise HTTPException(400, "Payload Novakou incomplet ou invalide.")
-    if event.event != x_novakou_event:
-        raise HTTPException(400, "Le type d'événement ne correspond pas à son en-tête.")
-    if event.event != "payment.succeeded":
-        return {"status": "ignored"}
-    if event.link_slug != link.slug or event.amount != link.amount or event.currency != "XOF":
-        log.error("Webhook Novakou incohérent pour le lien configuré %s.", link.plan)
-        raise HTTPException(422, "Le lien, le montant ou la devise du paiement ne correspond pas à l'offre.")
-    if event.buyer_email is None:
-        log.warning("Paiement Novakou signé sans adresse acheteur; aucun forfait accordé.")
-        return {"status": "ignored"}
-
-    email = str(event.buyer_email).strip().lower()
-    buyer = db.scalar(select(User).where(func.lower(User.email) == email))
-    if buyer is None:
-        log.warning("Paiement Novakou signé pour un acheteur sans compte DataInsight.")
-        return {"status": "ignored"}
-    org = db.get(Organization, buyer.organization_id)
-    if org is None:
-        log.error("Organisation absente pour un acheteur Novakou existant.")
-        return {"status": "ignored"}
-
-    paid_at = _utc(event.created_at)
-    if paid_at > datetime.now(timezone.utc) + timedelta(minutes=5):
-        raise HTTPException(422, "La date du paiement Novakou est dans le futur.")
-
-    previous = db.scalar(select(NovakouPayment).where(NovakouPayment.payment_ref == event.payment_ref))
-    if previous is not None:
-        if (
-            previous.organization_id != org.id
-            or previous.plan != link.plan
-            or previous.amount != event.amount
-            or previous.currency != event.currency
-            or previous.link_id != event.link_id
-            or _utc(previous.paid_at) != paid_at
-        ):
-            raise HTTPException(409, "La référence de paiement a déjà été utilisée avec des données différentes.")
-        return {"status": "already_processed"}
-
-    expires_at = _next_month(paid_at)
-    latest_paid_at = db.scalar(select(func.max(NovakouPayment.paid_at)).where(
-        NovakouPayment.organization_id == org.id,
-    ))
-    is_latest = latest_paid_at is None or paid_at >= _utc(latest_paid_at)
-    if is_latest:
-        if org.plan == link.plan and org.plan_expires_at is not None:
-            current_expiry = _utc(org.plan_expires_at)
-            expires_at = max(expires_at, current_expiry)
-        org.plan = link.plan
-        org.plan_expires_at = expires_at
-
-    db.add(NovakouPayment(
-        payment_ref=event.payment_ref,
-        organization_id=org.id,
-        plan=link.plan,
-        link_id=event.link_id,
-        amount=event.amount,
-        currency=event.currency,
-        paid_at=paid_at,
-        expires_at=expires_at,
-    ))
-    audit(db, "payment.novakou.succeeded", org_id=org.id, plan=link.plan, payment_ref=event.payment_ref)
+        stripe.Webhook.construct_event(payload, request.headers.get("stripe-signature", ""), s.stripe_webhook_secret)
+    except (ValueError, stripe.SignatureVerificationError) as e:
+        raise HTTPException(400, "Signature Stripe invalide.") from e
+    event = json.loads(payload)  # dictionnaires simples (signature déjà vérifiée)
+    db.add(StripeEvent(id=event["id"], type=event["type"]))
     try:
-        db.commit()
-    except IntegrityError:
+        db.flush()
+    except IntegrityError:  # déjà traité
         db.rollback()
-        previous = db.scalar(select(NovakouPayment).where(NovakouPayment.payment_ref == event.payment_ref))
-        if previous is not None:
-            if (
-                previous.organization_id == org.id
-                and previous.plan == link.plan
-                and previous.amount == event.amount
-                and previous.currency == event.currency
-                and previous.link_id == event.link_id
-                and _utc(previous.paid_at) == paid_at
-            ):
-                return {"status": "already_processed"}
-            raise HTTPException(409, "La référence de paiement a déjà été utilisée avec des données différentes.")
-        raise
-    return {"status": "processed", "plan": link.plan, "expires_at": expires_at}
+        return {"received": True, "duplicate": True}
+    try:
+        _apply_event(db, event)
+        db.commit()  # l'événement et ses effets sont validés ensemble
+    except Exception:
+        db.rollback()
+        log.exception("Échec du traitement de l'événement Stripe %s", event.get("type"))
+        raise HTTPException(500, "Erreur de traitement") from None  # Stripe réessaiera
+    return {"received": True}

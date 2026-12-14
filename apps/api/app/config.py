@@ -19,15 +19,14 @@ class Settings(BaseSettings):
     s3_endpoint_url: str = ""
     max_rows: int = 1_000_000
     refresh_cookie_path: str = "/auth"  # "/api/auth" derrière le proxy Next.js
-    novakou_starter_link_id: str = ""
-    novakou_starter_link_slug: str = ""
-    novakou_starter_webhook_secret: str = ""
-    novakou_professional_link_id: str = ""
-    novakou_professional_link_slug: str = ""
-    novakou_professional_webhook_secret: str = ""
-    novakou_business_link_id: str = ""
-    novakou_business_link_slug: str = ""
-    novakou_business_webhook_secret: str = ""
+    # --- Stripe (vide = paiement désactivé) ---
+    stripe_secret_key: str = ""
+    stripe_publishable_key: str = ""
+    stripe_webhook_secret: str = ""
+    stripe_price_starter: str = ""        # price_... (abonnement récurrent)
+    stripe_price_professional: str = ""
+    stripe_price_business: str = ""
+    domain: str = "http://localhost:3000"  # origine publique du site (pour return_url)
 
     def validate_for_runtime(self) -> None:
         if self.env == "production":

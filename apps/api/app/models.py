@@ -23,6 +23,8 @@ class Organization(Base):
     name: Mapped[str] = mapped_column(String(200))
     plan: Mapped[str] = mapped_column(String(20), default="FREE")
     plan_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    stripe_customer_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    stripe_subscription_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     users: Mapped[list["User"]] = relationship(back_populates="organization", cascade="all, delete-orphan")
     projects: Mapped[list["Project"]] = relationship(back_populates="organization", cascade="all, delete-orphan")
@@ -131,3 +133,11 @@ class AuditLog(Base):
     event: Mapped[str] = mapped_column(String(80))
     detail: Mapped[dict] = mapped_column(JSON, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class StripeEvent(Base):
+    """Événements Stripe déjà traités (idempotence des webhooks : Stripe peut livrer un événement plusieurs fois)."""
+    __tablename__ = "stripe_events"
+    id: Mapped[str] = mapped_column(String(80), primary_key=True)  # identifiant d'événement Stripe (evt_...)
+    type: Mapped[str] = mapped_column(String(80))
+    processed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

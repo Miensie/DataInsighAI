@@ -31,8 +31,8 @@ Légende : ✅ implémenté et testé · 🟡 implémenté, non vérifié compl�
 | Graphiques : histogramme, barres, boîte à moustaches, nuage de points, matrice de corrélation | 🟡 | Données calculées par le moteur (✅ testé, recoupé avec pandas), **rendu non vérifié visuellement** (aucun navigateur disponible à la livraison). Export SVG/PNG codé, jamais essayé. Titre modifiable ; zoom, légende configurable, courbes ROC/calibration, ACP, violin, secteurs, export PDF, tableaux de bord personnalisés : ⛔ |
 | Machine Learning supervisé | 🟡 | Régression linéaire, Random Forest et arbres ; classification logistique, Random Forest et arbres ; comparaison sans sélection automatique, split test tenu à l'écart, validation croisée (2–10 plis), imputation des variables explicatives, métriques et importance des variables. Le déploiement Docker utilise Python 3.12. |
 | Multivarié, plans d'expériences, chimiométrie | ⛔ | Phases suivantes |
-| Paiements Novakou | 🟡 | Checkout hébergé, webhook HMAC signé et échéance mensuelle codés/testés. Liens marchands Render à configurer; aucun paiement réel testé |
-| Assistant IA, rapports PDF/Excel/Word | ⛔ | Phases suivantes |
+| Paiement Stripe (abonnements, Checkout intégré) | 🟡 | Code + tests simulés ; **jamais testé contre le vrai Stripe** — voir `STRIPE_INTEGRATION_TODO.md` |
+| Assistant IA, rapports PDF/Excel/Word, CinetPay/Paystack | ⛔ | Phases 5 à 7 |
 | Migrations Alembic | 🟡 | Montée/descente vérifiées sur SQLite, **pas sur PostgreSQL** |
 | Docker Compose | 🟡 | **Jamais lancé** (Docker indisponible à la livraison) |
 | Stockage S3 | 🟡 | Code écrit, **jamais testé** |
@@ -40,7 +40,7 @@ Légende : ✅ implémenté et testé · 🟡 implémenté, non vérifié compl�
 ## Tests réalisés
 
 - Moteur : 38 tests. Valeurs calculées à la main (variance, ANOVA à 1 et 2 facteurs, Friedman, Lilliefors, d de Cohen), recoupements avec SciPy, Statsmodels, NumPy (`lstsq`, `polyfit`), propriétés mathématiques (ridge ne peut pas augmenter la norme des coefficients), reproductibilité.
-- API : 28 tests (auth, CSRF, rotation, isolation, quotas, import, transformations, analyses statistiques, webhooks Novakou signés et idempotents, expiration des offres).
+- API : 24 tests (auth, CSRF, rotation, isolation, quotas, import, transformations, graphiques, analyses statistiques, suppression effective).
 - Interface : les 15 types de résultats (tests, régressions, descriptives, corrélations) sont rendus côté serveur à partir de **vrais résultats du moteur** sans erreur ; l'apparence réelle dans un navigateur n'a pas été vérifiée.
 - Parcours de bout en bout : API + Next.js démarrés, inscription → projet → import CSV → transformation → analyse via le proxy `/api`.
 
@@ -115,25 +115,7 @@ Remarques :
 
 ## Paiement
 
-Novakou est le fournisseur retenu. Les montants facturés au client sont des abonnements mensuels en XOF : Starter 5 000, Professional 15 000 et Business 30 000. Novakou annonce une commission de 10 % par vente (soit respectivement 4 500, 13 500 et 27 000 XOF avant autres frais éventuels pour DataInsight AI). Le paiement utilise un lien hébergé par Novakou, créé séparément pour chaque offre; l'application ne manipule aucune donnée de carte et n'a pas besoin de clé API marchand pour ce flux.
-
-Le navigateur revient sur `/billing/return`, mais seul le webhook signé `payment.succeeded` active l'offre. L'API vérifie le HMAC-SHA256 du corps brut, le lien, le montant, la devise et l'adresse e-mail; elle déduplique `paymentRef`. Chaque paiement confirmé donne un mois d'accès. En l'absence de paiement de renouvellement, les droits retombent automatiquement à FREE après la date d'expiration.
-
-### Configuration Novakou et Render
-
-1. Dans Novakou, créer un lien d'abonnement mensuel par offre avec les montants ci-dessus.
-2. Pour chaque lien, configurer l'URL de retour `https://datainsighai.koffimiensie.workers.dev/billing/return` et le webhook `https://datainsighai.onrender.com/webhooks/novakou`.
-3. Ajouter dans les variables d'environnement Render les identifiants `linkId`, `linkSlug` et le secret `whsec_…` propres à chaque lien :
-
-   - `NOVAKOU_STARTER_LINK_ID`, `NOVAKOU_STARTER_LINK_SLUG`, `NOVAKOU_STARTER_WEBHOOK_SECRET`
-   - `NOVAKOU_PROFESSIONAL_LINK_ID`, `NOVAKOU_PROFESSIONAL_LINK_SLUG`, `NOVAKOU_PROFESSIONAL_WEBHOOK_SECRET`
-   - `NOVAKOU_BUSINESS_LINK_ID`, `NOVAKOU_BUSINESS_LINK_SLUG`, `NOVAKOU_BUSINESS_WEBHOOK_SECRET`
-
-   Les secrets webhook ne doivent jamais être ajoutés au dépôt ni au frontend. Ne pas partager les identifiants secrets dans le chat.
-4. Exécuter `alembic upgrade head` sur Render pour ajouter la date d'expiration et l'historique idempotent des paiements.
-5. Tester chaque offre avec une transaction réelle ou le mode de test Novakou, et vérifier que le webhook arrive avec la même adresse e-mail que le compte DataInsight AI.
-
-Un forfait payant actif bloque un second achat depuis DataInsight AI pour éviter les doubles abonnements. Les annulations se gèrent dans Novakou; l'accès reste actif jusqu'à l'expiration déjà payée.
+Stripe est intégré (voir `STRIPE_INTEGRATION_TODO.md`), mais je n'ai pas pu vérifier si un compte marchand est possible pour une société en Côte d'Ivoire : vérifiez la liste des pays pris en charge. L'abstraction `PaymentProvider` permettra de brancher CinetPay ou Paystack. Aucun paiement n'est actif.
 
 ## Structure
 
