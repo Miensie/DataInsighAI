@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, post, type Dataset, type Project } from "@/lib/api";
+import Markdown from "@/components/Markdown";
 
 type AIStatus = {
   configured: boolean; provider: string | null; model: string | null; consent: boolean; consent_at: string | null;
@@ -193,7 +194,7 @@ function Bubble({ m, projectId }: { m: Msg; projectId: string }) {
   return (
     <div className="max-w-[95%] space-y-2 rounded-xl border border-gray-200 bg-surface px-4 py-3 text-sm">
       {m.meta.error && <p className="text-red-600">Échec du fournisseur d&apos;IA : aucune réponse.</p>}
-      {m.content && <div className="whitespace-pre-wrap text-ink">{m.content}</div>}
+      {m.content && <Markdown text={m.content} />}
       {unverified.length > 0 && (
         <p className="rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
           ⚠ Chiffres non retrouvés dans les résultats calculés : {unverified.join(", ")}. Ils peuvent être dérivés

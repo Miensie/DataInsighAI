@@ -17,8 +17,10 @@
     "next": "^16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-markdown": "10.1.0",
     "react-server-dom-webpack": "^19.3.1",
     "recharts": "^3.11.3",
+    "remark-gfm": "4.0.1",
     "vinext": "^1.4.8"
   },
   "devDependencies": {

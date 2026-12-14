@@ -47,6 +47,7 @@ class Completion:
     tool_calls: list[dict[str, Any]] = field(default_factory=list)  # [{"id","name","input"}]
     input_tokens: int = 0
     output_tokens: int = 0
+    truncated: bool = False  # réponse coupée par la limite de tokens de sortie
 
 
 class AIProvider(Protocol):
@@ -94,7 +95,8 @@ class AnthropicProvider:
         text = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
         calls = [{"id": b.id, "name": b.name, "input": dict(b.input or {})}
                  for b in r.content if getattr(b, "type", "") == "tool_use"]
-        return Completion(text, calls, r.usage.input_tokens or 0, r.usage.output_tokens or 0)
+        return Completion(text, calls, r.usage.input_tokens or 0, r.usage.output_tokens or 0,
+                          truncated=getattr(r, "stop_reason", None) == "max_tokens")
 
 
 # ------------------------------------------------------------------------------- OpenAI (et compatibles)
@@ -162,7 +164,8 @@ class OpenAIProvider:
                 call["extra"] = extra
             calls.append(call)
         u = r.usage
-        return Completion(msg.content or "", calls, (u.prompt_tokens if u else 0) or 0, (u.completion_tokens if u else 0) or 0)
+        return Completion(msg.content or "", calls, (u.prompt_tokens if u else 0) or 0, (u.completion_tokens if u else 0) or 0,
+                          truncated=getattr(r.choices[0], "finish_reason", None) == "length")
 
 
 # ------------------------------------------------------------------------- Google Gemini (AI Studio)

@@ -40,7 +40,7 @@ class Settings(BaseSettings):
     # l'écran de consentement le signale alors explicitement.
     ai_provider_may_train: bool = False
     ai_base_url: str = ""            # optionnel : fournisseur compatible OpenAI
-    ai_max_output_tokens: int = 1500
+    ai_max_output_tokens: int = 4096   # les modèles « qui raisonnent » (Gemini récents) consomment aussi ce budget
     ai_max_tool_rounds: int = 6      # nombre maximal d'allers-retours outil par question
     ai_timeout_seconds: float = 60.0
 

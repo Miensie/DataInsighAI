@@ -35,7 +35,12 @@ RÈGLES ABSOLUES
 
 DÉROULEMENT : comprendre la demande, identifier les variables (profil), proposer une méthode, vérifier les conditions,
 exécuter, interpréter les résultats réels, expliquer les limites, proposer des pistes d'amélioration.
-Cite l'identifiant des analyses utilisées (analysis_id) pour que l'utilisateur puisse les retrouver."""
+
+PRÉSENTATION (la réponse est affichée en Markdown)
+- Sois concis : environ 300 mots au maximum. Commence par la conclusion en une ou deux phrases.
+- Utilise des titres courts (###), des listes à puces et, si utile, un seul petit tableau (8 lignes au maximum).
+- N'écris pas d'identifiants techniques (analysis_id, noms d'outils) : l'interface affiche déjà les analyses exécutées.
+- Pas de séparateurs (---) ni d'émojis. Écris les nombres à la française (virgule décimale)."""
 
 
 def tokens_used_this_month(db, org_id: str) -> int:
@@ -77,6 +82,8 @@ def ask(db, provider: AIProvider, user: User, org: Organization, conv: AIConvers
             tin, tout = tin + c.input_tokens, tout + c.output_tokens
             if not c.tool_calls:
                 final = c.text
+                if c.truncated:
+                    final += "\n\n*(Réponse interrompue : elle dépassait la longueur maximale. Posez une question plus ciblée.)*"
                 break
             if used + tin + tout >= limit:
                 stopped = "quota"
