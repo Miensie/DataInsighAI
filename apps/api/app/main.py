@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
 from .db import Base, engine
-from .routers import analyses, assistant, auth, billing, charts, datasets, organization, projects, reports
+from .routers import analyses, assistant, auth, billing, charts, datasets, ml_models, organization, projects, reports, team
 
 
 @asynccontextmanager
@@ -14,6 +14,11 @@ async def lifespan(app: FastAPI):
     s.validate_for_runtime()
     if s.env != "production":  # en production : migrations Alembic (`alembic upgrade head`)
         Base.metadata.create_all(engine)
+    from .ai.providers import provider_status
+    if not provider_status()["configured"]:  # message destiné à l'administrateur (journaux), jamais aux utilisateurs
+        import logging
+        logging.getLogger("datainsight").warning(
+            "Assistant IA désactivé : définir AI_PROVIDER, AI_MODEL et la clé du fournisseur (ex. GEMINI_API_KEY).")
     yield
 
 
@@ -38,5 +43,5 @@ def health():
     return {"status": "ok"}
 
 
-for r in (auth.router, projects.router, datasets.router, analyses.router, charts.router, billing.router, assistant.router, reports.router, organization.router):
+for r in (auth.router, projects.router, datasets.router, analyses.router, charts.router, billing.router, assistant.router, reports.router, organization.router, ml_models.router, team.router):
     app.include_router(r)

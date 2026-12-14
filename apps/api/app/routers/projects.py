@@ -54,6 +54,11 @@ def delete_project(project_id: str, user: CurrentUser, db: DB):
     for rep in db.scalars(select(Report).where(Report.project_id == p.id)):
         storage.delete(rep.storage_key)
     db.execute(delete(Report).where(Report.project_id == p.id))
+    from ..models import TrainedModel
+    from .ml_models import delete_model_file
+    for m in db.scalars(select(TrainedModel).where(TrainedModel.project_id == p.id)):
+        delete_model_file(m)
+    db.execute(delete(TrainedModel).where(TrainedModel.project_id == p.id))
     ds_ids = select(Dataset.id).where(Dataset.project_id == p.id)
     conv_ids = select(AIConversation.id).where(AIConversation.dataset_id.in_(ds_ids))
     db.execute(delete(AIMessage).where(AIMessage.conversation_id.in_(conv_ids)))

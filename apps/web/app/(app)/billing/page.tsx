@@ -7,9 +7,9 @@ type BillingConfig = { enabled: boolean; is_owner: boolean; plan: string; plan_e
 type PaymentRow = { id: string; offer_id: string; plan: string; days: number; status: string; amount: string | null; created_at: string; period_end: string | null };
 
 const PLAN_INFO: Record<string, { label: string; pitch: string }> = {
-  STARTER: { label: "Starter", pitch: "Tests d'hypothèses, régressions, export de rapports." },
-  PROFESSIONAL: { label: "Professional", pitch: "Tout Starter, plus le Machine Learning." },
-  BUSINESS: { label: "Business", pitch: "Quotas les plus élevés, jusqu'à 50 membres." },
+  STARTER: { label: "Starter", pitch: "Tests d'hypothèses, régressions, ACP et classifications, export de rapports." },
+  PROFESSIONAL: { label: "Professional", pitch: "Tout Starter, plus le Machine Learning et les prédictions sur de nouvelles données." },
+  BUSINESS: { label: "Business", pitch: "Tout Professional, quotas les plus élevés et travail en équipe (jusqu'à 10 membres)." },
 };
 // Pays proposés pour l'indicatif téléphonique (Chariow choisit les moyens de paiement selon le pays du client)
 const COUNTRIES: [string, string][] = [

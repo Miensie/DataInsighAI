@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, post, type User } from "@/lib/api";
+import TeamSection from "@/components/TeamSection";
 
 type Org = { id: string; name: string; plan: string; has_logo: boolean; members: number; is_owner: boolean; ai_consent: boolean };
 
@@ -110,13 +111,19 @@ export default function SettingsPage() {
         {orgS.view}
       </Section>
 
+      <Section title="Équipe" desc="Les membres partagent les projets, jeux de données, analyses et modèles de l'espace. Seul le propriétaire gère l'abonnement et l'équipe.">
+        <TeamSection isOwner={org.is_owner} />
+      </Section>
+
       <Section title="Assistant IA" desc="Consentement requis avant tout envoi à un fournisseur d'IA externe.">
         <p className="text-sm">Consentement : <strong>{org.ai_consent ? "donné" : "non donné"}</strong></p>
         <Link href="/ai-assistant" className="btn btn-ghost w-fit">Gérer dans l&apos;espace Assistant IA</Link>
       </Section>
 
-      {org.is_owner && (
-        <Section title="Supprimer le compte" desc="Supprime définitivement l'espace : fichiers, analyses, rapports, conversations et utilisateurs. Irréversible.">
+      {(
+        <Section title="Supprimer le compte" desc={org.is_owner
+          ? "Supprime définitivement l'espace : fichiers, analyses, modèles, rapports, conversations et tous les membres. Irréversible."
+          : "Supprime uniquement votre compte. Les projets et données de l'espace restent disponibles pour l'équipe. Irréversible."}>
           <form className="space-y-3" onSubmit={(e) => {
             e.preventDefault();
             const f = new FormData(e.currentTarget);

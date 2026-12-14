@@ -166,10 +166,25 @@ def reset_password(body: ResetIn, db: DB):
 @router.post("/delete-account", status_code=204)
 def delete_account(body: LoginIn, user: CurrentUser, db: DB, resp: Response):
     """Suppression effective de l'organisation : fichiers, jeux de données, analyses, utilisateurs."""
-    if user.role != "owner" or body.email.lower() != user.email or not verify_password(user.password_hash, body.password):
+    if body.email.lower() != user.email or not verify_password(user.password_hash, body.password):
         raise HTTPException(403, "Confirmation invalide")
+    if user.role != "owner":
+        # Un membre invité supprime uniquement son compte : les données appartiennent à l'espace
+        from .team import remove_user
+        audit(db, "team.member_left", user)
+        remove_user(db, user)
+        db.commit()
+        resp.delete_cookie("access_token", path="/")
+        resp.delete_cookie("refresh_token", path=get_settings().refresh_cookie_path)
+        return
     org = db.get(Organization, user.organization_id)
     storage = get_storage()
+    from ..models import Invitation, TrainedModel
+    from .ml_models import delete_model_file
+    for m in db.scalars(select(TrainedModel).where(TrainedModel.organization_id == org.id)):
+        delete_model_file(m)
+    db.execute(delete(TrainedModel).where(TrainedModel.organization_id == org.id))
+    db.execute(delete(Invitation).where(Invitation.organization_id == org.id))
     for ds in db.scalars(select(Dataset).where(Dataset.organization_id == org.id)):
         storage.delete(ds.storage_key)
     from ..models import AIConversation, AIMessage, Report

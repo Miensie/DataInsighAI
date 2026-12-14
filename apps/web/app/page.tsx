@@ -8,23 +8,25 @@ import { api, type User } from "@/lib/api";
 const STEPS = [
   { t: "Importer", d: "CSV, Excel, JSON ou Parquet. Le profil est établi aussitôt : types, valeurs manquantes, doublons, valeurs aberrantes." },
   { t: "Préparer", d: "Neuf transformations traçables et annulables. Le fichier d'origine n'est jamais modifié." },
-  { t: "Analyser", d: "21 méthodes statistiques, avec la vérification de leurs conditions d'application." },
-  { t: "Modéliser", d: "Régression et classification, échantillon de test tenu à l'écart, validation croisée." },
+  { t: "Analyser", d: "24 méthodes statistiques et multivariées, avec la vérification de leurs conditions d'application." },
+  { t: "Modéliser", d: "Régression et classification évaluées honnêtement, puis appliquées à vos nouvelles données." },
   { t: "Rapporter", d: "Rapport PDF, Word, Excel ou CSV à votre nom et avec votre logo." },
 ];
 
 const CAPABILITIES = [
   { t: "Statistiques", d: "Descriptives, corrélations, tests t, ANOVA à un et deux facteurs, Welch, Tukey, Mann-Whitney, Wilcoxon, Kruskal-Wallis, Friedman, khi-deux, Shapiro-Wilk, Lilliefors, Levene, Bartlett." },
   { t: "Régressions", d: "Linéaire multiple avec diagnostics (VIF, Durbin-Watson, Breusch-Pagan, Cook), logistique, polynomiale, Ridge, Lasso, Elastic Net." },
-  { t: "Machine Learning", d: "Modèles linéaires, arbres et forêts aléatoires, comparés sur les mêmes données, avec importance des variables." },
+  { t: "Machine Learning", d: "Modèles linéaires, arbres et forêts aléatoires, comparés sur les mêmes données. Enregistrez le meilleur et prédisez sur un nouveau fichier, export CSV." },
+  { t: "Analyses multivariées", d: "Analyse en composantes principales (valeurs propres, corrélations, contributions), k-means avec coude et silhouette, classification hiérarchique avec dendrogramme." },
   { t: "Visualisations", d: "Histogrammes, barres, secteurs, courbes, nuages de points, boîtes à moustaches, violons, matrices de corrélation, ACP. Export SVG et PNG." },
   { t: "Assistant IA", d: "Questions en langage naturel ; l'assistant déclenche les vraies analyses et vous les explique." },
+  { t: "Équipe", d: "Offre Business : invitez jusqu'à 10 membres qui partagent les projets, les analyses et les modèles de l'espace." },
   { t: "Sécurité", d: "Espaces isolés par organisation, mots de passe Argon2, consentement avant tout envoi à un fournisseur d'IA, suppression effective du compte." },
 ];
 
 type PlanInfo = {
   plan: string; max_projects: number; max_datasets: number; max_file_mb: number; max_analyses_per_month: number;
-  ai_tokens_per_month: number; can_export_reports: boolean; max_members: number; hypothesis_tests: boolean; machine_learning: boolean;
+  ai_tokens_per_month: number; can_export_reports: boolean; max_members: number; hypothesis_tests: boolean; multivariate?: boolean; machine_learning: boolean;
 };
 const n = (v: number) => v.toLocaleString("fr-FR");
 const ROWS: [string, (p: PlanInfo) => string | boolean][] = [
@@ -34,7 +36,8 @@ const ROWS: [string, (p: PlanInfo) => string | boolean][] = [
   ["Analyses par mois", (p) => n(p.max_analyses_per_month)],
   ["Tokens d'assistant IA par mois", (p) => n(p.ai_tokens_per_month)],
   ["Tests de comparaison et régressions", (p) => p.hypothesis_tests],
-  ["Machine Learning", (p) => p.machine_learning],
+  ["ACP, k-means et classification hiérarchique", (p) => !!p.multivariate],
+  ["Machine Learning et prédictions", (p) => p.machine_learning],
   ["Export de rapports", (p) => p.can_export_reports],
   ["Membres", (p) => n(p.max_members)],
 ];

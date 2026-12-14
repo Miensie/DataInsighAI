@@ -496,3 +496,46 @@ def test_line_violin_pca():
     assert np.allclose(np.abs(mine), np.abs(ref_scores), atol=1e-8)
     with pytest.raises(H.AnalysisInputError):
         charts.pca(X[["a"]])
+
+
+def test_fit_and_predict_regression_and_classification():
+    from datainsight_engine import prediction as P
+    rng = np.random.default_rng(1)
+    df = pd.DataFrame({"x": rng.normal(size=120), "g": rng.choice(["a", "b"], 120)})
+    df["y"] = 3 * df.x + (df.g == "b") * 2 + rng.normal(0, 0.1, 120)
+    df["c"] = np.where(df.x > 0, "haut", "bas")
+    model, ev = P.fit_model(df, "regression", "y", ["x", "g"], "linear")
+    assert ev["metrics"]["r2"] > 0.95 and ev["n_final_training"] == 120 and ev["feature_schema"] == {"x": "numeric", "g": "categorical"}
+    model2 = P.load_model(P.dump_model(model))
+    new = pd.DataFrame({"x": [0.0, 1.0], "g": ["a", "b"], "autre": [1, 2]})
+    out, info = P.predict(model2, new, "regression", ["x", "g"], ev["feature_schema"])
+    assert np.allclose(out["prediction"], [0, 5], atol=0.2) and list(out.columns[:3]) == ["x", "g", "autre"]
+    m3, ev3 = P.fit_model(df, "classification", "c", ["x"], "logistic")
+    out3, info3 = P.predict(m3, pd.DataFrame({"x": [-2.0, 2.0]}), "classification", ["x"], ev3["feature_schema"])
+    assert list(out3["prediction"]) == ["bas", "haut"] and set(info3["classes"]) == {"bas", "haut"}
+    with pytest.raises(H.AnalysisInputError):
+        P.predict(model, pd.DataFrame({"x": [1.0]}), "regression", ["x", "g"], ev["feature_schema"])
+    with pytest.raises(H.AnalysisInputError):
+        P.predict(model, pd.DataFrame({"x": ["abc"], "g": ["a"]}), "regression", ["x", "g"], ev["feature_schema"])
+
+
+def test_multivariate():
+    from sklearn.decomposition import PCA
+    from sklearn.preprocessing import StandardScaler
+    from datainsight_engine import multivariate as M
+    rng = np.random.default_rng(5)
+    a = rng.normal([0, 0, 0], 0.3, (40, 3)); b = rng.normal([4, 4, 0], 0.3, (40, 3)); c = rng.normal([0, 4, 4], 0.3, (40, 3))
+    df = pd.DataFrame(np.vstack([a, b, c]), columns=["u", "v", "w"])
+    r = M.pca_analysis(df)
+    ref = PCA().fit(StandardScaler().fit_transform(df))
+    assert np.allclose([x["variance_pct"] / 100 for x in r["components"]], ref.explained_variance_ratio_)
+    assert abs(r["components"][-1]["cumulative_pct"] - 100) < 1e-9
+    assert all(abs(sum(row[f"CP{j}"] for row in r["contributions"]) - 100) < 1e-9 for j in (1, 2, 3))
+    km = M.kmeans_analysis(df, k=3)
+    assert sorted(cl["size"] for cl in km["clusters"]) == [40, 40, 40] and km["silhouette"] > 0.7
+    best = max(km["elbow"], key=lambda e: e["silhouette"])
+    assert best["k"] == 3
+    hc = M.hierarchical_analysis(df, k=3)
+    assert sorted(cl["size"] for cl in hc["clusters"]) == [40, 40, 40] and hc["cophenetic_correlation"] > 0.75
+    with pytest.raises(H.AnalysisInputError):
+        M.kmeans_analysis(df, k=1)

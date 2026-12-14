@@ -7,6 +7,9 @@ type F = { key: string; label: string; t: "num" | "any" | "grp" | "multinum" | "
 const G = (extra: F[] = []): F[] => [{ key: "value", label: "Variable numérique", t: "num" }, { key: "group", label: "Variable de groupe", t: "grp" }, ...extra, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }];
 const PAIR: F[] = [{ key: "col_a", label: "Mesure A", t: "num" }, { key: "col_b", label: "Mesure B", t: "num" }, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }];
 
+const K_OPTS: [string, string][] = ["3", "2", "4", "5", "6", "7", "8"].map((k) => [k, `${k} groupes`]);
+const STD_OPTS: [string, string][] = [["true", "Variables centrées-réduites — recommandé"], ["false", "Unités d'origine"]];
+
 export const KINDS: { id: string; group: string; label: string; fields: F[] }[] = [
   { id: "descriptive", group: "Descriptif", label: "Statistiques descriptives", fields: [{ key: "columns", label: "Variables (vide = toutes les numériques)", t: "multinum", optional: true }] },
   { id: "correlation", group: "Descriptif", label: "Matrice de corrélation", fields: [{ key: "columns", label: "Variables (vide = toutes)", t: "multinum", optional: true }, { key: "method", label: "Méthode", t: "select", options: [["pearson", "Pearson"], ["spearman", "Spearman"], ["kendall", "Kendall"]] }] },
@@ -29,6 +32,9 @@ export const KINDS: { id: string; group: string; label: string; fields: F[] }[] 
   { id: "polynomial_regression", group: "Régression", label: "Régression polynomiale (1 variable)", fields: [{ key: "target", label: "Variable cible (numérique)", t: "num" }, { key: "feature", label: "Variable explicative (numérique)", t: "num" }, { key: "degree", label: "Degré", t: "select", options: [["2", "2 (parabole)"], ["3", "3"], ["4", "4"], ["5", "5"]] }] },
   { id: "regularized_regression", group: "Régression", label: "Régression pénalisée (Ridge, Lasso, Elastic Net)", fields: [{ key: "target", label: "Variable cible (numérique)", t: "num" }, { key: "features", label: "Variables explicatives", t: "multi" }, { key: "method", label: "Méthode", t: "select", options: [["ridge", "Ridge (réduit les coefficients)"], ["lasso", "Lasso (élimine des variables)"], ["elastic_net", "Elastic Net (mélange des deux)"]] }, { key: "cv_folds", label: "Plis de validation croisée", t: "select", options: [["5", "5 plis"], ["3", "3 plis"], ["10", "10 plis"]] }] },
   { id: "logistic_regression", group: "Régression", label: "Régression logistique", fields: [{ key: "target", label: "Variable cible (2 classes)", t: "any" }, { key: "features", label: "Variables explicatives", t: "multi" }] },
+  { id: "pca_analysis", group: "Multivarié", label: "Analyse en composantes principales (ACP)", fields: [{ key: "columns", label: "Variables (vide = toutes les numériques, au moins 2)", t: "multinum", optional: true }] },
+  { id: "kmeans", group: "Multivarié", label: "Classification k-means (groupes d'observations)", fields: [{ key: "columns", label: "Variables (vide = toutes les numériques)", t: "multinum", optional: true }, { key: "k", label: "Nombre de groupes", t: "select", options: K_OPTS }, { key: "standardize", label: "Échelle", t: "select", options: STD_OPTS }] },
+  { id: "hierarchical_clustering", group: "Multivarié", label: "Classification ascendante hiérarchique (CAH)", fields: [{ key: "columns", label: "Variables (vide = toutes les numériques)", t: "multinum", optional: true }, { key: "k", label: "Nombre de groupes", t: "select", options: K_OPTS }, { key: "method", label: "Critère d'agrégation", t: "select", options: [["ward", "Ward (groupes compacts) — recommandé"], ["average", "Lien moyen"], ["complete", "Lien complet"], ["single", "Lien simple"]] }, { key: "standardize", label: "Échelle", t: "select", options: STD_OPTS }] },
 ];
 const LABEL = Object.fromEntries(KINDS.map((k) => [k.id, k.label]));
 const GROUPS = [...new Set(KINDS.map((k) => k.group))];
@@ -64,7 +70,7 @@ export default function AnalysisPanel({ projectId, datasetId, columns }: { proje
       const v = vals[f.key] ?? (f.t === "select" ? f.options![0][0] : undefined);
       const empty = v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
       if (empty) { if (!f.optional) { setError(`Champ requis : ${f.label}`); return; } continue; }
-      params[f.key] = f.t === "alpha" ? Number(v) : f.key === "equal_var" ? v === "true" : f.key === "degree" || f.key === "cv_folds" ? Number(v) : v;
+      params[f.key] = f.t === "alpha" ? Number(v) : f.key === "equal_var" || f.key === "standardize" ? v === "true" : ["degree", "cv_folds", "k"].includes(f.key) ? Number(v) : v;
     }
     if (params.target && Array.isArray(params.features) && params.features.includes(params.target)) { setError("La cible ne peut pas être aussi explicative."); return; }
     setError(null); setBusy(true);

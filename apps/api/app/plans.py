@@ -5,7 +5,7 @@ _FREE = frozenset({"descriptive", "correlation", "normality"})
 _STARTER = _FREE | {"ttest_independent", "ttest_paired", "anova_oneway", "mann_whitney",
                     "kruskal_wallis", "chi2", "wilcoxon", "bartlett", "levene", "tukey_hsd",
                     "welch_anova", "anova_twoway", "friedman", "lilliefors", "polynomial_regression", "regularized_regression",
-                    "linear_regression", "logistic_regression"}
+                    "linear_regression", "logistic_regression", "pca_analysis", "kmeans", "hierarchical_clustering"}
 _PRO = _STARTER | {"ml_regression", "ml_classification"}
 
 
@@ -27,7 +27,7 @@ PLANS: dict[str, PlanLimits] = {
     "STARTER": PlanLimits(20, 100, 25, 500, 200_000, _STARTER, True, 1),
     # PROFESSIONAL/BUSINESS : les analyses ML supervisées sont activées pour ces offres.
     "PROFESSIONAL": PlanLimits(100, 1000, 100, 5000, 1_000_000, _PRO, True, 1),
-    "BUSINESS": PlanLimits(1000, 10000, 250, 50_000, 5_000_000, _PRO, True, 50),
+    "BUSINESS": PlanLimits(1000, 10000, 250, 50_000, 5_000_000, _PRO, True, 10),
 }
 
 

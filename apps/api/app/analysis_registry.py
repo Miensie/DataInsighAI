@@ -7,7 +7,7 @@ from typing import Any, Callable
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
-from datainsight_engine import descriptive, hypothesis as H, machine_learning, regression
+from datainsight_engine import descriptive, hypothesis as H, machine_learning, multivariate, regression
 
 
 class _P(BaseModel):
@@ -116,6 +116,25 @@ def _downsample_residuals(res: dict[str, Any], max_points: int = 5000) -> dict[s
     return res
 
 
+class PCAAnalysisParams(_P):
+    columns: list[str] | None = Field(None, min_length=2, max_length=50)
+    n_components: int | None = Field(None, ge=1, le=20)
+
+
+class KMeansParams(_P):
+    columns: list[str] | None = Field(None, min_length=1, max_length=50)
+    k: int = Field(3, ge=2, le=15)
+    standardize: bool = True
+    random_state: int = Field(42, ge=0, le=2147483647)
+
+
+class HierarchicalParams(_P):
+    columns: list[str] | None = Field(None, min_length=1, max_length=50)
+    k: int = Field(3, ge=2, le=15)
+    method: str = Field("ward", pattern="^(ward|average|complete|single)$")
+    standardize: bool = True
+
+
 REGISTRY: dict[str, tuple[type[_P], Callable[[pd.DataFrame, Any], dict]]] = {
     "descriptive": (DescriptiveParams, lambda df, p: descriptive.describe_dataframe(df, p.columns, p.confidence)),
     "correlation": (CorrelationParams, lambda df, p: descriptive.correlation_matrix(df, p.columns, p.method)),
@@ -138,6 +157,9 @@ REGISTRY: dict[str, tuple[type[_P], Callable[[pd.DataFrame, Any], dict]]] = {
     "chi2": (Chi2Params, lambda df, p: H.chi2_independence(df, p.col_a, p.col_b, p.alpha)),
     "linear_regression": (RegressionParams, lambda df, p: _downsample_residuals(regression.linear_regression(df, p.target, p.features, p.confidence))),
     "logistic_regression": (RegressionParams, lambda df, p: regression.logistic_regression(df, p.target, p.features, p.confidence)),
+    "pca_analysis": (PCAAnalysisParams, lambda df, p: multivariate.pca_analysis(df, p.columns, p.n_components)),
+    "kmeans": (KMeansParams, lambda df, p: multivariate.kmeans_analysis(df, p.columns, p.k, p.standardize, p.random_state)),
+    "hierarchical_clustering": (HierarchicalParams, lambda df, p: multivariate.hierarchical_analysis(df, p.columns, p.k, p.method, p.standardize)),
     "ml_regression": (MLParams, lambda df, p: machine_learning.compare_regression(
         df, p.target, p.features, p.test_size, p.random_state, p.cv_folds)
         if p.algorithm == "compare" else machine_learning.train_regression(

@@ -1,4 +1,4 @@
-# DataInsight AI (v0.4.0)
+# DataInsight AI (v0.5.0)
 
 Plateforme SaaS d'analyse de données : « De vos données brutes aux décisions intelligentes. »
 
@@ -26,15 +26,17 @@ Légende : ✅ implémenté et testé · 🟡 implémenté, non vérifié compl�
 | Régression logistique (odds ratios, IC, pseudo-R²) | ✅ | Évaluation prédictive (ROC, etc.) : ⛔ |
 | Intervalles de prédiction | 🟡 | Fonction `predict_linear` testée dans le moteur, non exposée par l'API |
 | Régression polynomiale (degré 2 à 5, 1 variable), Ridge, Lasso, Elastic Net (hyperparamètres par validation croisée, coefficients standardisés) | ✅ | Pas de p-values pour les modèles pénalisés (inférence classique non valide). Polynomiale : l'affichage de la courbe est vérifié dans un DOM simulé, pas dans un vrai navigateur |
-| Espace « Analyse statistique » (page dédiée + panneau du Data Explorer) : 21 analyses, résultats structurés (hypothèses, conditions, décision, taille d'effet, diagnostics, graphiques), historique, relance, suppression | 🟡 | Offres : les analyses non incluses sont grisées. Rendu visuel non vérifié dans un navigateur |
+| Espace « Analyse statistique » (page dédiée + panneau du Data Explorer) : 24 analyses (dont 3 multivariées), résultats structurés (hypothèses, conditions, décision, taille d'effet, diagnostics, graphiques), historique, relance, suppression | 🟡 | Offres : les analyses non incluses sont grisées. Rendu visuel non vérifié dans un navigateur |
 | Interface : page d'accueil commerciale (démonstration animée d'une régression calculée en direct), connexion, tableau de bord (chiffres clés, quotas, dernières activités), projets, Data Explorer, Analyse statistique, Machine Learning, Visualisations, Assistant IA, Rapports, Offre, Paramètres | 🟡 | Identité « carnet de laboratoire » (bleu nuit, bleu électrique, papier millimétré ; polices Newsreader et Hanken Grotesk auto-hébergées). Animations sur mesure, désactivées si « réduire les animations » est demandé par le système. Pages principales vérifiées dans Chromium (bureau et iPhone 13, sans débordement horizontal) ; **pas de tests automatisés d'interface**, Safari/Firefox non essayés |
 | Visualisations : histogramme, barres, secteurs, courbe (zoom par glissière), nuage de points, boîtes à moustaches, violons (densité par noyau), matrice de corrélation, ACP (scores + corrélations variables-composantes) | 🟡 | Données calculées par le moteur (ACP recoupée avec scikit-learn, densités intégrant à 1). Titre, titres d'axes et légende modifiables. Rendu vérifié dans Chromium (violons, ACP, secteurs). Export SVG/PNG codé, **non essayé** en téléchargement. Courbes ROC/calibration, graphiques de prédiction, export PDF d'un graphique, tableaux de bord personnalisés : ⛔ |
 | Machine Learning supervisé | 🟡 | Régression linéaire, Random Forest et arbres ; classification logistique, Random Forest et arbres ; comparaison sans sélection automatique, split test tenu à l'écart, validation croisée (2–10 plis), imputation des variables explicatives, métriques et importance des variables. Le déploiement Docker utilise Python 3.12. |
-| ACP (visualisation) | ✅ | Autres méthodes multivariées, plans d'expériences, chimiométrie (PLS…) : ⛔ |
+| Analyses multivariées : ACP complète (valeurs propres, éboulis, corrélations variables–composantes, contributions, plan factoriel, critère de Kaiser), k-means (coude, silhouette, profils des groupes, projection), classification ascendante hiérarchique (Ward/moyen/complet/simple, dendrogramme, corrélation cophénétique) | ✅ | Offres Starter et au-delà. ACP recoupée avec la décomposition SVD ; rendu vérifié dans Chromium. Plans d'expériences, chimiométrie (PLS…) : ⛔ |
+| Prédictions sur de nouvelles données | ✅ | Page Machine Learning : « Entraîner et enregistrer » (évaluation sur échantillon de test + validation croisée, puis modèle final ré-entraîné sur toutes les lignes), puis application à un autre jeu de données du projet : aperçu de 50 lignes et CSV complet (colonnes d'origine + prédiction + probabilités en classification). Les fichiers de modèles (joblib) sont signés HMAC avec `SECRET_KEY` et ne sont rechargés qu'après vérification : **changer `SECRET_KEY` rend les modèles existants inutilisables (il faut les ré-entraîner)**. Aucun import de modèle externe (risque d'exécution de code). Offres Professional et Business |
+| Équipe (offre Business, 10 membres) | ✅ | Le propriétaire crée un lien d'invitation (7 jours, usage unique) et l'envoie lui-même : **aucun e-mail n'est envoyé par le serveur**. Les membres partagent projets, données, analyses et modèles ; seul le propriétaire gère l'équipe, l'offre et la suppression de l'espace. Un membre qui supprime son compte ne supprime que son compte. Un même e-mail ne peut appartenir qu'à un seul espace. Pas encore de rôles plus fins (lecture seule…) |
 | Paiement Chariow : pass prépayés (Mobile Money, carte… selon le pays), activation/prolongation de l'offre, retour automatique en FREE à l'échéance, historique des paiements | 🟡 | Contrat d'API repris de chariow.dev ; 9 tests avec l'API Chariow simulée au niveau HTTP. **Jamais testé contre le vrai Chariow** (pas de clé ici). Pas de prélèvement automatique (non documenté par Chariow) — voir `CHARIOW_INTEGRATION.md` |
 | Assistant IA (Anthropic / OpenAI / compatibles OpenAI) | 🟡 | Boucle d'outils branchée au moteur (le modèle déclenche les vraies analyses), consentement de l'organisation, quota de tokens, signalement des chiffres non retrouvés dans les résultats. Testé avec un fournisseur simulé et dans un navigateur ; **jamais testé avec un vrai fournisseur** (pas de clé ici) |
 | Rapports PDF, Word, Excel, CSV | ✅ | Les 9 parties demandées (titre, données, objectif, méthodologie, résultats, tableaux et graphiques, interprétations, conclusion, limites), nom et logo de l'organisation. Interprétations = celles du moteur (aucun texte généré par une IA). Conclusion vide → synthèse des décisions, signalée comme automatique. Contenu des 4 formats vérifié par les tests contre les résultats enregistrés ; mise en page PDF contrôlée visuellement. Réservé aux offres payantes |
-| Paramètres : profil, mot de passe, nom et logo de l'organisation, suppression du compte | ✅ | Changer de mot de passe déconnecte les autres appareils |
+| Paramètres : profil, mot de passe, nom et logo de l'organisation, équipe, suppression du compte | ✅ | Changer de mot de passe déconnecte les autres appareils |
 | CinetPay / Paystack, administration de la plateforme (back-office) | ⛔ | |
 | Migrations Alembic | ✅ | Montée/descente vérifiées sur SQLite et PostgreSQL 16 ; suite de tests API complète passée sur PostgreSQL 16 |
 | Docker Compose | 🟡 | **Jamais lancé** (Docker indisponible à la livraison) |
@@ -42,8 +44,8 @@ Légende : ✅ implémenté et testé · 🟡 implémenté, non vérifié compl�
 
 ## Tests réalisés
 
-- Moteur : 39 tests. Valeurs calculées à la main (variance, ANOVA à 1 et 2 facteurs, Friedman, Lilliefors, d de Cohen), recoupements avec SciPy, Statsmodels, NumPy (`lstsq`, `polyfit`), propriétés mathématiques (ridge ne peut pas augmenter la norme des coefficients), reproductibilité.
-- API : 53 tests (rapports dans les 4 formats, paramètres, logo, activité, auth, CSRF, rotation, isolation, quotas, import, transformations, graphiques, analyses statistiques, suppression effective, Chariow simulé, assistant IA avec fournisseur simulé et adaptateurs Anthropic/OpenAI sur de vrais objets des SDK).
+- Moteur : 41 tests (dont ACP/k-means/CAH et entraînement + prédiction). Valeurs calculées à la main (variance, ANOVA à 1 et 2 facteurs, Friedman, Lilliefors, d de Cohen), recoupements avec SciPy, Statsmodels, NumPy (`lstsq`, `polyfit`), propriétés mathématiques (ridge ne peut pas augmenter la norme des coefficients), reproductibilité.
+- API : 63 tests (modèles enregistrés et prédictions, signature altérée refusée, isolation, invitations et limite de 10 membres, rapports dans les 4 formats, paramètres, logo, activité, auth, CSRF, rotation, isolation, quotas, import, transformations, graphiques, analyses statistiques, suppression effective, Chariow simulé, assistant IA avec fournisseur simulé et adaptateurs Anthropic/OpenAI sur de vrais objets des SDK).
 - Assistant IA : parcours vérifié dans Chromium (consentement → question → profil → analyse → réponse avec chiffre inventé signalé).
 - Interface : parcours vérifié dans Chromium (inscription → tableau de bord → visualisations → paramètres avec logo → génération et téléchargement d'un rapport PDF), en bureau et en mobile. `next build` et la construction Cloudflare (`npm run build:vinext`) réussissent ; les polices sont bien incluses dans le paquet Cloudflare.
 - Démonstration de la page d'accueil : les fonctions statistiques en JavaScript (`lib/stats.ts` : p-value et quantile de Student, moindres carrés) ont été recoupées avec SciPy (écarts < 1e-12).
@@ -169,6 +171,12 @@ Variables (dans `apps/api/.env` ou sur Render) : `AI_PROVIDER` (`anthropic`, `op
 - Chaque nombre significatif de la réponse est comparé aux nombres des résultats transmis ; ceux qui ne sont pas retrouvés sont affichés en avertissement. C'est une heuristique : un nombre correctement dérivé (une différence, par exemple) sera aussi signalé.
 - Les tokens consommés (toutes les étapes) sont comptés par organisation et par mois (`ai_tokens_per_month` dans `plans.py`). Le coût en monnaie n'est pas calculé.
 
+Si l'assistant n'est pas configuré, les utilisateurs voient seulement « L'assistant IA est momentanément indisponible » ; le détail (variables manquantes) est écrit dans les journaux de l'API au démarrage.
+
+## Identité visuelle
+
+Logo : une droite ajustée et les écarts (résidus) de trois observations, sur une tuile bleu électrique (`#2f6bff`, droite bleu nuit `#0b1f4b`). Fichiers : `apps/web/public/icon.svg` (favicon), `favicon.ico`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png` ; composant `components/Logo.tsx`.
+
 ## Paiement
 
 Stripe a été abandonné (pays non éligible). Le paiement passe par **Chariow**, sous forme de pass prépayés : voir `CHARIOW_INTEGRATION.md`. Sans clés Chariow, le paiement est désactivé et toutes les organisations restent sur leur offre.
@@ -186,9 +194,9 @@ docs/            Architecture
 
 1. Tester le paiement Chariow avec un vrai produit (et vérifier le rachat d'un même pass) ; rappel par e-mail avant l'échéance d'un pass.
 2. Avant production : PostgreSQL + Docker validés, envoi réel des e-mails, limitation de débit, worker de calcul isolé avec limites de ressources, politique de conservation des fichiers.
-3. Prédictions sur nouvelles observations, export des modèles ; courbes ROC et de calibration.
+3. Courbes ROC et de calibration ; intervalles de prédiction pour la régression linéaire.
 4. ANOVA à mesures répétées, Games-Howell, analyse de puissance ; plans d'expériences et chimiométrie (PLS).
-5. Back-office d'administration ; invitations de membres (offre Business).
+5. Back-office d'administration ; envoi automatique des invitations par e-mail ; rôles « lecture seule ».
 
 ## Réinitialisation du mot de passe
 

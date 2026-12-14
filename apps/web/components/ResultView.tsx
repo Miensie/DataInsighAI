@@ -1,6 +1,7 @@
 "use client";
 import { CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
 import ChartView from "@/components/Charts";
+import { HierarchicalView, KMeansView, MLView, PCAView } from "@/components/MultivariateView";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const fmt = (v: unknown, d = 4) => (typeof v === "number" ? (Number.isInteger(v) ? String(v) : Number(v.toPrecision(d)).toString()) : "—");
@@ -210,5 +211,9 @@ export default function ResultView({ kind, result }: { kind: string; result: any
   if (kind === "regularized_regression") return <Regularized r={result} />;
   if (kind === "anova_twoway") return <AnovaTwoWay r={result} />;
   if (kind === "logistic_regression") return <Logistic r={result} />;
+  if (kind === "pca_analysis") return <PCAView r={result} />;
+  if (kind === "kmeans") return <KMeansView r={result} />;
+  if (kind === "hierarchical_clustering") return <HierarchicalView r={result} />;
+  if (kind.startsWith("ml_")) return <MLView r={result} />;
   return <TestResult r={result} />;
 }

@@ -9,6 +9,8 @@ KIND_LABELS = {
     "bartlett": "Test de Bartlett", "linear_regression": "Régression linéaire", "logistic_regression": "Régression logistique",
     "polynomial_regression": "Régression polynomiale", "regularized_regression": "Régression régularisée",
     "ml_regression": "Machine Learning — régression", "ml_classification": "Machine Learning — classification",
+    "pca_analysis": "Analyse en composantes principales (ACP)", "kmeans": "Classification k-means",
+    "hierarchical_clustering": "Classification ascendante hiérarchique (CAH)",
 }
 METHOD_NOTES = {
     "ttest_independent": "Calcul : scipy.stats.ttest_ind.", "anova_oneway": "Calcul : scipy.stats.f_oneway.",
@@ -16,6 +18,9 @@ METHOD_NOTES = {
     "linear_regression": "Calcul : statsmodels OLS.", "logistic_regression": "Calcul : statsmodels Logit.",
     "ml_regression": "Calcul : scikit-learn, échantillon de test tenu à l'écart et validation croisée.",
     "ml_classification": "Calcul : scikit-learn, échantillon de test tenu à l'écart et validation croisée.",
+    "pca_analysis": "Calcul : décomposition en valeurs singulières (numpy) des variables centrées-réduites.",
+    "kmeans": "Calcul : scikit-learn KMeans (10 initialisations), silhouette moyenne.",
+    "hierarchical_clustering": "Calcul : scipy.cluster.hierarchy (linkage), corrélation cophénétique.",
 }
 _LABELS = {
     "n": "n", "n_missing": "Manquants", "mean": "Moyenne", "median": "Médiane", "std": "Écart-type", "min": "Min",
@@ -32,6 +37,12 @@ _LABELS = {
     "diagnostics.durbin_watson": "Durbin-Watson", "diagnostics.breusch_pagan.lm_stat": "Breusch-Pagan (statistique)",
     "diagnostics.breusch_pagan.p_value": "Breusch-Pagan (p-value)", "diagnostics.shapiro_residuals_p": "Shapiro (résidus, p-value)",
     "diagnostics.cooks_threshold": "Seuil de Cook", "effect_size": "Taille d'effet", "odds_ratios": "Odds ratios", "pseudo_r2": "Pseudo-R²",
+    "components": "Valeurs propres", "component": "Composante", "eigenvalue": "Valeur propre",
+    "variance_pct": "Variance (%)", "cumulative_pct": "Variance cumulée (%)", "loadings": "Corrélations variables–composantes",
+    "contributions": "Contributions (%)", "variable": "Variable", "kaiser_components": "Composantes retenues (Kaiser)",
+    "clusters": "Groupes", "cluster": "Groupe", "size": "Effectif", "silhouette": "Silhouette moyenne",
+    "inertia": "Inertie intra-groupes", "elbow": "Choix du nombre de groupes", "k": "Nombre de groupes",
+    "cophenetic_correlation": "Corrélation cophénétique", "n_dropped": "Exclus (manquants)",
 }
 
 

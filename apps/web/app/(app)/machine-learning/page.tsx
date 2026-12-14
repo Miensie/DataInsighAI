@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, post, type Dataset, type Project, type ColumnProfile } from "@/lib/api";
+import ModelsPanel from "@/components/ModelsPanel";
 
 type Profile = { columns: ColumnProfile[] };
 type CVMetric = { mean: number; std: number };
@@ -162,6 +163,8 @@ export default function MachineLearningPage() {
           )}
         </section>
       )}
+      {projectId && <ModelsPanel projectId={projectId} datasetId={datasetId} datasets={datasets} task={task}
+                                 algorithm={algorithm} target={target} features={features} cvFolds={cvFolds} />}
     </div>
   );
 }

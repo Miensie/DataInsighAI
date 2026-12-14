@@ -100,9 +100,9 @@ export default function AIAssistantPage() {
       </div>
 
       {status && !status.configured && (
-        <div className="card text-sm text-gray-600">
-          L&apos;assistant n&apos;est pas encore configuré sur ce serveur (fournisseur, modèle et clé API requis :
-          variables <code>AI_PROVIDER</code>, <code>AI_MODEL</code> et la clé correspondante).
+        <div className="card space-y-1 text-sm text-gray-600" role="status">
+          <p className="font-medium text-night">L&apos;assistant IA est momentanément indisponible.</p>
+          <p>Vos analyses, graphiques, modèles et rapports fonctionnent normalement. Réessayez plus tard.</p>
         </div>
       )}
 
