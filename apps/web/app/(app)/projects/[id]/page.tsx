@@ -2,8 +2,6 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import AnalysisPanel from "@/components/AnalysisPanel";
-import ChartPanel from "@/components/ChartPanel";
 import TransformPanel from "@/components/TransformPanel";
 import { api, type ColumnProfile, type Dataset, type Step } from "@/lib/api";
 
@@ -74,7 +72,10 @@ export default function ProjectPage() {
         <section className="card flex flex-wrap items-center justify-between gap-3 border-electric/30 bg-gradient-to-r from-electric/[.06] to-transparent">
           <p className="text-sm text-gray-700"><span className="font-semibold text-night">Prêt à analyser ?</span> DataEasy peut examiner ce fichier
             et vous résumer ce qu&apos;il y trouve, en un clic.</p>
-          <Link href={`/statistical-analysis?project=${id}&dataset=${selected}&auto=1`} className="btn btn-primary">Analyser mon fichier</Link>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/visualizations" className="text-sm font-medium text-electric hover:underline">Créer un graphique</Link>
+            <Link href={`/statistical-analysis?project=${id}&dataset=${selected}&auto=1`} className="btn btn-primary">Analyser mon fichier</Link>
+          </div>
         </section>
       )}
 
@@ -96,13 +97,11 @@ export default function ProjectPage() {
         </section>
       )}
 
+      {/* Le Data Explorer sert à importer, contrôler et préparer les données. Les analyses et les graphiques ont
+          leurs propres espaces (Analyser, Visualisations) : on n'y renvoie que par le bandeau ci-dessus. */}
       {selected && profile && (
-        <>
-          <TransformPanel datasetId={selected} columns={profile.columns} steps={steps}
-                          onChange={() => refresh(selected).catch((e) => setError(e instanceof Error ? e.message : "Erreur"))} />
-          <AnalysisPanel key={`a-${selected}-${steps.length}`} projectId={id} datasetId={selected} columns={profile.columns} />
-          <ChartPanel key={`${selected}-${steps.length}`} datasetId={selected} columns={profile.columns} />
-        </>
+        <TransformPanel datasetId={selected} columns={profile.columns} steps={steps}
+                        onChange={() => refresh(selected).catch((e) => setError(e instanceof Error ? e.message : "Erreur"))} />
       )}
 
       {preview && (
