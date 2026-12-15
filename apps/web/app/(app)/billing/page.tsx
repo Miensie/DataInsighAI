@@ -5,20 +5,29 @@ import PricingCards, { type PlanInfo, type PublicOffer } from "@/components/Pric
 
 type Offer = PublicOffer;
 type BillingConfig = { enabled: boolean; is_owner: boolean; plan: string; plan_expires_at: string | null; offers: Offer[] };
-type PaymentRow = { id: string; offer_id: string; plan: string; days: number; status: string; amount: string | null; created_at: string; period_end: string | null };
+type PaymentRow = { id: string; offer_id: string; plan: string; days: number; status: string; amount: string | null; sale_id: string | null; created_at: string; period_end: string | null };
 
 const PLAN_INFO: Record<string, { label: string; pitch: string }> = {
   STARTER: { label: "Starter", pitch: "Tests d'hypothèses, régressions, ACP et classifications, export de rapports." },
   PROFESSIONAL: { label: "Professional", pitch: "Tout Starter, plus le Machine Learning et les prédictions sur de nouvelles données." },
   BUSINESS: { label: "Business", pitch: "Tout Professional, quotas les plus élevés et travail en équipe (jusqu'à 5 membres)." },
 };
-// Pays proposés pour l'indicatif téléphonique (Chariow choisit les moyens de paiement selon le pays du client)
-const COUNTRIES: [string, string][] = [
-  ["CI", "Côte d'Ivoire (+225)"], ["SN", "Sénégal (+221)"], ["BF", "Burkina Faso (+226)"], ["ML", "Mali (+223)"],
-  ["BJ", "Bénin (+229)"], ["TG", "Togo (+228)"], ["NE", "Niger (+227)"], ["GN", "Guinée (+224)"],
-  ["CM", "Cameroun (+237)"], ["GA", "Gabon (+241)"], ["CD", "RD Congo (+243)"], ["CG", "Congo (+242)"],
-  ["FR", "France (+33)"], ["BE", "Belgique (+32)"], ["CA", "Canada (+1)"], ["US", "États-Unis (+1)"],
-];
+// Pays et indicatifs : Chariow choisit les moyens de paiement proposés (Mobile Money, carte…) selon le pays du client.
+const COUNTRIES: [string, string, string][] = ([
+  ["CI", "Côte d'Ivoire", "225"], ["SN", "Sénégal", "221"], ["BF", "Burkina Faso", "226"], ["ML", "Mali", "223"],
+  ["BJ", "Bénin", "229"], ["TG", "Togo", "228"], ["NE", "Niger", "227"], ["GN", "Guinée", "224"],
+  ["CM", "Cameroun", "237"], ["GA", "Gabon", "241"], ["CD", "RD Congo", "243"], ["CG", "Congo", "242"],
+  ["TD", "Tchad", "235"], ["CF", "Centrafrique", "236"], ["MR", "Mauritanie", "222"], ["MG", "Madagascar", "261"],
+  ["RW", "Rwanda", "250"], ["BI", "Burundi", "257"], ["DJ", "Djibouti", "253"], ["KM", "Comores", "269"],
+  ["MA", "Maroc", "212"], ["DZ", "Algérie", "213"], ["TN", "Tunisie", "216"], ["EG", "Égypte", "20"],
+  ["NG", "Nigeria", "234"], ["GH", "Ghana", "233"], ["KE", "Kenya", "254"], ["ZA", "Afrique du Sud", "27"],
+  ["FR", "France", "33"], ["BE", "Belgique", "32"], ["CH", "Suisse", "41"], ["LU", "Luxembourg", "352"],
+  ["DE", "Allemagne", "49"], ["ES", "Espagne", "34"], ["IT", "Italie", "39"], ["PT", "Portugal", "351"],
+  ["NL", "Pays-Bas", "31"], ["GB", "Royaume-Uni", "44"], ["IE", "Irlande", "353"],
+  ["CA", "Canada", "1"], ["US", "États-Unis", "1"], ["HT", "Haïti", "509"], ["BR", "Brésil", "55"],
+  ["AE", "Émirats arabes unis", "971"], ["IN", "Inde", "91"], ["CN", "Chine", "86"],
+] as [string, string, string][]).sort((x, y) => x[1].localeCompare(y[1], "fr"));
+const PENDING = (status: string) => !["completed", "settled", "failed", "abandoned"].includes(status);
 const STATUS: Record<string, string> = {
   initiated: "Créé", awaiting_payment: "En attente de paiement", completed: "Payé", settled: "Payé",
   failed: "Échec", abandoned: "Abandonné", payment: "En attente de paiement",
@@ -34,6 +43,8 @@ export default function Billing() {
   const [plans, setPlans] = useState<PlanInfo[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [checking, setChecking] = useState<string | null>(null);
+  const [checkMsg, setCheckMsg] = useState<{ id: string; text: string; ok: boolean } | null>(null);
 
   useEffect(() => {
     api<Usage>("/usage").then(setU).catch(() => {});
@@ -42,6 +53,26 @@ export default function Billing() {
     api<PaymentRow[]>("/billing/payments").then(setPayments).catch(() => setPayments([]));
     api<PlanInfo[]>("/plans").then(setPlans).catch(() => setPlans([]));
   }, []);
+
+  /** Relit chez Chariow un paiement resté en attente (si la notification de Chariow n'est jamais arrivée). */
+  async function verify(id: string) {
+    setChecking(id); setCheckMsg(null);
+    try {
+      const r = await api<{ status: string; applied: boolean }>(`/billing/payments/${encodeURIComponent(id)}`);
+      setCheckMsg(r.applied
+        ? { id, ok: true, text: "Paiement confirmé : votre pass est actif." }
+        : ["failed", "abandoned"].includes(r.status)
+          ? { id, ok: false, text: "Chariow indique que ce paiement n'a pas abouti." }
+          : { id, ok: false, text: "Chariow n'a pas encore confirmé ce paiement. Réessayez dans quelques minutes." });
+      api<PaymentRow[]>("/billing/payments").then(setPayments).catch(() => {});
+      if (r.applied) {
+        api<Usage>("/usage").then(setU).catch(() => {});
+        api<BillingConfig>("/billing/config").then(setCfg).catch(() => {});
+      }
+    } catch (e) {
+      setCheckMsg({ id, ok: false, text: e instanceof Error ? e.message : "Vérification impossible pour le moment." });
+    } finally { setChecking(null); }
+  }
 
   async function pay(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -116,10 +147,12 @@ export default function Billing() {
             <label className="text-sm"><span className="mb-1 block text-gray-600">Nom</span>
               <input name="last_name" required maxLength={50} defaultValue={rest.join(" ")} className="input" autoComplete="family-name" /></label>
             <label className="text-sm"><span className="mb-1 block text-gray-600">Pays</span>
-              <select name="phone_country" defaultValue="CI" className="input">{COUNTRIES.map(([c, l]) => <option key={c} value={c}>{l}</option>)}</select></label>
-            <label className="text-sm"><span className="mb-1 block text-gray-600">Téléphone (Mobile Money)</span>
-              <input name="phone_number" required inputMode="numeric" pattern="[0-9 ]{6,20}" className="input" placeholder="07 00 00 00 00" autoComplete="tel-national" /></label>
+              <select name="phone_country" defaultValue="CI" className="input">{COUNTRIES.map(([c, l, d]) => <option key={c} value={c}>{l} (+{d})</option>)}</select></label>
+            <label className="text-sm"><span className="mb-1 block text-gray-600">Téléphone</span>
+              <input name="phone_number" required inputMode="numeric" pattern="[0-9 ]{6,20}" className="input" placeholder="Numéro sans l'indicatif" autoComplete="tel-national" /></label>
           </div>
+          <p className="text-xs text-gray-500">Le pays détermine les moyens de paiement proposés par Chariow : Mobile Money, carte bancaire ou autre selon
+            les pays. Le numéro accompagne votre commande, que vous payiez par Mobile Money ou par carte.</p>
           {error && <p role="alert" className="text-sm text-alerte">{error}</p>}
           <div className="flex flex-wrap gap-2">
             <button className="btn btn-primary" disabled={busy}>{busy ? "Redirection vers Chariow…" : "Payer avec Chariow"}</button>
@@ -144,7 +177,16 @@ export default function Billing() {
                     <td className="px-5 py-3">{new Date(p.created_at).toLocaleDateString("fr-FR")}</td>
                     <td className="px-3 py-3">{PLAN_INFO[p.plan]?.label ?? p.plan} — {p.days} jours</td>
                     <td className="tabular px-3 py-3 text-right">{p.amount ?? "—"}</td>
-                    <td className="px-3 py-3"><span className={["completed", "settled"].includes(p.status) ? "text-signal" : ["failed", "abandoned"].includes(p.status) ? "text-alerte" : "text-ambre"}>{STATUS[p.status] ?? p.status}</span></td>
+                    <td className="px-3 py-3">
+                      <span className={["completed", "settled"].includes(p.status) ? "text-signal" : ["failed", "abandoned"].includes(p.status) ? "text-alerte" : "text-ambre"}>{STATUS[p.status] ?? p.status}</span>
+                      {PENDING(p.status) && p.sale_id && (
+                        <button type="button" onClick={() => verify(p.id)} disabled={checking !== null}
+                                className="ml-3 text-xs font-medium text-electric underline-offset-2 hover:underline disabled:opacity-50">
+                          {checking === p.id ? "Vérification…" : "Vérifier"}
+                        </button>
+                      )}
+                      {checkMsg?.id === p.id && <p role="status" className={`mt-1 text-xs ${checkMsg.ok ? "text-signal" : "text-gray-600"}`}>{checkMsg.text}</p>}
+                    </td>
                     <td className="px-5 py-3">{p.period_end ? new Date(p.period_end).toLocaleDateString("fr-FR") : "—"}</td>
                   </tr>
                 ))}
@@ -152,7 +194,8 @@ export default function Billing() {
             </table>
           </div>
         )}
-        <p className="px-5 pb-4 text-xs text-gray-500">Les reçus de paiement sont envoyés par Chariow à l&apos;adresse e-mail de votre compte.</p>
+        <p className="px-5 pb-4 text-xs text-gray-500">Les reçus de paiement sont envoyés par Chariow à l&apos;adresse e-mail de votre compte.
+          Vous avez payé mais le pass n&apos;apparaît pas ? Cliquez sur « Vérifier » à côté du paiement en attente.</p>
       </section>
     </div>
   );
