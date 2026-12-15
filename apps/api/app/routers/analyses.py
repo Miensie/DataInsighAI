@@ -79,6 +79,30 @@ def auto_analysis(dataset_id: str, user: CurrentUser, db: DB):
     return A.run(db, user, org, ds, df)
 
 
+@router.get("/usage-templates")
+def usage_templates(user: CurrentUser):
+    """Modèles d'analyse par usage (ventes, qualité, enquêtes, finances, RH) et les rôles de colonnes attendus."""
+    from ..usage_templates import public_list
+    return public_list()
+
+
+@router.post("/datasets/{dataset_id}/usage-templates/{template_id}")
+def run_usage_template(dataset_id: str, template_id: str, body: dict, user: CurrentUser, db: DB):
+    """Exécute un modèle par usage. Corps : {"roles": {"montant": "ventes", "groupes": ["region"], ...}}."""
+    from .. import usage_templates as U
+    from ..services import load_dataframe
+    ds = get_owned(db, Dataset, dataset_id, user.organization_id)
+    org = get_org(db, user)
+    roles = body.get("roles") if isinstance(body, dict) else None
+    if not isinstance(roles, dict):
+        raise HTTPException(422, "Corps attendu : {\"roles\": {...}}")
+    try:
+        df = load_dataframe(ds)
+    except (TransformError, ValueError) as e:
+        raise HTTPException(422, f"Lecture du fichier impossible : {e}")
+    return U.run(db, user, org, ds, df, template_id, roles)
+
+
 @router.get("/projects/{project_id}/analyses", response_model=list[AnalysisOut])
 def list_analyses(project_id: str, user: CurrentUser, db: DB):
     get_owned(db, Project, project_id, user.organization_id)

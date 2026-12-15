@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import AnalysisPanel from "@/components/AnalysisPanel";
 import AutoAnalysis from "@/components/AutoAnalysis";
+import UsageTemplates from "@/components/UsageTemplates";
 import { api, type ColumnProfile, type Dataset, type Project } from "@/lib/api";
 
 type Profile = { columns: ColumnProfile[]; n_duplicate_rows: number };
@@ -77,9 +78,10 @@ export default function StatisticalAnalysisPage() {
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {!datasetId && !error && <p className="text-sm text-gray-500">Choisissez un projet puis un jeu de données pour commencer.</p>}
       {datasetId && profile && <AutoAnalysis key={`auto-${datasetId}`} datasetId={datasetId} autoStart={autoStart} onDone={() => setHistoryKey((k) => k + 1)} />}
+      {datasetId && profile && <UsageTemplates key={`tpl-${datasetId}`} datasetId={datasetId} columns={profile.columns} onDone={() => setHistoryKey((k) => k + 1)} />}
       {datasetId && profile && (
         <div>
-          <h2 className="mb-3 text-sm font-semibold text-night">Ou choisissez une analyse précise</h2>
+          <h2 className="mb-3 text-sm font-semibold text-night">Ou choisissez vous-même une méthode</h2>
           <AnalysisPanel key={`${datasetId}-${historyKey}`} projectId={projectId} datasetId={datasetId} columns={profile.columns} />
         </div>
       )}

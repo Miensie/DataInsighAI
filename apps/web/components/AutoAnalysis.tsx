@@ -3,9 +3,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { post } from "@/lib/api";
 
-type Finding = { title: string; text: string; analysis_id: string | null; kind: string; key: boolean };
-type AutoResult = {
-  dataset: string; n_rows: number; n_cols: number; numeric_columns: string[]; group_columns: string[];
+export type Finding = { title: string; text: string; analysis_id: string | null; kind: string; key: boolean };
+export type AutoResult = {
+  title?: string | null; dataset: string; n_rows: number; n_cols: number; numeric_columns: string[]; group_columns: string[];
   quality: string[]; key_findings: Finding[]; other_findings: Finding[];
   locked: { title: string; needs: string }[]; quota_reached: boolean; analyses_created: number;
 };
@@ -59,18 +59,22 @@ export default function AutoAnalysis({ datasetId, autoStart = false, onDone }: {
     );
   }
 
-  const r = res!;
+  return <FindingsView r={res!} onRerun={start} />;
+}
+
+/** Affichage commun des conclusions (analyse automatique et modèles par usage). */
+export function FindingsView({ r, onRerun }: { r: AutoResult; onRerun?: () => void }) {
   return (
     <section className="card anim-fade space-y-6" aria-label="Résultats de l'analyse automatique">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-night">Ce que DataEasy a trouvé dans « {r.dataset} »</h2>
+          <h2 className="text-lg font-semibold text-night">{r.title ? `${r.title} : ce que DataEasy a trouvé dans « ${r.dataset} »` : `Ce que DataEasy a trouvé dans « ${r.dataset} »`}</h2>
           <p className="mt-1 text-sm text-gray-600">
             {r.n_rows.toLocaleString("fr-FR")} lignes, {r.n_cols} colonnes : {r.numeric_columns.length} colonne(s) de nombres et{" "}
             {r.group_columns.length} colonne(s) de catégories analysées. {r.analyses_created} analyse(s) enregistrée(s) dans le projet.
           </p>
         </div>
-        <button className="btn btn-ghost" onClick={start}>Relancer</button>
+        {onRerun && <button className="btn btn-ghost" onClick={onRerun}>Relancer</button>}
       </div>
 
       {r.key_findings.length > 0 ? (

@@ -35,9 +35,9 @@ const METHODS = ["Test t de Welch", "ANOVA à deux facteurs", "Tukey HSD", "Mann
 // Usages présentés à égalité : DataEasy s'adresse à tous. Uniquement des analyses que le logiciel sait faire aujourd'hui.
 const USES = [
   { t: "Ventes et commerce", q: "Les ventes diffèrent-elles d'une région à l'autre ? Qu'est-ce qui les fait varier ?",
-    d: "Comparaison de groupes, corrélations, régression et graphiques d'évolution." },
+    d: "Part de chaque région ou produit dans le total, comparaison de groupes et effet du prix ou des remises." },
   { t: "Qualité et production", q: "Les trois lots ont-ils la même teneur moyenne ?",
-    d: "Tests de comparaison avec vérification de la normalité et de l'homogénéité des variances." },
+    d: "Capabilité (Cp, Cpk) face aux spécifications, Pareto des défauts, comparaison des lots et de leur dispersion." },
   { t: "Enquêtes et satisfaction", q: "La satisfaction dépend-elle de l'âge ou du canal d'achat ?",
     d: "Tableaux croisés, khi-deux, tests non paramétriques adaptés aux notes et aux échelles." },
   { t: "Finances et gestion", q: "Quels facteurs expliquent les écarts de coûts entre les sites ?",
@@ -201,8 +201,9 @@ export default function Home() {
         <section id="usages" className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
           <Reveal>
             <h2 className="display max-w-2xl text-4xl leading-tight text-night">Une question sur vos données, quel que soit votre métier</h2>
-            <p className="mt-4 max-w-2xl text-gray-600">Vous posez la question en français. DataEasy choisit la méthode, vérifie qu&apos;elle
-              s&apos;applique à vos données et vous explique le résultat.</p>
+            <p className="mt-4 max-w-2xl text-gray-600">Pour chaque métier, un modèle prêt à l&apos;emploi enchaîne les bonnes analyses.
+              Vous pouvez aussi poser votre question en français : DataEasy choisit la méthode, vérifie qu&apos;elle s&apos;applique à vos
+              données et vous explique le résultat.</p>
           </Reveal>
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {USES.map((u, i) => (

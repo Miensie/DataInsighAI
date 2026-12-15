@@ -181,46 +181,103 @@ def _finding(title: str, text: str, analysis_id: str | None, kind: str, key: boo
     return {"title": title, "text": text, "analysis_id": analysis_id, "kind": kind, "key": key}
 
 
+def describe(r: _Runner, values: list[str], title: str = "Vue d'ensemble des valeurs") -> list[dict]:
+    got = r.run("descriptive", {"columns": values}, "Statistiques descriptives") if values else None
+    if not got:
+        return []
+    aid, res = got
+    parts = []
+    for col in values[:6]:
+        d = res.get(col) or {}
+        parts.append(f"{q(col)} : moyenne {num(d.get('mean'))}, médiane {num(d.get('median'))}, "
+                     f"de {num(d.get('min'))} à {num(d.get('max'))}")
+    more = f" (et {len(values) - 6} autre(s) colonne(s) dans le détail)" if len(values) > 6 else ""
+    return [_finding(title, " ; ".join(parts) + more + ".", aid, "descriptive", False)]
+
+
+def correlations(r: _Runner, values: list[str], focus: str | None = None) -> list[dict]:
+    """Corrélations de Pearson. Avec `focus`, seules les paires qui contiennent cette colonne sont commentées."""
+    if len(values) < 2:
+        return []
+    got = r.run("correlation", {"columns": values, "method": "pearson"}, "Corrélations")
+    if not got:
+        return []
+    aid, res = got
+    cols, m = res["columns"], res["matrix"]
+    pairs = sorted(((abs(m[i][j]), cols[i], cols[j], m[i][j]) for i in range(len(cols)) for j in range(i + 1, len(cols))
+                    if m[i][j] is not None and not math.isnan(m[i][j]) and abs(m[i][j]) >= 0.5
+                    and (focus is None or focus in (cols[i], cols[j]))), reverse=True)[:5]
+    if not pairs:
+        scope = f"avec {q(focus)}" if focus else "entre les colonnes numériques"
+        return [_finding("Relations entre les colonnes", f"Aucune relation linéaire marquée {scope} (toutes les "
+                         "corrélations sont inférieures à 0,5 en valeur absolue).", aid, "correlation", False)]
+    out = []
+    for _, a, b, rv in pairs:
+        strength = "forte" if abs(rv) >= 0.7 else "modérée"
+        sens = "augmentent ensemble" if rv > 0 else "évoluent en sens inverse"
+        out.append(_finding(f"{a} et {b}", f"{q(a)} et {q(b)} {sens} (corrélation {strength}, r = {num(rv)}). "
+                            "Une corrélation ne prouve pas une relation de cause à effet.", aid, "correlation", True))
+    return out
+
+
+def compare(r: _Runner, df: pd.DataFrame, v: str, g: str, force_nonparametric: bool = False) -> list[dict]:
+    """Compare la colonne numérique v entre les groupes de g, avec le test adapté aux données."""
+    sub = df[[v, g]].dropna()
+    counts = sub[g].value_counts()
+    if len(counts) < 2 or len(counts) > MAX_GROUPS or counts.min() < MIN_GROUP:
+        return []
+    k = len(counts)
+    normal = not force_nonparametric and _normal_enough(sub, v, g)
+    kind = ("ttest_independent" if normal else "mann_whitney") if k == 2 else ("anova_oneway" if normal else "kruskal_wallis")
+    params = {"value": v, "group": g, **({"equal_var": False} if kind == "ttest_independent" else {})}
+    got = r.run(kind, params, f"Comparer {v} selon {g}")
+    if not got:
+        return []
+    aid, res = got
+    stat = "Moyennes" if normal else "Médianes"
+    grouped = sub.groupby(g, observed=True)[v]
+    centers = (grouped.mean() if normal else grouped.median()).sort_values(ascending=False)
+    shown = " ; ".join(f"{lvl} : {num(val)}" for lvl, val in list(centers.items())[:6])
+    p = res["p_value"]
+    if p < res.get("alpha", 0.05):
+        return [_finding(f"{v} selon {g}", f"{q(v)} diffère selon {q(g)} ({_TEST_NAMES[kind]}, {pval(p)}). {stat} : {shown}. "
+                         f"La valeur la plus élevée est pour {centers.index[0]}.", aid, kind, True)]
+    return [_finding(f"{v} selon {g}", f"Pas de différence nette de {q(v)} selon {q(g)} ({_TEST_NAMES[kind]}, {pval(p)}). "
+                     f"{stat} : {shown}.", aid, kind, False)]
+
+
+def association(r: _Runner, a: str, b: str) -> list[dict]:
+    got = r.run("chi2", {"col_a": a, "col_b": b}, f"Lien entre {a} et {b}")
+    if not got:
+        return []
+    aid, res = got
+    p = res["p_value"]
+    if p < res.get("alpha", 0.05):
+        return [_finding(f"{a} et {b}", f"{q(a)} et {q(b)} sont liés : la répartition de l'un dépend de l'autre "
+                         f"(test du khi-deux, {pval(p)}).", aid, "chi2", True)]
+    return [_finding(f"{a} et {b}", f"Pas de lien détecté entre {q(a)} et {q(b)} (test du khi-deux, {pval(p)}).",
+                     aid, "chi2", False)]
+
+
+def package(r: _Runner, profile: dict, values: list[str], groups: list[str], ids: list[str], findings: list[dict],
+            title: str | None = None, quality: list[str] | None = None) -> dict[str, Any]:
+    return {
+        "title": title, "dataset": r.ds.name, "n_rows": profile["n_rows"], "n_cols": profile["n_cols"],
+        "numeric_columns": values, "group_columns": groups,
+        "quality": quality if quality is not None else _quality(profile, ids),
+        "key_findings": [f for f in findings if f["key"]],
+        "other_findings": [f for f in findings if not f["key"]],
+        "locked": r.locked, "quota_reached": r.quota_reached, "analyses_created": len(r.created),
+    }
+
+
 def run(db, user: User, org: Organization, ds: Dataset, df: pd.DataFrame) -> dict[str, Any]:
     profile = profile_dataframe(df)
     values, groups, ids = _columns(df, profile)
     r = _Runner(db, user, org, ds, df)
     findings: list[dict] = []
-
-    # 1. Description des colonnes numériques
-    if values:
-        got = r.run("descriptive", {"columns": values}, "Statistiques descriptives")
-        if got:
-            aid, res = got
-            parts = []
-            for col in values[:6]:
-                d = res.get(col) or {}
-                parts.append(f"{q(col)} : moyenne {num(d.get('mean'))}, médiane {num(d.get('median'))}, "
-                             f"de {num(d.get('min'))} à {num(d.get('max'))}")
-            more = f" (et {len(values) - 6} autre(s) colonne(s) dans le détail)" if len(values) > 6 else ""
-            findings.append(_finding("Vue d'ensemble des valeurs", " ; ".join(parts) + more + ".", aid, "descriptive", False))
-
-    # 2. Relations entre colonnes numériques
-    if len(values) >= 2:
-        got = r.run("correlation", {"columns": values, "method": "pearson"}, "Corrélations")
-        if got:
-            aid, res = got
-            cols, m = res["columns"], res["matrix"]
-            pairs = sorted(((abs(m[i][j]), cols[i], cols[j], m[i][j]) for i in range(len(cols)) for j in range(i + 1, len(cols))
-                            if m[i][j] is not None and not math.isnan(m[i][j]) and abs(m[i][j]) >= 0.5), reverse=True)[:5]
-            if pairs:
-                for _, a, b, rv in pairs:
-                    strength = "forte" if abs(rv) >= 0.7 else "modérée"
-                    sens = "augmentent ensemble" if rv > 0 else "évoluent en sens inverse"
-                    findings.append(_finding(f"{a} et {b}", f"{q(a)} et {q(b)} {sens} (corrélation {strength}, "
-                                             f"r = {num(rv)}). Une corrélation ne prouve pas une relation de cause à effet.",
-                                             aid, "correlation", True))
-            else:
-                findings.append(_finding("Relations entre les colonnes", "Aucune relation linéaire marquée entre les "
-                                         "colonnes numériques (toutes les corrélations sont inférieures à 0,5 en valeur absolue).",
-                                         aid, "correlation", False))
-
-    # 3. Comparaisons de groupes
+    findings += describe(r, values)
+    findings += correlations(r, values)
     n_cmp = 0
     for g in groups:
         for v in values:
@@ -231,50 +288,10 @@ def run(db, user: User, org: Organization, ds: Dataset, df: pd.DataFrame) -> dic
             if len(counts) < 2 or counts.min() < MIN_GROUP:
                 continue
             n_cmp += 1
-            k = len(counts)
-            normal = _normal_enough(sub, v, g)
-            kind = ("ttest_independent" if normal else "mann_whitney") if k == 2 else ("anova_oneway" if normal else "kruskal_wallis")
-            params = {"value": v, "group": g, **({"equal_var": False} if kind == "ttest_independent" else {})}
-            got = r.run(kind, params, f"Comparer {v} selon {g}")
-            if not got:
-                continue
-            aid, res = got
-            stat = "Moyennes" if normal else "Médianes"
-            centers = (sub.groupby(g, observed=True)[v].mean() if normal else sub.groupby(g, observed=True)[v].median()) \
-                .sort_values(ascending=False)
-            shown = " ; ".join(f"{lvl} : {num(val)}" for lvl, val in list(centers.items())[:6])
-            p = res["p_value"]
-            if p < res.get("alpha", 0.05):
-                text = (f"{q(v)} diffère selon {q(g)} ({_TEST_NAMES[kind]}, {pval(p)}). {stat} : {shown}. "
-                        f"La valeur la plus élevée est pour {centers.index[0]}.")
-                findings.append(_finding(f"{v} selon {g}", text, aid, kind, True))
-            else:
-                text = f"Pas de différence nette de {q(v)} selon {q(g)} ({_TEST_NAMES[kind]}, {pval(p)}). {stat} : {shown}."
-                findings.append(_finding(f"{v} selon {g}", text, aid, kind, False))
-
-    # 4. Lien entre deux colonnes de groupes
+            findings += compare(r, df, v, g)
     if len(groups) >= 2:
-        a, b = groups[0], groups[1]
-        got = r.run("chi2", {"col_a": a, "col_b": b}, f"Lien entre {a} et {b}")
-        if got:
-            aid, res = got
-            p = res["p_value"]
-            if p < res.get("alpha", 0.05):
-                findings.append(_finding(f"{a} et {b}", f"{q(a)} et {q(b)} sont liés : la répartition de l'un dépend de "
-                                         f"l'autre (test du khi-deux, {pval(p)}).", aid, "chi2", True))
-            else:
-                findings.append(_finding(f"{a} et {b}", f"Pas de lien détecté entre {q(a)} et {q(b)} "
-                                         f"(test du khi-deux, {pval(p)}).", aid, "chi2", False))
-
+        findings += association(r, groups[0], groups[1])
     if not values and not groups:
         findings.append(_finding("Colonnes à préparer", "Aucune colonne n'est directement exploitable : vérifiez les formats "
                                  "(nombres stockés comme texte, dates) dans le Data Explorer.", None, "", False))
-
-    return {
-        "dataset": ds.name, "n_rows": profile["n_rows"], "n_cols": profile["n_cols"],
-        "numeric_columns": values, "group_columns": groups,
-        "quality": _quality(profile, ids),
-        "key_findings": [f for f in findings if f["key"]],
-        "other_findings": [f for f in findings if not f["key"]],
-        "locked": r.locked, "quota_reached": r.quota_reached, "analyses_created": len(r.created),
-    }
+    return package(r, profile, values, groups, ids, findings)
