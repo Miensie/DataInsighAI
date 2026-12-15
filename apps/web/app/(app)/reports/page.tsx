@@ -90,7 +90,7 @@ export default function ReportsPage() {
           <fieldset>
             <legend className="text-sm font-semibold text-night">Analyses à inclure ({picked.length} / 30)</legend>
             {analyses.length === 0 ? (
-              <p className="mt-2 text-sm text-gray-500">Aucune analyse dans ce projet. Lancez-en depuis l&apos;espace Analyse statistique ou Machine Learning.</p>
+              <p className="mt-2 text-sm text-gray-500">Aucune analyse dans ce projet. Lancez-en depuis l&apos;espace Analyser ou Machine Learning.</p>
             ) : (
               <ul className="mt-2 max-h-72 divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200">
                 {analyses.map((a) => (

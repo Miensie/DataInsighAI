@@ -3,9 +3,10 @@ import "./globals.css";
 
 // Adresse publique du site (balises de partage, adresse canonique). À définir dans Cloudflare si elle change.
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://dataeasy.inovgen.app";
-const DESCRIPTION = "DataEasy est un logiciel d'analyse de données en ligne : statistiques (tests t, ANOVA, "
-  + "khi-deux, régressions), ACP, Machine Learning et prédictions, graphiques et rapports PDF ou Word. Importez un fichier "
-  + "Excel ou CSV et obtenez des résultats calculés et expliqués. Offre gratuite.";
+const DESCRIPTION = "DataEasy est un logiciel d'analyse de données en ligne pour tous, sans être statisticien : ventes, "
+  + "qualité, enquêtes, finances, ressources humaines, recherche. Importez un fichier Excel ou CSV, posez votre question et "
+  + "obtenez des résultats calculés et expliqués (tests, régressions, ACP, Machine Learning), des graphiques et un rapport "
+  + "PDF ou Word. Offre gratuite.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
   applicationName: "DataEasy",
   // Ignoré par Google, mais lu par d'autres moteurs : sans effet négatif.
   keywords: ["analyse de données", "logiciel de statistiques", "analyse statistique en ligne", "ANOVA", "test t",
-    "régression linéaire", "ACP", "Machine Learning", "analyse Excel", "rapport statistique", "Côte d'Ivoire", "Afrique"],
+    "régression linéaire", "ACP", "Machine Learning", "analyse Excel", "rapport statistique", "analyse des ventes", "analyse d'enquête", "contrôle qualité", "Côte d'Ivoire", "Afrique"],
   openGraph: {
     type: "website", locale: "fr_FR", siteName: "DataEasy",
     title: "DataEasy — L'analyse de données, simplement et rigoureusement", description: DESCRIPTION,

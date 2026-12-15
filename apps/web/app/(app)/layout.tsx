@@ -21,7 +21,7 @@ const I = {
 const NAV: { href: string; label: string; icon: keyof typeof I }[] = [
   { href: "/dashboard", label: "Tableau de bord", icon: "dashboard" },
   { href: "/projects", label: "Projets et données", icon: "projects" },
-  { href: "/statistical-analysis", label: "Analyse statistique", icon: "stats" },
+  { href: "/statistical-analysis", label: "Analyser", icon: "stats" },
   { href: "/machine-learning", label: "Machine Learning", icon: "ml" },
   { href: "/visualizations", label: "Visualisations", icon: "viz" },
   { href: "/ai-assistant", label: "Assistant IA", icon: "ai" },

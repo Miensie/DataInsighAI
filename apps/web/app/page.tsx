@@ -32,6 +32,22 @@ const METHODS = ["Test t de Welch", "ANOVA à deux facteurs", "Tukey HSD", "Mann
   "Shapiro-Wilk", "Régression multiple", "Régression logistique", "Lasso", "Elastic Net", "ACP", "k-means",
   "Classification hiérarchique", "Random Forest", "Validation croisée", "Prédictions CSV", "Rapport PDF"];
 
+// Usages présentés à égalité : DataEasy s'adresse à tous. Uniquement des analyses que le logiciel sait faire aujourd'hui.
+const USES = [
+  { t: "Ventes et commerce", q: "Les ventes diffèrent-elles d'une région à l'autre ? Qu'est-ce qui les fait varier ?",
+    d: "Comparaison de groupes, corrélations, régression et graphiques d'évolution." },
+  { t: "Qualité et production", q: "Les trois lots ont-ils la même teneur moyenne ?",
+    d: "Tests de comparaison avec vérification de la normalité et de l'homogénéité des variances." },
+  { t: "Enquêtes et satisfaction", q: "La satisfaction dépend-elle de l'âge ou du canal d'achat ?",
+    d: "Tableaux croisés, khi-deux, tests non paramétriques adaptés aux notes et aux échelles." },
+  { t: "Finances et gestion", q: "Quels facteurs expliquent les écarts de coûts entre les sites ?",
+    d: "Régression multiple avec diagnostics, pour savoir ce qui pèse vraiment." },
+  { t: "Ressources humaines", q: "Les absences varient-elles selon le service ou l'ancienneté ?",
+    d: "Comparaisons, corrélations et regroupement de profils (k-means, classification)." },
+  { t: "Études et recherche", q: "Mon mémoire demande une ACP et des tests justifiés.",
+    d: "Les 24 méthodes complètes, avec leurs conditions d'application et un rapport reproductible." },
+];
+
 // Photos : fichiers dans public/images (crédits dans PHOTO_CREDITS, affichés en pied de page)
 const AUDIENCES = [
   { img: "/images/qualite.jpg", alt: "Technicienne de laboratoire analysant des échantillons",
@@ -51,7 +67,7 @@ const JSON_LD = {
     {
       "@type": "SoftwareApplication", name: "DataEasy", url: SITE, image: `${SITE}icon-512.png`,
       applicationCategory: "BusinessApplication", operatingSystem: "Web", inLanguage: "fr",
-      description: "Logiciel d'analyse de données en ligne : statistiques, ACP, Machine Learning, graphiques et rapports.",
+      description: "Logiciel d'analyse de données en ligne pour tous : ventes, qualité, enquêtes, finances, recherche. Statistiques, ACP, Machine Learning, graphiques et rapports.",
       offers: { "@type": "Offer", price: "0", priceCurrency: "XOF", description: "Offre gratuite" },
     },
   ],
@@ -102,6 +118,7 @@ export default function Home() {
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
           <Link href="/" aria-label="DataEasy, accueil"><Logo /></Link>
           <div className="flex items-center gap-1 text-sm">
+            <a href="#usages" className="hidden px-3 py-2 text-blue-100 hover:text-white md:inline">Usages</a>
             <a href="#demo" className="hidden px-3 py-2 text-blue-100 hover:text-white md:inline">Démonstration</a>
             <a href="#methodes" className="hidden px-3 py-2 text-blue-100 hover:text-white md:inline">Méthodes</a>
             <a href="#offres" className="hidden px-3 py-2 text-blue-100 hover:text-white md:inline">Offres</a>
@@ -119,15 +136,15 @@ export default function Home() {
         <section className="relative mx-auto grid max-w-6xl items-center gap-14 px-4 pb-20 pt-28 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:pb-28 lg:pt-36">
           <div>
             <p className="anim-fade inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs text-blue-100" style={{ animationDelay: ".05s" }}>
-              <span className="h-1.5 w-1.5 rounded-full bg-signal" /> Statistiques, Machine Learning et IA
+              <span className="h-1.5 w-1.5 rounded-full bg-signal" /> L&apos;analyse de données pour tous
             </p>
             <h1 className="anim-fade mt-5 text-[2.5rem] leading-[1.06] text-white sm:text-[3.6rem]" style={{ animationDelay: ".15s" }}>
               Vos données parlent.<br />DataEasy les fait comprendre.
             </h1>
             <p className="anim-fade mt-6 max-w-xl text-lg leading-relaxed text-blue-100/90" style={{ animationDelay: ".3s" }}>
-              Le logiciel d&apos;analyse de données en ligne. Importez un fichier Excel ou CSV, obtenez le bon test
-              statistique, le bon graphique et un rapport prêt à partager. Les calculs sont faits par un vrai moteur scientifique,
-              pas devinés par une IA.
+              Importez un fichier Excel ou CSV et posez votre question. DataEasy choisit l&apos;analyse adaptée, la calcule avec
+              un vrai moteur scientifique et vous rend des conclusions claires et un rapport prêt à partager. Ventes, qualité,
+              enquêtes, finances ou recherche : aucune compétence en statistiques n&apos;est nécessaire.
             </p>
             <div className="anim-fade mt-8 flex flex-wrap gap-3" style={{ animationDelay: ".45s" }}>
               <Link href={start} className="btn btn-primary px-5 py-3 text-base">{user ? "Ouvrir mon espace" : "Commencer gratuitement"}</Link>
@@ -181,6 +198,25 @@ export default function Home() {
       </div>
 
       <main>
+        <section id="usages" className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
+          <Reveal>
+            <h2 className="display max-w-2xl text-4xl leading-tight text-night">Une question sur vos données, quel que soit votre métier</h2>
+            <p className="mt-4 max-w-2xl text-gray-600">Vous posez la question en français. DataEasy choisit la méthode, vérifie qu&apos;elle
+              s&apos;applique à vos données et vous explique le résultat.</p>
+          </Reveal>
+          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {USES.map((u, i) => (
+              <Reveal key={u.t} delay={(i % 3) * 90}
+                      className="flex flex-col rounded-2xl border border-gray-200 bg-white p-6 transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_-24px_rgba(11,31,75,.35)]">
+                <h3 className="font-semibold text-night">{u.t}</h3>
+                <p className="mt-3 rounded-xl bg-surface px-4 py-3 text-sm italic text-ink">« {u.q} »</p>
+                <p className="mt-3 text-sm leading-relaxed text-gray-600">{u.d}</p>
+              </Reveal>
+            ))}
+          </div>
+          <Link href={start} className="btn btn-primary mt-10 px-5 py-3 text-base">{user ? "Ouvrir mon espace" : "Essayer avec mon fichier"}</Link>
+        </section>
+
         <section id="demo" className="bg-surface">
           <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-24 sm:px-6 lg:grid-cols-[0.85fr_1.15fr]">
             <Reveal>

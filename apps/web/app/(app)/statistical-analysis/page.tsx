@@ -32,7 +32,7 @@ export default function StatisticalAnalysisPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="page-title">Analyse statistique</h1>
+        <h1 className="page-title">Analyser</h1>
         <p className="mt-1 text-sm text-gray-600">Tests d&apos;hypothèses, comparaisons de groupes et régressions. Tous les résultats sont calculés par le moteur scientifique.</p>
       </div>
       <section className="card grid gap-4 md:grid-cols-2">
