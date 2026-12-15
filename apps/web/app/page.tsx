@@ -6,6 +6,7 @@ import Logo, { Mark } from "@/components/Logo";
 import Photo from "@/components/Photo";
 import Reveal from "@/components/Reveal";
 import HeroMedia from "@/components/HeroMedia";
+import PricingCards, { type PlanInfo, type PublicOffer } from "@/components/PricingCards";
 import { api, type User } from "@/lib/api";
 
 const STEPS = [
@@ -57,10 +58,6 @@ const JSON_LD = {
 };
 const PHOTO_CREDITS: { who: string; url: string }[] = [];
 
-type PlanInfo = {
-  plan: string; max_projects: number; max_datasets: number; max_file_mb: number; max_analyses_per_month: number;
-  ai_tokens_per_month: number; can_export_reports: boolean; max_members: number; hypothesis_tests: boolean; multivariate?: boolean; machine_learning: boolean;
-};
 const n = (v: number) => v.toLocaleString("fr-FR");
 const ROWS: [string, (p: PlanInfo) => string | boolean][] = [
   ["Projets", (p) => n(p.max_projects)],
@@ -84,10 +81,12 @@ function Check({ on }: { on: boolean }) {
 export default function Home() {
   const [user, setUser] = useState<User | null>(null);
   const [plans, setPlans] = useState<PlanInfo[] | null>(null);
+  const [offers, setOffers] = useState<PublicOffer[]>([]);
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     api<User>("/auth/me").then(setUser).catch(() => {});
     api<PlanInfo[]>("/plans").then(setPlans).catch(() => setPlans([]));
+    api<PublicOffer[]>("/billing/offers").then(setOffers).catch(() => {});
     const onScroll = () => setScrolled(window.scrollY > 24);
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -282,11 +281,30 @@ export default function Home() {
 
         <section id="offres" className="border-t border-gray-200 bg-surface">
           <div className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
-            <h2 className="display text-4xl text-night">Offres</h2>
-            <p className="mt-3 max-w-2xl text-gray-600">Commencez gratuitement. Les tarifs des offres payantes seront affichés à l&apos;ouverture du paiement en ligne.</p>
-            {plans && plans.length === 0 && <p className="mt-10 text-sm text-gray-500">Les offres n&apos;ont pas pu être chargées.</p>}
+            <div className="mx-auto max-w-2xl text-center">
+              <h2 className="display text-4xl text-night">Des offres simples, sans engagement</h2>
+              <p className="mt-3 text-gray-600">Commencez gratuitement. Quand vous avez besoin de plus, achetez un pass pour la durée choisie :
+                aucun prélèvement automatique, aucune surprise.</p>
+            </div>
+            {plans && plans.length === 0 && <p className="mt-10 text-center text-sm text-gray-500">Les offres n&apos;ont pas pu être chargées.</p>}
             {plans && plans.length > 0 && (
-            <div className="mt-10 overflow-x-auto rounded-xl border border-gray-200 bg-white">
+              <div className="mt-12">
+                <PricingCards plans={plans} offers={offers} cta={(plan, _offer, hi) => (
+                  <Link href={user ? (plan === "FREE" ? "/dashboard" : "/billing") : "/register"}
+                        className={`btn w-full py-2.5 ${hi ? "btn-primary" : plan === "FREE" ? "btn-ghost" : "btn-night"}`}>
+                    {plan === "FREE" ? (user ? "Ouvrir mon espace" : "Commencer gratuitement") : user ? "Choisir cette offre" : "Créer mon compte"}
+                  </Link>
+                )} />
+                <ul className="mt-10 flex flex-wrap justify-center gap-x-8 gap-y-2 text-sm text-gray-600">
+                  <li>Paiement par Mobile Money ou carte bancaire</li>
+                  <li>Sans prélèvement automatique</li>
+                  <li>À l&apos;échéance, retour à l&apos;offre gratuite</li>
+                </ul>
+                <details className="group mt-10 rounded-xl border border-gray-200 bg-white">
+                  <summary className="cursor-pointer list-none px-5 py-4 text-sm font-semibold text-night">
+                    <span className="inline-block transition-transform group-open:rotate-90" aria-hidden="true">›</span> Comparer toutes les limites
+                  </summary>
+                  <div className="overflow-x-auto border-t border-gray-200">
               <table className="w-full min-w-[640px] text-sm">
                 <thead>
                   <tr className="border-b border-gray-200">
@@ -314,11 +332,10 @@ export default function Home() {
                   ))}
                 </tbody>
               </table>
-            </div>
+                  </div>
+                </details>
+              </div>
             )}
-            <Link href={user ? "/billing" : "/register"} className="btn btn-primary mt-8 px-5 py-3 text-base">
-              {user ? "Voir mon offre" : "Commencer avec l'offre gratuite"}
-            </Link>
           </div>
         </section>
 

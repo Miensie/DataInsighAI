@@ -32,6 +32,7 @@ class Offer:
     product_id: str
     label: str
     price: str
+    price_note: str = ""  # optionnel, affichage seulement (ex. « environ 11 $ »)
 
 
 def offers() -> list[Offer]:
@@ -45,7 +46,8 @@ def offers() -> list[Offer]:
         if it.get("plan") not in ("STARTER", "PROFESSIONAL", "BUSINESS") or int(it.get("days", 0)) <= 0 or not it.get("product_id"):
             raise ChariowError(f"Pass mal configuré dans CHARIOW_OFFERS : {it!r}")
         out.append(Offer(str(it["id"]), it["plan"], int(it["days"]), str(it["product_id"]),
-                         str(it.get("label") or it["id"]), str(it.get("price") or "")))
+                         str(it.get("label") or it["id"]), str(it.get("price") or ""),
+                         str(it.get("price_note") or "")))
     return out
 
 

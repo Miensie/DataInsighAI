@@ -197,3 +197,13 @@ def test_signature_contract():
     assert C.verify_pulse(raw, sig, "whsec_abc")
     assert not C.verify_pulse(raw.replace(b"\\/", b"/"), sig, "whsec_abc")  # corps re-sérialisé : refusé
     assert not C.verify_pulse(raw, sig.upper(), "whsec_abc") and not C.verify_pulse(raw, None, "whsec_abc")
+
+
+def test_public_offers_hide_product_ids(chariow):
+    c = make_client()  # visiteur non connecté (page d'accueil)
+    r = c.get("/billing/offers")
+    assert r.status_code == 200
+    rows = r.json()
+    assert [o["id"] for o in rows] == ["starter_30j", "pro_30j"]
+    assert rows[0]["price"] == "10 000 FCFA" and rows[0]["price_note"] == ""
+    assert all("product_id" not in o for o in rows)

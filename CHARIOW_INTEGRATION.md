@@ -31,10 +31,12 @@ abonnement à prélèvement automatique**. Chaque offre payante est donc vendue 
 CHARIOW_API_KEY=sk_...
 CHARIOW_PULSE_SECRET=whsec_...
 DOMAIN=https://datainsighai.koffimiensie.workers.dev
-CHARIOW_OFFERS=[{"id":"starter_30j","plan":"STARTER","days":30,"product_id":"<id ou slug du produit>","label":"Starter — 30 jours","price":"5 000 FCFA"},{"id":"pro_30j","plan":"PROFESSIONAL","days":30,"product_id":"...","label":"Professional — 30 jours","price":"10 000 FCFA"},{"id":"business_30j","plan":"BUSINESS","days":30,"product_id":"...","label":"Business — 30 jours","price":"15 000 FCFA"}]
+CHARIOW_OFFERS=[{"id":"starter_30j","plan":"STARTER","days":30,"product_id":"<id ou slug du produit>","label":"Starter — 30 jours","price":"7 000 FCFA","price_note":"environ 11 $"},{"id":"pro_30j","plan":"PROFESSIONAL","days":30,"product_id":"...","label":"Professional — 30 jours","price":"14 500 FCFA","price_note":"environ 22 $"},{"id":"business_30j","plan":"BUSINESS","days":30,"product_id":"...","label":"Business — 30 jours","price":"31 000 FCFA","price_note":"environ 47 $"}]
 ```
 
 `price` sert uniquement à l'affichage : mets exactement le prix du produit Chariow (c'est Chariow qui encaisse ce prix).
+`price_note` (facultatif) s'affiche en petit sous le prix, par exemple l'équivalent approximatif en dollars.
+Les pass sont aussi publiés, sans `product_id`, par `GET /billing/offers` pour la page d'accueil.
 Tu peux ajouter d'autres durées (90 ou 365 jours) en ajoutant des lignes avec d'autres produits.
 
 Après mise à jour : `alembic upgrade head` (tables `payments`, `pulse_deliveries`, colonne `plan_expires_at`).

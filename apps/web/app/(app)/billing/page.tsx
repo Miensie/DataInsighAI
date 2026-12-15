@@ -1,8 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
 import { api, post, type Usage, type User } from "@/lib/api";
+import PricingCards, { type PlanInfo, type PublicOffer } from "@/components/PricingCards";
 
-type Offer = { id: string; plan: string; days: number; label: string; price: string };
+type Offer = PublicOffer;
 type BillingConfig = { enabled: boolean; is_owner: boolean; plan: string; plan_expires_at: string | null; offers: Offer[] };
 type PaymentRow = { id: string; offer_id: string; plan: string; days: number; status: string; amount: string | null; created_at: string; period_end: string | null };
 
@@ -30,6 +31,7 @@ export default function Billing() {
   const [me, setMe] = useState<User | null>(null);
   const [payments, setPayments] = useState<PaymentRow[] | null>(null);
   const [offer, setOffer] = useState<Offer | null>(null);
+  const [plans, setPlans] = useState<PlanInfo[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,6 +40,7 @@ export default function Billing() {
     api<BillingConfig>("/billing/config").then(setCfg).catch(() => {});
     api<User>("/auth/me").then(setMe).catch(() => {});
     api<PaymentRow[]>("/billing/payments").then(setPayments).catch(() => setPayments([]));
+    api<PlanInfo[]>("/plans").then(setPlans).catch(() => setPlans([]));
   }, []);
 
   async function pay(e: React.FormEvent<HTMLFormElement>) {
@@ -57,7 +60,6 @@ export default function Billing() {
   const end = cfg?.plan_expires_at ? new Date(cfg.plan_expires_at) : null;
   const daysLeft = end ? Math.max(0, Math.ceil((end.getTime() - Date.now()) / 86400000)) : null;
   const [first = "", ...rest] = (me?.full_name ?? "").trim().split(/\s+/);
-  const byPlan = (cfg?.offers ?? []).reduce<Record<string, Offer[]>>((acc, o) => ((acc[o.plan] ??= []).push(o), acc), {});
 
   return (
     <div className="space-y-6">
@@ -82,25 +84,22 @@ export default function Billing() {
 
       {cfg && !cfg.enabled && <p className="text-sm text-gray-500">Le paiement en ligne n&apos;est pas encore activé sur ce serveur.</p>}
 
-      {cfg?.enabled && !offer && (
-        <section className="grid gap-4 md:grid-cols-3" aria-label="Pass disponibles">
-          {(["STARTER", "PROFESSIONAL", "BUSINESS"] as const).filter((p) => byPlan[p]).map((p) => (
-            <div key={p} className={`card flex flex-col ${p === "PROFESSIONAL" ? "ring-1 ring-electric" : ""}`}>
-              <h2 className="font-semibold text-night">{PLAN_INFO[p].label}</h2>
-              <p className="mt-1 flex-1 text-sm text-gray-600">{PLAN_INFO[p].pitch}</p>
-              <div className="mt-4 space-y-2">
-                {byPlan[p].map((o) => (
-                  <button key={o.id} disabled={!cfg.is_owner} onClick={() => { setOffer(o); setError(null); }}
-                          className="flex w-full items-baseline justify-between gap-3 rounded-lg border border-gray-300 px-3 py-2.5 text-left text-sm transition-colors hover:border-electric hover:bg-electric/[.04] disabled:opacity-50">
-                    <span>{o.days} jours</span>
-                    <span className="tabular font-semibold text-night">{o.price || "Voir le prix"}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-          {!cfg.is_owner && <p className="text-sm text-gray-500 md:col-span-3">Seul le propriétaire de l&apos;espace peut acheter un pass.</p>}
-          {u && u.plan !== "FREE" && <p className="text-xs text-gray-500 md:col-span-3">Racheter le pass de votre offre actuelle ajoute sa durée à la date de fin. Passer à une autre offre démarre une nouvelle période dès le paiement (le temps restant n&apos;est pas reporté).</p>}
+      {cfg?.enabled && !offer && plans && plans.length > 0 && (
+        <section aria-label="Pass disponibles" className="pt-4">
+          <PricingCards plans={plans} offers={cfg.offers} current={u?.plan} cta={(plan, o, hi) => {
+            if (plan === "FREE") {
+              return <p className={`py-2.5 text-center text-sm ${hi ? "text-blue-100/80" : "text-gray-500"}`}>
+                {u?.plan === "FREE" ? "Votre offre actuelle" : "Appliquée à la fin de votre pass"}</p>;
+            }
+            return (
+              <button type="button" disabled={!cfg.is_owner || !o} onClick={() => { if (o) { setOffer(o); setError(null); } }}
+                      className={`btn w-full py-2.5 ${hi ? "btn-primary" : "btn-night"}`}>
+                {u?.plan === plan ? "Prolonger mon pass" : "Choisir cette offre"}
+              </button>
+            );
+          }} />
+          {!cfg.is_owner && <p className="mt-6 text-sm text-gray-500">Seul le propriétaire de l&apos;espace peut acheter un pass.</p>}
+          {u && u.plan !== "FREE" && <p className="mt-6 text-xs text-gray-500">Racheter le pass de votre offre actuelle ajoute sa durée à la date de fin. Passer à une autre offre démarre une nouvelle période dès le paiement (le temps restant n&apos;est pas reporté).</p>}
         </section>
       )}
 

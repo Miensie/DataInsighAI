@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     chariow_pulse_secret: str = ""     # whsec_... propre au Pulse (différent de la clé API)
     chariow_api_base: str = "https://api.chariow.com/v1"
     # Pass vendus, au format JSON : [{"id":"starter_30j","plan":"STARTER","days":30,"product_id":"prd_...",
-    #   "label":"Starter — 30 jours","price":"5 000 FCFA"}, ...]  (le prix affiché doit être celui du produit Chariow)
+    #   "label":"Starter — 30 jours","price":"7 000 FCFA","price_note":"environ 11 $"}, ...]  (le prix affiché doit être celui du produit Chariow)
     chariow_offers: str = "[]"
     domain: str = "http://localhost:3000"  # origine publique du site (pour return_url)
     # --- Assistant IA (vide = assistant désactivé) ---
