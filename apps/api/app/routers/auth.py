@@ -18,10 +18,22 @@ _DUMMY_HASH = hash_password("dummy-password-for-timing")
 
 
 def send_reset_email(email: str, token: str) -> None:
-    """À remplacer par un vrai envoi d'e-mail (SMTP / fournisseur transactionnel) avant la mise en production.
-    En développement uniquement, le lien est écrit dans les logs."""
-    if get_settings().env != "production":
-        log.warning("[DEV] Lien de réinitialisation pour %s : /reset-password?token=%s", email, token)
+    """Envoie le lien de réinitialisation (Resend). Sans envoi configuré : le lien va dans les journaux, hors production."""
+    from .. import mailer
+    link = f"{get_settings().domain.rstrip('/')}/reset-password?token={token}"
+    if not mailer.configured():
+        if get_settings().env != "production":
+            log.warning("[DEV] Lien de réinitialisation pour %s : %s", email, link)
+        else:
+            log.error("Réinitialisation demandée mais aucun envoi d'e-mail n'est configuré (RESEND_API_KEY, MAIL_FROM).")
+        return
+    text = ("Bonjour,\n\nVous avez demandé à réinitialiser votre mot de passe DataEasy. Ce lien est valable une heure :\n\n"
+            f"{link}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe reste inchangé."
+            "\n\nL'équipe DataEasy")
+    try:
+        mailer.send(email, "Réinitialisation de votre mot de passe DataEasy", text)
+    except mailer.MailError as e:  # la réponse à l'utilisateur reste identique (pas d'indice sur l'existence du compte)
+        log.warning("E-mail de réinitialisation non envoyé : %s", e)
 
 
 def _set_cookies(resp: Response, db, user: User) -> None:

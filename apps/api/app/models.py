@@ -32,6 +32,10 @@ class Organization(Base):
     ai_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     ai_consent_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     logo_key: Mapped[str | None] = mapped_column(String(255), nullable=True)  # logo des rapports (PNG/JPEG)
+    # Rappels de fin de pass : échéance à laquelle se rapportent les rappels déjà envoyés, et dernier rappel envoyé
+    # (0 = aucun, 1 = J-7, 2 = J-1, 3 = pass terminé). Un nouveau pass change l'échéance, donc les rappels repartent.
+    reminder_for: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reminder_stage: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     users: Mapped[list["User"]] = relationship(back_populates="organization", cascade="all, delete-orphan")
     projects: Mapped[list["Project"]] = relationship(back_populates="organization", cascade="all, delete-orphan")

@@ -29,6 +29,12 @@ class Settings(BaseSettings):
     # Pass vendus, au format JSON : [{"id":"starter_30j","plan":"STARTER","days":30,"product_id":"prd_...",
     #   "label":"Starter — 30 jours","price":"7 000 FCFA","price_note":"environ 11 $"}, ...]  (le prix affiché doit être celui du produit Chariow)
     chariow_offers: str = "[]"
+    # --- E-mails transactionnels via l'API HTTPS de Resend (vide = aucun envoi, message dans les journaux) ---
+    resend_api_key: str = ""           # re_... (Render gratuit bloque le SMTP : on passe par HTTPS)
+    resend_api_base: str = "https://api.resend.com"
+    mail_from: str = ""                # ex. DataEasy <contact@inovgen.app> (domaine vérifié dans Resend)
+    # --- Tâches planifiées appelées de l'extérieur (ex. rappels de fin de pass) ---
+    cron_secret: str = ""              # valeur de l'en-tête X-Cron-Secret ; vide = point d'entrée désactivé
     domain: str = "http://localhost:3000"  # origine publique du site (pour return_url)
     # --- Assistant IA (vide = assistant désactivé) ---
     ai_provider: str = ""            # anthropic | openai | gemini  (openai couvre aussi les API compatibles via ai_base_url)

@@ -3,11 +3,13 @@
 Flux : POST /billing/checkout -> page de paiement Chariow -> Pulse `successful.sale` (signé) -> l'offre est activée ou
 prolongée. Le navigateur ne peut jamais changer d'offre : seule une vente confirmée par l'API Chariow le fait.
 """
+import hmac
 import json
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -16,6 +18,7 @@ from ..config import get_settings
 from ..deps import DB, CurrentUser, audit, get_org
 from ..models import Organization, Payment, PulseDelivery
 from ..payments import chariow as C
+from .. import reminders
 
 log = logging.getLogger("datainsight.billing")
 router = APIRouter(prefix="/billing", tags=["billing"])
@@ -110,6 +113,32 @@ def create_checkout(body: CheckoutIn, request: Request, user: CurrentUser, db: D
     return {"checkout_url": None, "payment_id": pay.id}
 
 
+def _price_value(price: str) -> int:
+    """« 14 500 FCFA » -> 14500 (chiffres seulement ; 0 si aucun). Sert uniquement au prorata entre offres."""
+    digits = re.sub(r"\D", "", price or "")
+    return int(digits) if digits else 0
+
+
+def _converted_remaining(db, org: Organization, remaining: timedelta, new_offer: C.Offer) -> timedelta:
+    """Temps restant de l'offre actuelle converti au prorata du prix par jour vers la nouvelle offre.
+
+    Ex. : 10 jours de Starter (7 000 FCFA / 30 j) vers Pro (14 500 FCFA / 30 j) -> environ 4,8 jours de Pro.
+    Prix illisibles ou offre actuelle introuvable : aucun report (comportement antérieur)."""
+    offs = C.offers()
+    last = db.scalar(select(Payment).where(Payment.organization_id == org.id, Payment.plan == org.plan,
+                                           Payment.applied_at.is_not(None)).order_by(Payment.applied_at.desc()))
+    old = next((o for o in offs if last is not None and o.id == last.offer_id), None) \
+        or next((o for o in offs if o.plan == org.plan), None)
+    if old is None:
+        return timedelta(0)
+    old_price, new_price = _price_value(old.price), _price_value(new_offer.price)
+    if old_price <= 0 or new_price <= 0:
+        log.warning("Prorata impossible (prix illisibles : %r, %r) : temps restant non reporté", old.price, new_offer.price)
+        return timedelta(0)
+    ratio = (old_price / old.days) / (new_price / new_offer.days)
+    return remaining * ratio
+
+
 def _apply_sale(db, pay: Payment, sale: dict) -> None:
     """Prolonge l'offre une seule fois par vente, après contrôle du produit et du statut."""
     status = sale.get("status")
@@ -125,11 +154,15 @@ def _apply_sale(db, pay: Payment, sale: dict) -> None:
     org = db.get(Organization, pay.organization_id)
     now = datetime.now(timezone.utc)
     current_end = _aware(org.plan_expires_at)
-    # même offre encore active : on ajoute la durée à la fin actuelle ; sinon la période démarre maintenant
-    start = current_end if (org.plan == pay.plan and current_end and current_end > now) else now
-    org.plan, org.plan_expires_at = pay.plan, start + timedelta(days=pay.days)
+    active = bool(current_end and current_end > now and org.plan != "FREE")
+    # même offre encore active : on ajoute la durée à la fin actuelle ; autre offre : la période démarre maintenant
+    # et le temps restant de l'offre actuelle est converti au prorata du prix (rien n'est perdu au changement)
+    start = current_end if (active and org.plan == pay.plan) else now
+    credit = _converted_remaining(db, org, current_end - now, offer) if (active and org.plan != pay.plan) else timedelta(0)
+    org.plan, org.plan_expires_at = pay.plan, start + timedelta(days=pay.days) + credit
     pay.applied_at, pay.period_end = now, org.plan_expires_at
-    audit(db, "billing.plan_activated", org_id=org.id, plan=pay.plan, until=org.plan_expires_at.isoformat())
+    audit(db, "billing.plan_activated", org_id=org.id, plan=pay.plan, until=org.plan_expires_at.isoformat(),
+          credit_hours=round(credit.total_seconds() / 3600, 1))
 
 
 def _refresh(db, pay: Payment) -> None:
@@ -162,6 +195,19 @@ def list_payments(user: CurrentUser, db: DB):
     return [{"id": p.id, "offer_id": p.offer_id, "plan": p.plan, "days": p.days, "status": p.status, "amount": p.amount,
              "sale_id": p.sale_id, "created_at": _aware(p.created_at).isoformat(),
              "period_end": _aware(p.period_end).isoformat() if p.period_end else None} for p in rows]
+
+
+# ---------------------------------------------------------------------------------------------- Rappels
+@router.api_route("/reminders/run", methods=["GET", "POST"])
+def run_reminders(db: DB, x_cron_secret: str | None = Header(default=None)):
+    """Appelé par une tâche planifiée externe (ex. toutes les heures) avec l'en-tête X-Cron-Secret.
+    Envoie les rappels de fin de pass (J-7, J-1, échéance) et repasse en FREE les pass échus."""
+    secret = get_settings().cron_secret
+    if not secret:
+        raise HTTPException(503, "Tâche planifiée non configurée (CRON_SECRET).")
+    if not x_cron_secret or not hmac.compare_digest(x_cron_secret, secret):
+        raise HTTPException(401, "Secret invalide.")
+    return reminders.run(db)
 
 
 # ---------------------------------------------------------------------------------------------- Pulses

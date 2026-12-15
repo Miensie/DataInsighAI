@@ -138,7 +138,7 @@ def test_pulse_activates_once_after_api_confirmation(client, chariow):
     assert pays[0]["status"] == "completed" and pays[0]["amount"] == "10 000 FCFA"
 
 
-def test_renewal_extends_and_plan_change_restarts(client, chariow):
+def test_renewal_extends_and_plan_change_converts_remaining_time(client, chariow):
     register(client)
     a = _buy(client, chariow)
     chariow.sales["sal_1"]["status"] = "completed"
@@ -148,11 +148,14 @@ def test_renewal_extends_and_plan_change_restarts(client, chariow):
     chariow.sales["sal_2"]["status"] = "settled"
     _pulse(client, "successful.sale", {"id": "sal_2"}, "r2")
     assert _org(client)[2] - end1 == timedelta(days=30)
-    _buy(client, chariow, "pro_30j")  # changement d'offre : la nouvelle période démarre maintenant
+    left = end1 + timedelta(days=30) - datetime.now(timezone.utc)  # environ 60 jours de Starter restants
+    _buy(client, chariow, "pro_30j")  # changement d'offre : 30 jours de Pro + temps restant converti au prorata
     chariow.sales["sal_3"]["status"] = "completed"
     _pulse(client, "successful.sale", {"id": "sal_3"}, "r3")
     _, plan, end3 = _org(client)
-    assert plan == "PROFESSIONAL" and end3 - datetime.now(timezone.utc) <= timedelta(days=30)
+    # Starter 10 000 / 30 j, Pro 20 000 / 30 j : 1 jour de Starter vaut 0,5 jour de Pro
+    expected = timedelta(days=30) + left * 0.5
+    assert plan == "PROFESSIONAL" and abs((end3 - datetime.now(timezone.utc)) - expected) < timedelta(minutes=5)
     assert a["payment_id"] != b["payment_id"]
 
 
@@ -207,3 +210,20 @@ def test_public_offers_hide_product_ids(chariow):
     assert [o["id"] for o in rows] == ["starter_30j", "pro_30j"]
     assert rows[0]["price"] == "10 000 FCFA" and rows[0]["price_note"] == ""
     assert all("product_id" not in o for o in rows)
+
+
+def test_downgrade_converts_remaining_time_the_other_way(client, chariow):
+    register(client)
+    _buy(client, chariow, "pro_30j")
+    chariow.sales["sal_1"]["status"] = "completed"
+    _pulse(client, "successful.sale", {"id": "sal_1"}, "d1")
+    _buy(client, chariow, "starter_30j")  # 30 jours de Pro restants valent 60 jours de Starter
+    chariow.sales["sal_2"]["status"] = "completed"
+    _pulse(client, "successful.sale", {"id": "sal_2"}, "d2")
+    _, plan, end = _org(client)
+    assert plan == "STARTER" and abs((end - datetime.now(timezone.utc)) - timedelta(days=90)) < timedelta(minutes=5)
+
+
+def test_price_value_parsing():
+    from app.routers.billing import _price_value
+    assert _price_value("14 500 FCFA") == 14500 and _price_value("7\u202f000 FCFA") == 7000 and _price_value("") == 0

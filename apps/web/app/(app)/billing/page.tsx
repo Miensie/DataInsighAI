@@ -130,7 +130,7 @@ export default function Billing() {
             );
           }} />
           {!cfg.is_owner && <p className="mt-6 text-sm text-gray-500">Seul le propriétaire de l&apos;espace peut acheter un pass.</p>}
-          {u && u.plan !== "FREE" && <p className="mt-6 text-xs text-gray-500">Racheter le pass de votre offre actuelle ajoute sa durée à la date de fin. Passer à une autre offre démarre une nouvelle période dès le paiement (le temps restant n&apos;est pas reporté).</p>}
+          {u && u.plan !== "FREE" && <p className="mt-6 text-xs text-gray-500">Racheter le pass de votre offre actuelle ajoute sa durée à la date de fin. Passer à une autre offre démarre la nouvelle période dès le paiement, et le temps restant de votre offre actuelle y est ajouté au prorata du prix : rien n&apos;est perdu.</p>}
         </section>
       )}
 
