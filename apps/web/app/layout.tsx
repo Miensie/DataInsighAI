@@ -23,7 +23,8 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title: "DataEasy — Analyse de données en ligne", description: DESCRIPTION, images: ["/og.png"] },
   robots: { index: true, follow: true },
   icons: {
-    icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/favicon.ico", sizes: "48x48" }],
+    // Google : icône carrée de 48 px ou d'un multiple de 48 (ici 48 et 192). Une seule déclaration par taille.
+    icon: [{ url: "/favicon.ico", sizes: "48x48" }, { url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
     apple: "/apple-touch-icon.png",
   },
 };

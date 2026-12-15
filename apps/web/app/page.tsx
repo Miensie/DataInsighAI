@@ -41,11 +41,19 @@ const AUDIENCES = [
     t: "Étudiants et chercheurs", d: "Mémoire, thèse ou article : les bonnes méthodes, des résultats reproductibles et une interprétation claire." },
 ];
 // Données structurées (schema.org) : aident Google à comprendre qu'il s'agit d'une application. Aucune note ni avis inventés.
+// WebSite : indique à Google le nom du site à afficher (« DataEasy » plutôt que l'adresse).
+const SITE = "https://dataeasy.inovgen.app/";
 const JSON_LD = {
-  "@context": "https://schema.org", "@type": "SoftwareApplication", name: "DataEasy",
-  applicationCategory: "BusinessApplication", operatingSystem: "Web", inLanguage: "fr",
-  description: "Logiciel d'analyse de données en ligne : statistiques, ACP, Machine Learning, graphiques et rapports.",
-  offers: { "@type": "Offer", price: "0", priceCurrency: "XOF", description: "Offre gratuite" },
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", "@id": `${SITE}#site`, name: "DataEasy", alternateName: ["Data Easy"], url: SITE, inLanguage: "fr" },
+    {
+      "@type": "SoftwareApplication", name: "DataEasy", url: SITE, image: `${SITE}icon-512.png`,
+      applicationCategory: "BusinessApplication", operatingSystem: "Web", inLanguage: "fr",
+      description: "Logiciel d'analyse de données en ligne : statistiques, ACP, Machine Learning, graphiques et rapports.",
+      offers: { "@type": "Offer", price: "0", priceCurrency: "XOF", description: "Offre gratuite" },
+    },
+  ],
 };
 const PHOTO_CREDITS: { who: string; url: string }[] = [];
 
