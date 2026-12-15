@@ -3,7 +3,7 @@
 Fonctionnement : le propriétaire crée une invitation pour une adresse e-mail ; l'API renvoie un lien à usage unique
 (valable 7 jours) que le propriétaire transmet lui-même (aucun e-mail n'est envoyé par le serveur). La personne
 invitée ouvre le lien, choisit son mot de passe et rejoint l'espace avec le rôle « member ».
-Limite : utilisateurs + invitations en attente ≤ max_members de l'offre (Business : 10).
+Limite : utilisateurs + invitations en attente ≤ max_members de l'offre (Business : 5).
 """
 from datetime import datetime, timedelta, timezone
 

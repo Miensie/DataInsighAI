@@ -117,9 +117,9 @@ def test_team_invitation_flow_and_limit(client):
         # lien à usage unique
         assert guest.post("/team/invitations/accept", json={"token": token, "password": "motdepasse-solide"}).status_code == 404
     team = client.get("/team").json()
-    assert team["max_members"] == 10 and team["seats_used"] == 2
-    # limite : 10 places au total (membres + invitations en attente)
-    for i in range(8):
+    assert team["max_members"] == 5 and team["seats_used"] == 2
+    # limite : 5 places au total (membres + invitations en attente)
+    for i in range(3):
         assert client.post("/team/invitations", json={"email": f"m{i}@example.com"}).status_code == 201
     r = client.post("/team/invitations", json={"email": "trop@example.com"})
     assert r.status_code == 403

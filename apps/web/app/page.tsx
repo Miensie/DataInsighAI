@@ -24,7 +24,7 @@ const CAPABILITIES = [
   { t: "Analyses multivariées", d: "Analyse en composantes principales (valeurs propres, corrélations, contributions), k-means avec coude et silhouette, classification hiérarchique avec dendrogramme." },
   { t: "Visualisations", d: "Histogrammes, barres, secteurs, courbes, nuages de points, boîtes à moustaches, violons, matrices de corrélation, ACP. Export SVG et PNG." },
   { t: "Assistant IA", d: "Questions en langage naturel ; l'assistant déclenche les vraies analyses et vous les explique." },
-  { t: "Équipe", d: "Offre Business : invitez jusqu'à 10 membres qui partagent les projets, les analyses et les modèles de l'espace." },
+  { t: "Équipe", d: "Offre Business : invitez jusqu'à 5 membres qui partagent les projets, les analyses et les modèles de l'espace." },
   { t: "Sécurité", d: "Espaces isolés par organisation, mots de passe Argon2, consentement avant tout envoi à un fournisseur d'IA, suppression effective du compte." },
 ];
 

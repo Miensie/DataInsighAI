@@ -67,7 +67,7 @@ export default function TeamSection({ isOwner }: { isOwner: boolean }) {
         </form>
       )}
       {isOwner && !team.can_invite && (
-        <p className="text-sm text-gray-600">Le travail en équipe est inclus dans l&apos;offre Business (jusqu&apos;à 10 membres). <Link href="/billing" className="text-electric underline">Voir les offres</Link></p>
+        <p className="text-sm text-gray-600">Le travail en équipe est inclus dans l&apos;offre Business (jusqu&apos;à 5 membres). <Link href="/billing" className="text-electric underline">Voir les offres</Link></p>
       )}
 
       {link && (

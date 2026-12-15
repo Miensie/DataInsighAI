@@ -27,7 +27,7 @@ PLANS: dict[str, PlanLimits] = {
     "STARTER": PlanLimits(20, 100, 25, 500, 200_000, _STARTER, True, 1),
     # PROFESSIONAL/BUSINESS : les analyses ML supervisées sont activées pour ces offres.
     "PROFESSIONAL": PlanLimits(100, 1000, 100, 5000, 1_000_000, _PRO, True, 1),
-    "BUSINESS": PlanLimits(1000, 10000, 250, 50_000, 5_000_000, _PRO, True, 10),
+    "BUSINESS": PlanLimits(1000, 10000, 250, 50_000, 5_000_000, _PRO, True, 5),
 }
 
 
