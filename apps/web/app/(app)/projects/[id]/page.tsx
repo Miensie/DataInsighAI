@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import AnalysisPanel from "@/components/AnalysisPanel";
@@ -68,6 +69,14 @@ export default function ProjectPage() {
           </li>
         ))}
       </ul>
+
+      {selected && profile && (
+        <section className="card flex flex-wrap items-center justify-between gap-3 border-electric/30 bg-gradient-to-r from-electric/[.06] to-transparent">
+          <p className="text-sm text-gray-700"><span className="font-semibold text-night">Prêt à analyser ?</span> DataEasy peut examiner ce fichier
+            et vous résumer ce qu&apos;il y trouve, en un clic.</p>
+          <Link href={`/statistical-analysis?project=${id}&dataset=${selected}&auto=1`} className="btn btn-primary">Analyser mon fichier</Link>
+        </section>
+      )}
 
       {profile && (
         <section className="card overflow-x-auto">

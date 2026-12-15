@@ -64,6 +64,21 @@ def run_analysis(dataset_id: str, body: AnalysisIn, user: CurrentUser, db: DB):
     return _run(db, user, ds, body.kind, body.params)
 
 
+@router.post("/datasets/{dataset_id}/auto-analysis")
+def auto_analysis(dataset_id: str, user: CurrentUser, db: DB):
+    """« Analyser mon fichier » : diagnostic automatique (règles fixes, sans IA). Les analyses lancées sont
+    enregistrées dans le projet et comptent dans le quota mensuel."""
+    from .. import auto_analysis as A
+    from ..services import load_dataframe
+    ds = get_owned(db, Dataset, dataset_id, user.organization_id)
+    org = get_org(db, user)
+    try:
+        df = load_dataframe(ds)
+    except (TransformError, ValueError) as e:
+        raise HTTPException(422, f"Lecture du fichier impossible : {e}")
+    return A.run(db, user, org, ds, df)
+
+
 @router.get("/projects/{project_id}/analyses", response_model=list[AnalysisOut])
 def list_analyses(project_id: str, user: CurrentUser, db: DB):
     get_owned(db, Project, project_id, user.organization_id)
