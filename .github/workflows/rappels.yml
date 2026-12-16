@@ -1,0 +1,39 @@
+# Tâche planifiée DataEasy : rappels de fin de pass, retour en offre gratuite des pass échus, purge des journaux.
+# Render gratuit s'endort après 15 min : on le réveille d'abord, puis on appelle la tâche jusqu'à obtenir sa réponse JSON.
+# Secret à créer dans GitHub (Settings > Secrets and variables > Actions) : CRON_SECRET, même valeur que sur Render.
+name: Rappels quotidiens
+
+on:
+  schedule:
+    - cron: "17 7 * * *"   # 07:17 UTC (Abidjan)
+    - cron: "17 19 * * *"  # 19:17 UTC
+  workflow_dispatch: {}    # bouton « Run workflow » pour un essai manuel
+
+permissions: {}
+
+jobs:
+  rappels:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Réveiller l'API puis lancer la tâche
+        env:
+          API: https://datainsighai.onrender.com
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then echo "Secret CRON_SECRET absent dans GitHub."; exit 1; fi
+          # 1. Réveil : on attend que /health réponde {"status":"ok"} (jusqu'à environ 4 minutes)
+          for i in $(seq 1 16); do
+            if curl -fsS --max-time 30 "$API/health" | grep -q '"ok"'; then echo "API réveillée."; break; fi
+            echo "API endormie, nouvel essai dans 15 s ($i/16)"; sleep 15
+          done
+          # 2. Tâche : la réponse attendue est un petit JSON {"checked":…,"sent":…}
+          for i in 1 2 3; do
+            body=$(curl -sS --max-time 120 -X POST -H "X-Cron-Secret: $CRON_SECRET" -w '\n%{http_code}' "$API/billing/reminders/run") || true
+            code=$(printf '%s' "$body" | tail -n1)
+            if [ "$code" = "200" ] && printf '%s' "$body" | grep -q '"checked"'; then
+              printf '%s\n' "$body" | head -n1; exit 0
+            fi
+            echo "Échec (HTTP $code), nouvel essai dans 30 s"; sleep 30
+          done
+          echo "La tâche n'a pas abouti."; exit 1
