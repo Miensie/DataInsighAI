@@ -80,6 +80,47 @@ def _figures(kind, p, r, df) -> list[Figure]:
         for col in [c for c in r if isinstance(r[c], dict)][:4]:
             if col in df:
                 figs.append(_hist(_num(df, col), col))
+    if kind == "control_chart" and r.get("points"):
+        for name, pts, flag in ((r.get("chart_name", "Carte de contrôle"), r["points"], True),
+                                *(((r["secondary"]["name"], r["secondary"]["points"], False),) if r.get("secondary") else ())):
+            fig, ax = plt.subplots(figsize=(6.5, 2.8))
+            xs = range(1, len(pts) + 1)
+            ax.plot(xs, [p["value"] for p in pts], color=NIGHT, linewidth=1.2, marker="o", markersize=3)
+            for key, style in (("cl", "-"), ("ucl", "--"), ("lcl", "--")):
+                ax.step(xs, [p[key] for p in pts], where="mid", color=ELECTRIC if key == "cl" else "#c0392b",
+                        linewidth=1, linestyle=style)
+            if flag:
+                bad = [(i + 1, p["value"]) for i, p in enumerate(pts) if p.get("rules")]
+                if bad:
+                    ax.scatter(*zip(*bad), color="#c0392b", s=28, zorder=3, label="Signal (règles de Nelson)")
+                    ax.legend(fontsize=7, frameon=False)
+            ax.tick_params(labelsize=7)
+            figs.append(Figure(_png(fig), name))
+    if kind == "capability" and r.get("histogram"):
+        e, c = r["histogram"]["edges"], r["histogram"]["counts"]
+        fig, ax = plt.subplots(figsize=(6.5, 3))
+        ax.bar(e[:-1], c, width=np.diff(e), align="edge", color=ELECTRIC, alpha=0.35, edgecolor="white")
+        xs = np.linspace(min(e[0], r.get("lsl") or e[0]), max(e[-1], r.get("usl") or e[-1]), 200)
+        dens = np.exp(-0.5 * ((xs - r["mean"]) / r["sigma_overall"]) ** 2) / (r["sigma_overall"] * np.sqrt(2 * np.pi))
+        ax.plot(xs, dens * sum(c) * (e[1] - e[0]), color=NIGHT, linewidth=1.3)
+        for k, lab in (("lsl", "LSL"), ("usl", "USL"), ("target", "Cible")):
+            if r.get(k) is not None:
+                ax.axvline(r[k], color="#c0392b" if k != "target" else NIGHT, linestyle="--", linewidth=1)
+                ax.text(r[k], ax.get_ylim()[1] * 0.95, lab, fontsize=7, ha="center")
+        ax.tick_params(labelsize=7)
+        figs.append(Figure(_png(fig), f"Capabilité de « {r.get('value', '')} »"))
+    if kind == "pareto" and r.get("items"):
+        it = r["items"][:15]
+        fig, ax = plt.subplots(figsize=(6.5, 3))
+        ax.bar(range(len(it)), [i["value"] for i in it], color=[ELECTRIC if i["vital"] else "#b8c4d6" for i in it])
+        ax.set_xticks(range(len(it)), [i["category"] for i in it], rotation=40, ha="right", fontsize=7)
+        ax2 = ax.twinx()
+        ax2.plot(range(len(it)), [i["cumulative_percent"] for i in it], color=NIGHT, marker="o", markersize=3, linewidth=1.2)
+        ax2.axhline(100 * r.get("threshold", 0.8), color="#c0392b", linestyle="--", linewidth=0.8)
+        ax2.set_ylim(0, 105)
+        ax.tick_params(labelsize=7)
+        ax2.tick_params(labelsize=7)
+        figs.append(Figure(_png(fig), f"Pareto de « {r.get('category', '')} »"))
     if kind == "forecast" and r.get("history") and r.get("forecast"):
         h, f = r["history"], r["forecast"]
         hx, fx = pd.to_datetime([p["date"] for p in h]), pd.to_datetime([p["date"] for p in f])

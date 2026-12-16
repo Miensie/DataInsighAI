@@ -30,7 +30,7 @@ from .analysis_registry import REGISTRY
 from .deps import audit
 from .jsonutil import to_jsonable
 from .models import Analysis, Dataset, Organization, User
-from .plans import limits_for
+from .plans import limits_for, lowest_plan_for
 from .quotas import check_analysis_allowed
 
 log = logging.getLogger("datainsight.auto")
@@ -40,9 +40,6 @@ MAX_COLUMNS = 15
 MIN_GROUP = 3
 MAX_GROUPS = 12
 
-# Offre minimale qui inclut chaque analyse (affichée quand l'offre actuelle ne la permet pas)
-_NEEDS = {"forecast": "Starter", "ttest_independent": "Starter", "anova_oneway": "Starter", "mann_whitney": "Starter",
-          "kruskal_wallis": "Starter", "chi2": "Starter"}
 _TEST_NAMES = {"ttest_independent": "test t de Welch", "anova_oneway": "ANOVA à un facteur",
                "mann_whitney": "test de Mann-Whitney", "kruskal_wallis": "test de Kruskal-Wallis", "chi2": "test du khi-deux"}
 
@@ -155,7 +152,7 @@ class _Runner:
         """Exécute et enregistre une analyse. None si l'offre ne la permet pas, si le quota est atteint ou si le
         calcul est impossible sur ces données."""
         if kind not in self.allowed:
-            self.locked.append({"title": title, "needs": _NEEDS.get(kind, "Starter")})
+            self.locked.append({"title": title, "needs": lowest_plan_for(kind)})
             return None
         if self.quota_reached:
             return None

@@ -59,7 +59,7 @@ export default function ForecastingPage() {
           production, consommation… DataEasy repère la tendance et les saisons, et indique la marge d&apos;incertitude.</p>
       </div>
       {allowed === false && (
-        <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Les prévisions sont incluses à partir de l&apos;offre Starter.{" "}
+        <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Les prévisions sont incluses à partir de l&apos;offre Professional.{" "}
           <Link href="/billing" className="font-medium text-electric hover:underline">Voir les offres</Link></p>
       )}
       <DatasetPicker onChange={setDs} />

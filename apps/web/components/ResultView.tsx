@@ -2,6 +2,7 @@
 import { CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
 import ChartView from "@/components/Charts";
 import ForecastView from "@/components/ForecastView";
+import { CapabilityView, ControlChartView, ParetoView } from "@/components/QualityViews";
 import { HierarchicalView, KMeansView, MLView, PCAView } from "@/components/MultivariateView";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -217,5 +218,8 @@ export default function ResultView({ kind, result }: { kind: string; result: any
   if (kind === "hierarchical_clustering") return <HierarchicalView r={result} />;
   if (kind.startsWith("ml_")) return <MLView r={result} />;
   if (kind === "forecast") return <ForecastView r={result} />;
+  if (kind === "control_chart") return <ControlChartView r={result} />;
+  if (kind === "capability") return <CapabilityView r={result} />;
+  if (kind === "pareto") return <ParetoView r={result} />;
   return <TestResult r={result} />;
 }

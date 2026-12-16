@@ -7,7 +7,7 @@ from typing import Any, Callable
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
-from datainsight_engine import descriptive, forecasting, hypothesis as H, machine_learning, multivariate, regression
+from datainsight_engine import descriptive, forecasting, hypothesis as H, machine_learning, multivariate, quality, regression
 
 
 class _P(BaseModel):
@@ -144,6 +144,27 @@ class ForecastParams(_P):
     confidence: float = Field(0.95, ge=0.8, le=0.99)
 
 
+class ControlChartParams(_P):
+    value: str
+    chart: str = Field("auto", pattern="^(auto|imr|xbar_r|xbar_s|p|np|c|u)$")
+    subgroup: str | None = None
+    size: str | None = None
+
+
+class CapabilityParams(_P):
+    value: str
+    lsl: float | None = None
+    usl: float | None = None
+    target: float | None = None
+    subgroup: str | None = None
+
+
+class ParetoParams(_P):
+    category: str
+    weight: str | None = None
+    threshold: float = Field(0.8, ge=0.5, le=0.95)
+
+
 REGISTRY: dict[str, tuple[type[_P], Callable[[pd.DataFrame, Any], dict]]] = {
     "descriptive": (DescriptiveParams, lambda df, p: descriptive.describe_dataframe(df, p.columns, p.confidence)),
     "correlation": (CorrelationParams, lambda df, p: descriptive.correlation_matrix(df, p.columns, p.method)),
@@ -169,6 +190,9 @@ REGISTRY: dict[str, tuple[type[_P], Callable[[pd.DataFrame, Any], dict]]] = {
     "pca_analysis": (PCAAnalysisParams, lambda df, p: multivariate.pca_analysis(df, p.columns, p.n_components)),
     "kmeans": (KMeansParams, lambda df, p: multivariate.kmeans_analysis(df, p.columns, p.k, p.standardize, p.random_state)),
     "hierarchical_clustering": (HierarchicalParams, lambda df, p: multivariate.hierarchical_analysis(df, p.columns, p.k, p.method, p.standardize)),
+    "control_chart": (ControlChartParams, lambda df, p: quality.control_chart(df, p.value, p.chart, p.subgroup, p.size)),
+    "capability": (CapabilityParams, lambda df, p: quality.capability(df, p.value, p.lsl, p.usl, p.target, p.subgroup)),
+    "pareto": (ParetoParams, lambda df, p: quality.pareto(df, p.category, p.weight, p.threshold)),
     "forecast": (ForecastParams, lambda df, p: forecasting.forecast(df, p.date, p.value, p.horizon, p.freq, p.aggregation, p.confidence)),
     "ml_regression": (MLParams, lambda df, p: machine_learning.compare_regression(
         df, p.target, p.features, p.test_size, p.random_state, p.cv_folds)

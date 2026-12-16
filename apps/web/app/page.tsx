@@ -85,6 +85,8 @@ const ROWS: [string, (p: PlanInfo) => string | boolean][] = [
   ["ACP, k-means et classification hiérarchique", (p) => !!p.multivariate],
   ["Prévisions (séries temporelles)", (p) => !!p.forecasting],
   ["Machine Learning et prédictions", (p) => p.machine_learning],
+  ["Diagramme de Pareto", (p) => !!p.pareto],
+  ["Cartes de contrôle et capabilité", (p) => !!p.quality_tools],
   ["Export de rapports", (p) => p.can_export_reports],
   ["Membres", (p) => n(p.max_members)],
 ];

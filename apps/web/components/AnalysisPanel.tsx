@@ -3,13 +3,14 @@ import { useCallback, useEffect, useState } from "react";
 import ResultView from "@/components/ResultView";
 import { api, post, type AnalysisRecord, type ColumnProfile } from "@/lib/api";
 
-type F = { key: string; label: string; t: "num" | "any" | "grp" | "multinum" | "multi" | "alpha" | "select"; optional?: boolean; options?: [string, string][] };
+type F = { key: string; label: string; t: "num" | "any" | "grp" | "multinum" | "multi" | "alpha" | "select" | "float"; optional?: boolean; options?: [string, string][] };
 const G = (extra: F[] = []): F[] => [{ key: "value", label: "Variable numérique", t: "num" }, { key: "group", label: "Variable de groupe", t: "grp" }, ...extra, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }];
 const PAIR: F[] = [{ key: "col_a", label: "Mesure A", t: "num" }, { key: "col_b", label: "Mesure B", t: "num" }, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }];
 
 const K_OPTS: [string, string][] = ["3", "2", "4", "5", "6", "7", "8"].map((k) => [k, `${k} groupes`]);
 const STD_OPTS: [string, string][] = [["true", "Variables centrées-réduites — recommandé"], ["false", "Unités d'origine"]];
 
+export const CHART_OPTS: [string, string][] = [["auto", "Automatique (I-MR ou X-barre selon les sous-groupes)"], ["imr", "Valeurs individuelles (I-MR)"], ["xbar_r", "Moyennes et étendues (X-barre / R)"], ["xbar_s", "Moyennes et écarts-types (X-barre / S)"], ["p", "Proportion de défectueux (p)"], ["np", "Nombre de défectueux (np)"], ["c", "Nombre de défauts (c)"], ["u", "Défauts par unité (u)"]];
 const FREQ_OPTS: [string, string][] = [["auto", "Automatique"], ["D", "Jour"], ["W", "Semaine"], ["M", "Mois"], ["Q", "Trimestre"], ["Y", "Année"]];
 const AGG_OPTS: [string, string][] = [["sum", "Somme (ventes, quantités)"], ["mean", "Moyenne (prix, températures)"]];
 export const KINDS: { id: string; group: string; label: string; fields: F[] }[] = [
@@ -38,6 +39,9 @@ export const KINDS: { id: string; group: string; label: string; fields: F[] }[] 
   { id: "kmeans", group: "Multivarié", label: "Classification k-means (groupes d'observations)", fields: [{ key: "columns", label: "Variables (vide = toutes les numériques)", t: "multinum", optional: true }, { key: "k", label: "Nombre de groupes", t: "select", options: K_OPTS }, { key: "standardize", label: "Échelle", t: "select", options: STD_OPTS }] },
   { id: "hierarchical_clustering", group: "Multivarié", label: "Classification ascendante hiérarchique (CAH)", fields: [{ key: "columns", label: "Variables (vide = toutes les numériques)", t: "multinum", optional: true }, { key: "k", label: "Nombre de groupes", t: "select", options: K_OPTS }, { key: "method", label: "Critère d'agrégation", t: "select", options: [["ward", "Ward (groupes compacts) — recommandé"], ["average", "Lien moyen"], ["complete", "Lien complet"], ["single", "Lien simple"]] }, { key: "standardize", label: "Échelle", t: "select", options: STD_OPTS }] },
   { id: "forecast", group: "Prévision", label: "Prévision d'une série dans le temps", fields: [{ key: "date", label: "Colonne de dates", t: "any" }, { key: "value", label: "Valeur à prévoir", t: "num" }, { key: "horizon", label: "Horizon", t: "select", options: [["12", "12 périodes"], ["6", "6 périodes"], ["3", "3 périodes"], ["24", "24 périodes"]] }, { key: "freq", label: "Regrouper par", t: "select", options: FREQ_OPTS }, { key: "aggregation", label: "Valeur par période", t: "select", options: AGG_OPTS }] },
+  { id: "pareto", group: "Qualité", label: "Diagramme de Pareto", fields: [{ key: "category", label: "Catégorie (type de défaut, cause…)", t: "any" }, { key: "weight", label: "Pondérer par (coût, durée…)", t: "num", optional: true }] },
+  { id: "control_chart", group: "Qualité", label: "Carte de contrôle (SPC)", fields: [{ key: "value", label: "Mesure ou nombre de défauts", t: "num" }, { key: "chart", label: "Type de carte", t: "select", options: CHART_OPTS }, { key: "subgroup", label: "Sous-groupe (pour X-barre)", t: "grp", optional: true }, { key: "size", label: "Taille d'échantillon (pour p, np, u)", t: "num", optional: true }] },
+  { id: "capability", group: "Qualité", label: "Étude de capabilité (Cp, Cpk, Pp, Ppk)", fields: [{ key: "value", label: "Mesure", t: "num" }, { key: "lsl", label: "Limite inférieure (LSL)", t: "float", optional: true }, { key: "usl", label: "Limite supérieure (USL)", t: "float", optional: true }, { key: "target", label: "Cible", t: "float", optional: true }, { key: "subgroup", label: "Sous-groupe (lot, heure…)", t: "grp", optional: true }] },
 ];
 const LABEL = Object.fromEntries(KINDS.map((k) => [k.id, k.label]));
 const GROUPS = [...new Set(KINDS.map((k) => k.group))];
@@ -73,6 +77,11 @@ export default function AnalysisPanel({ projectId, datasetId, columns }: { proje
       const v = vals[f.key] ?? (f.t === "select" ? f.options![0][0] : undefined);
       const empty = v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
       if (empty) { if (!f.optional) { setError(`Champ requis : ${f.label}`); return; } continue; }
+      if (f.t === "float") {
+        const x = Number(String(v).replace(",", "."));
+        if (!Number.isFinite(x)) { setError(`Nombre attendu : ${f.label}`); return; }
+        params[f.key] = x; continue;
+      }
       params[f.key] = f.t === "alpha" ? Number(v) : f.key === "equal_var" || f.key === "standardize" ? v === "true" : ["degree", "cv_folds", "k"].includes(f.key) ? Number(v) : v;
     }
     if (params.target && Array.isArray(params.features) && params.features.includes(params.target)) { setError("La cible ne peut pas être aussi explicative."); return; }
@@ -115,9 +124,10 @@ export default function AnalysisPanel({ projectId, datasetId, columns }: { proje
               <select className="input" value={(vals[f.key] as string) ?? f.options![0][0]} onChange={(e) => set(f.key, e.target.value)}>
                 {f.options!.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>)}
             {f.t === "alpha" && <input className="input" type="number" step="0.01" min="0.001" max="0.5" placeholder="0,05" value={(vals[f.key] as string) ?? ""} onChange={(e) => set(f.key, e.target.value)} />}
+            {f.t === "float" && <input className="input" inputMode="decimal" placeholder={f.optional ? "Facultatif" : ""} value={(vals[f.key] as string) ?? ""} onChange={(e) => set(f.key, e.target.value)} />}
             {(f.t === "num" || f.t === "any" || f.t === "grp") && (
               <select className="input" value={(vals[f.key] as string) ?? ""} onChange={(e) => set(f.key, e.target.value)}>
-                <option value="" disabled>Choisir…</option>{opts(f.t).map((c) => <option key={c}>{c}</option>)}</select>)}
+                <option value="" disabled={!f.optional}>{f.optional ? "Aucune" : "Choisir…"}</option>{opts(f.t).map((c) => <option key={c}>{c}</option>)}</select>)}
             {(f.t === "multi" || f.t === "multinum") && (
               <select multiple className="input h-28" value={(vals[f.key] as string[]) ?? []} onChange={(e) => set(f.key, Array.from(e.target.selectedOptions, (o) => o.value))}>
                 {opts(f.t).filter((c) => c !== vals.target).map((c) => <option key={c}>{c}</option>)}</select>)}

@@ -19,7 +19,7 @@ def _csv(n=36):
     return buf.getvalue()
 
 
-def _setup(client, plan="STARTER"):
+def _setup(client, plan="PROFESSIONAL"):
     u = register(client)
     set_plan(u["organization_id"], plan)
     pid = client.post("/projects", json={"name": "Prévisions"}).json()["id"]
@@ -37,12 +37,12 @@ def test_forecast_analysis_is_saved_and_reportable(client):
     assert client.get(f"/reports/{rep.json()['id']}/download").status_code == 200
 
 
-def test_forecast_needs_starter(client):
-    _, ds = _setup(client, plan="FREE")
+def test_forecast_needs_professional(client):
+    _, ds = _setup(client, plan="STARTER")
     r = client.post(f"/datasets/{ds}/analyses", json={"kind": "forecast", "params": {"date": "mois", "value": "ventes"}})
     assert r.status_code == 403
     out = client.post(f"/datasets/{ds}/auto-analysis").json()
-    assert any(item["title"].startswith("Prévoir ventes") for item in out["locked"])
+    assert any(item["title"].startswith("Prévoir ventes") and item["needs"] == "Professional" for item in out["locked"])
 
 
 def test_auto_analysis_and_sales_template_forecast(client):
@@ -56,3 +56,29 @@ def test_auto_analysis_and_sales_template_forecast(client):
     bad = client.post(f"/datasets/{ds}/usage-templates/ventes",
                       json={"roles": {"montant": "ventes", "groupes": ["canal"], "date": "canal"}})
     assert bad.status_code == 422 and "dates lisibles" in bad.json()["detail"]
+
+
+def test_quality_tools_are_business_only(client):
+    _, ds = _setup(client, plan="PROFESSIONAL")
+    body = {"kind": "control_chart", "params": {"value": "ventes"}}
+    assert client.post(f"/datasets/{ds}/analyses", json=body).status_code == 403
+    assert client.post(f"/datasets/{ds}/analyses", json={"kind": "pareto", "params": {"category": "canal"}}).status_code == 201
+    plans = {p["plan"]: p for p in client.get("/plans").json()}
+    assert plans["BUSINESS"]["quality_tools"] and not plans["PROFESSIONAL"]["quality_tools"]
+    assert plans["PROFESSIONAL"]["forecasting"] and plans["PROFESSIONAL"]["pareto"] and not plans["STARTER"]["forecasting"]
+
+
+def test_quality_tools_on_business_and_in_reports(client):
+    pid, ds = _setup(client, plan="BUSINESS")
+    runs = [("control_chart", {"value": "ventes"}), ("capability", {"value": "ventes", "lsl": 400, "usl": 900}),
+            ("pareto", {"category": "canal"})]
+    ids = []
+    for kind, params in runs:
+        r = client.post(f"/datasets/{ds}/analyses", json={"kind": kind, "params": params})
+        assert r.status_code == 201, r.text
+        ids.append(r.json()["id"])
+    assert client.get(f"/analyses/{ids[0]}").json()["result"]["chart"] == "imr"
+    for fmt in ("pdf", "docx"):
+        rep = client.post(f"/projects/{pid}/reports", json={"title": "Qualité", "analysis_ids": ids, "format": fmt})
+        assert rep.status_code == 201, rep.text
+        assert client.get(f"/reports/{rep.json()['id']}/download").status_code == 200

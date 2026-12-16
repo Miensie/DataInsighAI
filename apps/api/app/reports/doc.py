@@ -8,7 +8,7 @@ from typing import Any
 
 from .labels import KIND_LABELS, METHOD_NOTES, label
 
-SKIP_KEYS = {"history", "residuals", "interpretation", "h0", "h1", "conditions", "decision", "test", "model", "warnings",
+SKIP_KEYS = {"history", "histogram", "points", "secondary", "residuals", "interpretation", "h0", "h1", "conditions", "decision", "test", "model", "warnings",
              "assumptions", "matrix", "columns", "notes", "scores", "projection", "dendrogram", "predictions"}
 
 

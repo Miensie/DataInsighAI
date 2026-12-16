@@ -4,8 +4,6 @@ import io
 import numpy as np
 import pandas as pd
 
-from app.usage_templates import capability, pareto
-
 from .conftest import register, set_plan
 
 
@@ -61,27 +59,28 @@ def test_role_validation(client):
     assert client.post(f"/datasets/{ds}/usage-templates/autre", json={"roles": {}}).status_code == 404
 
 
-def test_qualite_template_and_free_plan(client):
+def _qualite_df():
     rng = np.random.default_rng(4)
     n = 90
-    lot = rng.choice(["L1", "L2", "L3"], n)
-    df = pd.DataFrame({"lot": lot, "teneur": rng.normal(10, 0.2, n),
-                       "defaut": rng.choice(["Rayure", "Bulle", "Tache", "Couleur"], n, p=[0.5, 0.3, 0.15, 0.05])})
-    ds, pid = _upload(client, df, plan="FREE")
-    out = client.post(f"/datasets/{ds}/usage-templates/qualite",
-                      json={"roles": {"mesure": "teneur", "lot": "lot", "defaut": "defaut", "lsl": "9,5", "usl": "10.5"}}).json()
+    return pd.DataFrame({"lot": rng.choice(["L1", "L2", "L3"], n), "teneur": rng.normal(10, 0.2, n),
+                         "defaut": rng.choice(["Rayure", "Bulle", "Tache", "Couleur"], n, p=[0.5, 0.3, 0.15, 0.05])})
+
+
+ROLES_Q = {"mesure": "teneur", "lot": "lot", "defaut": "defaut", "lsl": "9,5", "usl": "10.5"}
+
+
+def test_qualite_template_on_business(client):
+    ds, pid = _upload(client, _qualite_df(), plan="BUSINESS")
+    out = client.post(f"/datasets/{ds}/usage-templates/qualite", json={"roles": ROLES_Q}).json()
     text = " ".join(f["text"] for f in out["key_findings"] + out["other_findings"])
-    assert "Cpk" in text and "Pareto de « defaut »" in text
-    assert out["locked"]                                                    # comparaisons réservées à Starter
+    assert "Cpk" in text and "Pareto de « defaut »" in text and not out["locked"]
     kinds = {a["kind"] for a in client.get(f"/projects/{pid}/analyses").json()}
-    assert kinds <= {"descriptive", "correlation", "normality"}
+    assert {"capability", "pareto"} <= kinds
 
 
-def test_capability_and_pareto_arithmetic():
-    df = pd.DataFrame({"x": [9.0, 10.0, 11.0, 10.0, 10.0, 12.5]})
-    f = capability(df, "x", 8.0, 12.0)[0]["text"]
-    sd = df["x"].std(ddof=1)
-    assert f"Cpk = {round((12 - df['x'].mean()) / (3 * sd), 2)}".replace(".", ",") in f
-    assert "1 mesure(s) sur 6 hors spécification" in f
-    p = pareto(pd.DataFrame({"d": ["a"] * 6 + ["b"] * 3 + ["c"]}), "d")[0]["text"]
-    assert "2 type(s) sur 3 représentent 80 % des cas" in p and "a : 60 % (6)" in p
+def test_qualite_template_gating_by_plan(client):
+    ds, pid = _upload(client, _qualite_df(), plan="PROFESSIONAL")
+    out = client.post(f"/datasets/{ds}/usage-templates/qualite", json={"roles": ROLES_Q}).json()
+    locked = {i["title"]: i["needs"] for i in out["locked"]}
+    assert locked == {"Capabilité de teneur": "Business"}             # Pareto inclus en Professional
+    assert "Pareto de « defaut »" in " ".join(f["text"] for f in out["key_findings"])

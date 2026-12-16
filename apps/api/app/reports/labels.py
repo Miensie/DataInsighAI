@@ -12,6 +12,7 @@ KIND_LABELS = {
     "pca_analysis": "Analyse en composantes principales (ACP)", "kmeans": "Classification k-means",
     "hierarchical_clustering": "Classification ascendante hiérarchique (CAH)",
     "forecast": "Prévision (lissage exponentiel ETS)",
+    "control_chart": "Carte de contrôle (SPC)", "capability": "Étude de capabilité", "pareto": "Diagramme de Pareto",
 }
 METHOD_NOTES = {
     "ttest_independent": "Calcul : scipy.stats.ttest_ind.", "anova_oneway": "Calcul : scipy.stats.f_oneway.",
@@ -22,6 +23,8 @@ METHOD_NOTES = {
     "pca_analysis": "Calcul : décomposition en valeurs singulières (numpy) des variables centrées-réduites.",
     "kmeans": "Calcul : scikit-learn KMeans (10 initialisations), silhouette moyenne.",
     "hierarchical_clustering": "Calcul : scipy.cluster.hierarchy (linkage), corrélation cophénétique.",
+    "control_chart": "Calcul : limites de Shewhart à ± 3 σ (constantes d2, d3, c4), règles de Nelson.",
+    "capability": "Calcul : σ intra (étendue mobile ou écart-type regroupé) pour Cp/Cpk, σ global pour Pp/Ppk.",
     "forecast": "Calcul : statsmodels ETSModel (erreur additive), modèle choisi par AICc, contrôle sur les dernières périodes.",
 }
 _LABELS = {

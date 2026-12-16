@@ -140,42 +140,36 @@ def contribution(df: pd.DataFrame, value: str, cat: str, what: str = "du total")
     return [_finding(f"{value} par {cat}", text, None, "contribution", n80 < len(sums) / 2)]
 
 
-def pareto(df: pd.DataFrame, cat: str) -> list[dict]:
-    counts = df[cat].dropna().value_counts()
-    if counts.empty:
+def pareto_finding(r: _Runner, cat: str) -> list[dict]:
+    got = r.run("pareto", {"category": cat}, f"Pareto de {cat}")
+    if not got:
         return []
-    shares = counts / counts.sum()
-    n80 = int((shares.cumsum() < 0.8).sum()) + 1
-    top = " ; ".join(f"{lvl} : {pct(100 * sh)} % ({n})" for (lvl, sh), n in zip(list(shares.items())[:5], counts.values[:5]))
-    text = (f"Pareto de {q(cat)} ({int(counts.sum())} cas) : {n80} type(s) sur {len(counts)} représentent 80 % des cas. "
-            f"Les plus fréquents : {top}. Traiter ces premiers types en priorité réduit le plus les non-conformités.")
-    return [_finding(f"Pareto de {cat}", text, None, "pareto", True)]
+    aid, res = got
+    top = " ; ".join(f"{i['category']} : {pct(i['percent'])} % ({num(i['value'])})" for i in res["items"][:5])
+    cum = res["items"][res["n_vital"] - 1]["cumulative_percent"]
+    text = (f"Pareto de {q(cat)} ({num(res['total'])} cas) : {res['n_vital']} type(s) sur {res['n_categories']} représentent "
+            f"{pct(cum)} % des cas. Les plus fréquents : {top}. Traiter ces premiers types en priorité réduit le plus les non-conformités.")
+    return [_finding(f"Pareto de {cat}", text, aid, "pareto", True)]
 
 
-def capability(df: pd.DataFrame, value: str, lsl: float | None, usl: float | None) -> list[dict]:
-    x = df[value].dropna().astype(float)
-    if len(x) < 2 or (lsl is None and usl is None):
+def capability_finding(r: _Runner, value: str, lsl: float | None, usl: float | None, subgroup: str | None) -> list[dict]:
+    if lsl is None and usl is None:
         return []
-    mu, sd = float(x.mean()), float(x.std(ddof=1))
-    out_n = int(((x < lsl).sum() if lsl is not None else 0) + ((x > usl).sum() if usl is not None else 0))
-    parts = [f"{out_n} mesure(s) sur {len(x)} hors spécification ({pct(100 * out_n / len(x))} %)"]
-    if sd == 0 or math.isnan(sd):
-        return [_finding("Capabilité", parts[0] + ". Dispersion nulle : capabilité non calculable.", None, "capability", out_n > 0)]
-    cpk_terms = []
-    if lsl is not None:
-        cpk_terms.append((mu - lsl) / (3 * sd))
-    if usl is not None:
-        cpk_terms.append((usl - mu) / (3 * sd))
-    cpk = min(cpk_terms)
-    if lsl is not None and usl is not None:
-        parts.append(f"Cp = {num((usl - lsl) / (6 * sd))}")
-    parts.append(f"Cpk = {num(cpk)}")
-    verdict = ("procédé capable (Cpk ≥ 1,33, seuil usuel)" if cpk >= 1.33 else
-               "procédé tout juste capable (Cpk entre 1 et 1,33)" if cpk >= 1 else
-               "procédé non capable (Cpk < 1) : une part notable de la production risque de sortir des limites")
-    text = (f"Capabilité de {q(value)} (moyenne {num(mu)}, écart-type {num(sd)}) : " + " ; ".join(parts) + f". {verdict}. "
-            "Ces indices supposent une distribution à peu près normale et un procédé stable.")
-    return [_finding("Capabilité", text, None, "capability", cpk < 1.33 or out_n > 0)]
+    got = r.run("capability", {"value": value, "lsl": lsl, "usl": usl, "subgroup": subgroup}, f"Capabilité de {value}")
+    if not got:
+        return []
+    aid, res = got
+    obs = res["observed"]
+    parts = [f"{obs['below'] + obs['above']} mesure(s) sur {res['n']} hors spécification"]
+    if res["cp"] is not None:
+        parts.append(f"Cp = {num(res['cp'])}")
+    parts += [f"Cpk = {num(res['cpk'])}", f"Ppk = {num(res['ppk'])}", f"environ {num(res['expected_ppm']['total'])} PPM attendus"]
+    cpk = res["cpk"]
+    verdict = ("procédé capable (Cpk ≥ 1,33)" if cpk >= 1.33 else "procédé tout juste capable (Cpk entre 1 et 1,33)" if cpk >= 1
+               else "procédé non capable (Cpk < 1) : une part notable de la production risque de sortir des limites")
+    text = (f"Capabilité de {q(value)} (moyenne {num(res['mean'])}) : " + " ; ".join(parts) + f". {verdict}."
+            + ("" if res["normality"]["ok"] else " Mesures non normales : indices approximatifs."))
+    return [_finding("Capabilité", text, aid, "capability", cpk < 1.33 or obs["below"] + obs["above"] > 0)]
 
 
 def explain(r: _Runner, target: str, factors: list[str]) -> list[dict]:
@@ -252,12 +246,12 @@ def run(db, user: User, org: Organization, ds: Dataset, df: pd.DataFrame, templa
                               f"{'compatible avec une loi normale' if ok else 'éloignée d’une loi normale'} "
                               f"(Shapiro-Wilk, {pval(res['p_value'])})." + ("" if ok else " Interprétez la capabilité avec prudence."),
                               aid, "normality", not ok))
-        f += capability(df, R["mesure"], R["lsl"], R["usl"])
+        f += capability_finding(r, R["mesure"], R["lsl"], R["usl"], R["lot"])
         if R["lot"]:
             f += compare(r, df, R["mesure"], R["lot"])
             f += _levene(r, R["mesure"], R["lot"])
         if R["defaut"]:
-            f += pareto(df, R["defaut"])
+            f += pareto_finding(r, R["defaut"])
             if R["lot"]:
                 f += association(r, R["defaut"], R["lot"])
 
