@@ -112,7 +112,10 @@ def logout(resp: Response, db: DB, refresh_token: str | None = Cookie(default=No
 
 @router.get("/me", response_model=UserOut)
 def me(user: CurrentUser):
-    return user
+    from .admin import is_admin
+    out = UserOut.model_validate(user)
+    out.is_admin = is_admin(user)
+    return out
 
 
 class ProfileIn(BaseModel):

@@ -32,6 +32,7 @@ class UserOut(BaseModel):
     full_name: str
     role: str
     organization_id: str
+    is_admin: bool = False
 
 
 class ProjectIn(BaseModel):

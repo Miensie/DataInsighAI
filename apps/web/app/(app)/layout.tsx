@@ -18,6 +18,7 @@ const I = {
   ai: "M12 3v3M12 18v3M3 12h3M18 12h3M7 7l1.8 1.8M15.2 15.2L17 17M7 17l1.8-1.8M15.2 8.8L17 7M9.5 12a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0",
   reports: "M7 3h7l5 5v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v5h5M9 13h6M9 17h6",
   billing: "M3 7h18v10H3zM3 10h18M7 14h3",
+  admin: "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z M9 12l2 2 4-4",
   settings: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1a1.6 1.6 0 0 0-2.7-1.1l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.6 15H3a2 2 0 1 1 0-4h.1a1.6 1.6 0 0 0 1.1-2.7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 9.6 4.4V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0 1.1 2.7H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1.3z",
 };
 
@@ -56,7 +57,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   useEffect(() => { setOpen(false); }, [path]);
 
   // Repère actif qui glisse d'une entrée à l'autre (répond à la navigation)
-  const active = NAV.find((n) => path.startsWith(n.href))?.href ?? (path.startsWith("/return") ? "/billing" : null);
+  const active = [...NAV, { href: "/admin" }].find((n) => path.startsWith(n.href))?.href ?? (path.startsWith("/return") ? "/billing" : null);
   useLayoutEffect(() => {
     const el = navRef.current?.querySelector<HTMLElement>(`[data-href="${active}"]`);
     setMarker(el ? { top: el.offsetTop, height: el.offsetHeight } : null);
@@ -69,6 +70,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </div>
     );
   }
+  const nav = user.is_admin ? [...NAV, { href: "/admin", label: "Suivi administrateur", icon: "admin" as const }] : NAV;
   const initials = (user.full_name || user.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]?.toUpperCase()).join("");
 
   const sidebar = (
@@ -80,7 +82,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           <span aria-hidden="true" className="absolute left-0 right-0 rounded-xl bg-gradient-to-r from-electric to-[#5b8cff] shadow-[0_10px_24px_-12px_rgba(47,107,255,.9)] transition-[transform,height] duration-300 ease-[cubic-bezier(.25,1,.5,1)]"
                 style={{ transform: `translateY(${marker.top}px)`, height: marker.height, top: 0 }} />
         )}
-        {NAV.map((n) => {
+        {nav.map((n) => {
           const on = n.href === active;
           return (
             <Link key={n.href} href={n.href} data-href={n.href} aria-current={on ? "page" : undefined}

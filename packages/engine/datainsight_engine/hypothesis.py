@@ -3,6 +3,7 @@ H0/H1, conditions, statistique, ddl, p-value, alpha, décision, taille d'effet,
 interprétation. La p-value n'est jamais présentée comme mesure d'importance pratique.
 """
 from __future__ import annotations
+import re
 
 from typing import Any
 
@@ -29,6 +30,14 @@ def _decision(p: float, alpha: float) -> str:
     return "Rejet de H0" if p < alpha else "Non-rejet de H0"
 
 
+_DEC = re.compile(r"(?<=\d)\.(?=\d)")
+
+
+def _fr_text(text: str) -> str:
+    """Virgule décimale française dans les phrases d'interprétation (3.14 devient 3,14)."""
+    return _DEC.sub(",", text)
+
+
 def _result(*, test, h0, h1, conditions, statistic, df, p, alpha, effect, interpretation, assumptions=None, extra=None):
     out = {
         "test": test,
@@ -41,7 +50,7 @@ def _result(*, test, h0, h1, conditions, statistic, df, p, alpha, effect, interp
         "alpha": alpha,
         "decision": _decision(p, alpha),
         "effect_size": effect,
-        "interpretation": interpretation + " " + PRACTICAL_NOTE,
+        "interpretation": _fr_text(interpretation) + " " + PRACTICAL_NOTE,
         "assumptions": assumptions or {},
     }
     if extra:
@@ -349,8 +358,8 @@ def tukey_hsd(df: pd.DataFrame, value: str, group: str, alpha: float = 0.05) -> 
         "h0": "Pour chaque paire, les moyennes des deux groupes sont égales.", "h1": "Les moyennes de la paire diffèrent.",
         "conditions": ["Observations indépendantes", "Normalité des résidus", "Homogénéité des variances"],
         "pairs": pairs,
-        "interpretation": f"{n_sig} paire(s) significativement différente(s) sur {len(pairs)} au seuil {alpha}, "
-                          "avec contrôle de l'erreur globale. " + PRACTICAL_NOTE,
+        "interpretation": _fr_text(f"{n_sig} paire(s) significativement différente(s) sur {len(pairs)} au seuil {alpha}, ")
+                          + "avec contrôle de l'erreur globale. " + PRACTICAL_NOTE,
         "assumptions": _assumption_block(groups, alpha),
     }
 
@@ -510,6 +519,6 @@ def anova_twoway(df: pd.DataFrame, value: str, factor_a: str, factor_b: str, alp
         "cells": [{"a": str(a), "b": str(b), "n": int(len(g)), "mean": float(g.mean()),
                    "std": float(g.std(ddof=1)) if len(g) > 1 else None} for (a, b), g in cells],
         "assumptions": assumptions,
-        "interpretation": text + " " + PRACTICAL_NOTE,
+        "interpretation": _fr_text(text) + " " + PRACTICAL_NOTE,
         "warning": None if counts.nunique() == 1 else "Plan déséquilibré : sommes des carrés de type II ; interprétation prudente.",
     }

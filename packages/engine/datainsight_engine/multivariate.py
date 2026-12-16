@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .hypothesis import _fr_text
 import numpy as np
 import pandas as pd
 
@@ -58,7 +59,7 @@ def pca_analysis(df: pd.DataFrame, columns: list[str] | None = None, n_component
         "contributions": [{"variable": c, **{f"CP{j + 1}": float(contrib[i, j]) for j in range(k)}} for i, c in enumerate(cols)],
         "scores": [{"pc1": float(scores[i, 0]), "pc2": float(scores[i, 1]) if k > 1 else 0.0} for i in idx],
         "kaiser_components": kaiser,
-        "interpretation": (f"Les deux premières composantes expliquent {ratio[:2].sum() * 100:.1f} % de la variance totale. "
+        "interpretation": _fr_text(f"Les deux premières composantes expliquent {ratio[:2].sum() * 100:.1f} % de la variance totale. "
                            f"Selon le critère de Kaiser (valeur propre > 1), {kaiser} composante(s) méritent d'être retenues."),
     }
 
@@ -96,7 +97,7 @@ def kmeans_analysis(df: pd.DataFrame, columns: list[str] | None = None, k: int =
         "test": f"K-means ({k} groupes, {'variables centrées-réduites' if standardize else 'unités d origine'})".replace("d origine", "d'origine"),
         "n": int(len(data)), "n_dropped": int(len(df) - len(data)), "columns": cols, "k": k,
         "silhouette": sil, "inertia": float(km.inertia_), "clusters": clusters, "elbow": elbow, "projection": proj,
-        "interpretation": (f"Les {len(data)} observations ont été réparties en {k} groupes. Silhouette moyenne : "
+        "interpretation": _fr_text(f"Les {len(data)} observations ont été réparties en {k} groupes. Silhouette moyenne : "
                            f"{sil:.2f} (séparation {quality}). Comparez plusieurs valeurs de k avec la courbe du coude "
                            f"et la silhouette avant de conclure." if sil is not None else "Silhouette non calculable."),
         "warnings": ["Le k-means suppose des groupes de forme à peu près sphérique et de tailles comparables ; "
@@ -128,6 +129,6 @@ def hierarchical_analysis(df: pd.DataFrame, columns: list[str] | None = None, k:
         "n": int(len(data)), "n_dropped": int(len(df) - len(data)), "columns": cols, "k": k,
         "cophenetic_correlation": float(coph), "clusters": clusters,
         "dendrogram": {"icoord": dg["icoord"], "dcoord": dg["dcoord"], "leaves": [str(x) for x in dg["ivl"]]},
-        "interpretation": (f"Coupure de l'arbre en {k} groupes. Corrélation cophénétique : {coph:.2f} "
+        "interpretation": _fr_text(f"Coupure de l'arbre en {k} groupes. Corrélation cophénétique : {coph:.2f} "
                            f"({'bonne' if coph >= 0.75 else 'moyenne'} fidélité de l'arbre aux distances d'origine)."),
     }

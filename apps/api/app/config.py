@@ -35,6 +35,8 @@ class Settings(BaseSettings):
     mail_from: str = ""                # ex. DataEasy <contact@inovgen.app> (domaine vérifié dans Resend)
     # --- Tâches planifiées appelées de l'extérieur (ex. rappels de fin de pass) ---
     cron_secret: str = ""              # valeur de l'en-tête X-Cron-Secret ; vide = point d'entrée désactivé
+    # --- Administration : adresses e-mail (séparées par des virgules) qui ont accès à la page de suivi /admin ---
+    admin_emails: str = ""
     domain: str = "http://localhost:3000"  # origine publique du site (pour return_url)
     # --- Assistant IA (vide = assistant désactivé) ---
     ai_provider: str = ""            # anthropic | openai | gemini  (openai couvre aussi les API compatibles via ai_base_url)
