@@ -9,7 +9,7 @@ import type { ChartKind } from "@/lib/api";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const PALETTE = ["#2f6bff", "#0b1f4b", "#0e9f7a", "#c98200", "#8a5cf6", "#d23f4e", "#06a1c4", "#9aa6bc"];
 export type ChartOptions = { legend: boolean; xLabel: string; yLabel: string };
-const num = (v: number | null | undefined, d = 4) => (v == null ? "-" : Number(v.toPrecision(d)).toString());
+const num = (v: number | null | undefined, d = 4) => (v == null ? "-" : Number(v.toPrecision(d)).toLocaleString("fr-FR", { maximumFractionDigits: 12, useGrouping: false }));
 
 function Histogram({ d }: { d: any }) {
   const data = d.bins.map((b: any) => ({ label: `${num(b.start, 3)} – ${num(b.end, 3)}`, Effectif: b.count }));
@@ -112,7 +112,7 @@ function Heatmap({ d }: { d: any }) {
             <tr key={r}>
               <th className="pr-2 text-right font-medium">{r}</th>
               {d.matrix[i].map((v: number | null, j: number) => (
-                <td key={j} style={{ background: color(v) }} className={`h-10 w-16 text-center ${v != null && Math.abs(v) > 0.6 ? "text-white" : ""}`}>{v == null ? "-" : v.toFixed(2)}</td>
+                <td key={j} style={{ background: color(v) }} className={`h-10 w-16 text-center ${v != null && Math.abs(v) > 0.6 ? "text-white" : ""}`}>{v == null ? "-" : v.toFixed(2).replace(".", ",")}</td>
               ))}
             </tr>
           ))}
@@ -270,7 +270,7 @@ export default function ChartView({ kind, data, title, options = DEFAULT_OPTIONS
         {kind === "heatmap" && <Heatmap d={data} />}
       </div>
       <p className="mt-2 text-xs text-gray-500">
-        {kind === "scatter" && `${data.n_shown} points affichés sur ${data.n_total}${data.pearson_r != null ? ` · r de Pearson = ${data.pearson_r.toFixed(3)} (corrélation ≠ causalité)` : ""}`}
+        {kind === "scatter" && `${data.n_shown} points affichés sur ${data.n_total}${data.pearson_r != null ? ` · r de Pearson = ${data.pearson_r.toFixed(3).replace(".", ",")} (corrélation ≠ causalité)` : ""}`}
         {kind === "histogram" && `n = ${data.n} · moyenne ${num(data.mean)} · médiane ${num(data.median)}`}
         {kind === "boxplot" && "Moustaches = valeurs dans 1,5 × IQR ; cercle plein = valeurs aberrantes ; cercle blanc = moyenne."}
         {kind === "line" && `${data.n_total} observations${data.aggregated_mean ? " · moyenne de y pour chaque valeur de x" : ""}${data.points.length > 20 ? " · faites glisser la barre du bas pour zoomer" : ""}`}

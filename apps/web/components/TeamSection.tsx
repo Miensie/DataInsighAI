@@ -60,7 +60,7 @@ export default function TeamSection({ isOwner }: { isOwner: boolean }) {
 
       {isOwner && team.can_invite && (
         <form className="grid items-end gap-3 border-t border-gray-100 pt-4 md:grid-cols-[1fr_auto]" onSubmit={invite}>
-          <label className="block text-sm"><span className="mb-1 block text-gray-600">E-mail de la personne à inviter</span>
+          <label className="block text-sm"><span className="mb-1.5 block font-medium text-gray-700">E-mail de la personne à inviter</span>
             <input type="email" required className="input" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="off" disabled={full} /></label>
           <button className="btn btn-primary" disabled={full}>Créer le lien d&apos;invitation</button>
           {full && <p className="text-xs text-gray-500 md:col-span-2">Toutes les places sont occupées. Annulez une invitation ou retirez un membre pour en libérer une.</p>}

@@ -84,7 +84,7 @@ export default function MachineLearningPage() {
   const metricNames = Object.keys(modelResults[0]?.metrics ?? {});
   const cvMetricNames = Object.keys(modelResults[0]?.cross_validation.metrics ?? {});
   const formatMetric = (value: number | null | undefined) =>
-    typeof value === "number" && Number.isFinite(value) ? value.toFixed(4) : "-";
+    typeof value === "number" && Number.isFinite(value) ? value.toFixed(4).replace(".", ",") : "-";
 
   return (
     <div className="space-y-6">

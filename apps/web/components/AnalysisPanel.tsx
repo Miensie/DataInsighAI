@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import ResultView from "@/components/ResultView";
 import { api, post, type AnalysisRecord, type ColumnProfile } from "@/lib/api";
 import Chips from "@/components/Chips";
+import Icon from "@/components/Icons";
 
 type F = { key: string; label: string; t: "num" | "any" | "grp" | "multinum" | "multi" | "alpha" | "select" | "float"; optional?: boolean; options?: [string, string][] };
 const G = (extra: F[] = []): F[] => [{ key: "value", label: "Variable numérique", t: "num" }, { key: "group", label: "Variable de groupe", t: "grp" }, ...extra, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }];
@@ -108,9 +109,12 @@ export default function AnalysisPanel({ projectId, datasetId, columns }: { proje
   }
 
   return (
-    <section className="card space-y-4">
-      <h2 className="font-medium">Analyses statistiques</h2>
-      <label className="block text-sm"><span className="mb-1 block text-gray-600">Analyse</span>
+    <section className="card space-y-5 p-6">
+      <div className="flex items-center gap-3">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#7c5cff]/10 text-[#7c5cff]"><Icon name="sigma" className="h-5 w-5" /></span>
+        <div><h2 className="font-bold text-night">Analyses statistiques</h2><p className="text-sm text-gray-500">Choisissez la méthode et les variables, le moteur vérifie les conditions d&apos;application.</p></div>
+      </div>
+      <label className="block text-sm"><span className="mb-1.5 block font-medium text-gray-700">Analyse</span>
         <select className="input" value={kind} onChange={(e) => { setKind(e.target.value); setVals({}); setError(null); }}>
           {GROUPS.map((g) => (
             <optgroup key={g} label={g}>
@@ -122,7 +126,7 @@ export default function AnalysisPanel({ projectId, datasetId, columns }: { proje
         </select></label>
       <div className="grid gap-3 md:grid-cols-3">
         {spec.fields.map((f) => (
-          <label key={f.key} className="text-sm"><span className="mb-1 block text-gray-600">{f.label}</span>
+          <label key={f.key} className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">{f.label}</span>
             {f.t === "select" && (
               <select className="input" value={(vals[f.key] as string) ?? f.options![0][0]} onChange={(e) => set(f.key, e.target.value)}>
                 {f.options!.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>)}
@@ -136,27 +140,28 @@ export default function AnalysisPanel({ projectId, datasetId, columns }: { proje
           </label>
         ))}
       </div>
-      <button className="btn btn-primary" onClick={run} disabled={busy || allowed[kind] === false}>{busy ? "Calcul…" : "Lancer l'analyse"}</button>
+      <button className="btn btn-primary rounded-full px-5" onClick={run} disabled={busy || allowed[kind] === false}><Icon name="check" className="h-4 w-4" />{busy ? "Calcul…" : "Lancer l'analyse"}</button>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
 
       {current && (
-        <div className="space-y-2 border-t pt-4">
-          <p className="text-xs text-gray-500">Résultat de « {LABEL[current.kind] ?? current.kind} » - calculé par le moteur scientifique.</p>
+        <div className="panel-in space-y-3 border-t border-gray-100 pt-5">
+          <p className="inline-flex items-center gap-2 rounded-full bg-signal/10 px-3 py-1 text-xs font-semibold text-signal"><Icon name="check" className="h-3.5 w-3.5" />Résultat de « {LABEL[current.kind] ?? current.kind} » - calculé par le moteur scientifique.</p>
           <ResultView kind={current.kind} result={current.result} />
         </div>
       )}
 
       {history.length > 0 && (
-        <div className="border-t pt-4">
-          <h3 className="mb-2 text-sm font-medium">Historique du projet</h3>
-          <ul className="divide-y text-sm">
+        <div className="border-t border-gray-100 pt-5">
+          <h3 className="mb-3 font-bold text-night">Historique du projet</h3>
+          <ul className="space-y-1 text-sm">
             {history.slice(0, 15).map((h) => (
-              <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                <span><strong>{LABEL[h.kind] ?? h.kind}</strong> <span className="text-gray-500">· {new Date(h.created_at).toLocaleString("fr-FR")}</span></span>
+              <li key={h.id} className={`flex flex-wrap items-center justify-between gap-2 rounded-xl px-3 py-2 ${current?.id === h.id ? "bg-electric/[.06]" : "hover:bg-surface"}`}>
+                <span className="flex items-center gap-3"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-electric/10 text-electric"><Icon name="chart" className="h-4 w-4" /></span>
+                  <span><span className="block font-semibold text-ink">{LABEL[h.kind] ?? h.kind}</span><span className="text-xs text-gray-500">{new Date(h.created_at).toLocaleString("fr-FR")}</span></span></span>
                 <span className="flex gap-2">
-                  <button className="btn btn-ghost px-2 py-1 text-xs" onClick={() => setCurrent(h)}>Afficher</button>
-                  <button className="btn btn-ghost px-2 py-1 text-xs" onClick={() => rerun(h.id)}>Relancer</button>
-                  <button className="btn btn-ghost px-2 py-1 text-xs" onClick={() => remove(h.id)}>Supprimer</button>
+                  <button className="btn btn-ghost rounded-full px-3 py-1 text-xs" onClick={() => setCurrent(h)}>Afficher</button>
+                  <button className="btn btn-ghost rounded-full px-3 py-1 text-xs" onClick={() => rerun(h.id)}>Relancer</button>
+                  <button className="btn btn-ghost rounded-full px-3 py-1 text-xs" onClick={() => remove(h.id)}>Supprimer</button>
                 </span>
               </li>
             ))}

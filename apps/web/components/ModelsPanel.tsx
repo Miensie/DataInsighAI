@@ -68,7 +68,7 @@ export default function ModelsPanel(props: {
   return (
     <section className="card space-y-5" aria-labelledby="models-title">
       <div>
-        <h2 id="models-title" className="font-medium">Prédire sur de nouvelles données</h2>
+        <h2 id="models-title" className="font-bold text-night">Prédire sur de nouvelles données</h2>
         <p className="text-sm text-gray-600">Enregistrez un modèle, importez un nouveau fichier dans le même projet avec les mêmes colonnes explicatives, puis obtenez une prédiction pour chaque ligne.</p>
       </div>
 

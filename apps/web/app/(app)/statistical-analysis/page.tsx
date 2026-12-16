@@ -6,6 +6,7 @@ import AutoAnalysis from "@/components/AutoAnalysis";
 import UsageTemplates from "@/components/UsageTemplates";
 import { api, type ColumnProfile, type Dataset, type Project } from "@/lib/api";
 import PageHeader from "@/components/PageHeader";
+import Icon from "@/components/Icons";
 
 type Profile = { columns: ColumnProfile[]; n_duplicate_rows: number };
 
@@ -54,12 +55,12 @@ export default function StatisticalAnalysisPage() {
       <PageHeader icon="sigma" title="Analyser"
         lede={<>Lancez l&apos;analyse automatique de votre fichier, ou choisissez vous-même une méthode. Tous les résultats sont calculés par le moteur scientifique.</>} />
       <section className="card grid gap-4 md:grid-cols-2">
-        <label className="text-sm">Projet
+        <label className="text-sm"><span className="mb-1.5 flex items-center gap-2 font-medium text-gray-700"><span className="grid h-6 w-6 place-items-center rounded-lg bg-electric/10 text-electric"><Icon name="layers" className="h-3.5 w-3.5" /></span>Projet</span>
           <select className="input" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
             <option value="">Choisir…</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
-        <label className="text-sm">Jeu de données
+        <label className="text-sm"><span className="mb-1.5 flex items-center gap-2 font-medium text-gray-700"><span className="grid h-6 w-6 place-items-center rounded-lg bg-signal/10 text-signal"><Icon name="file" className="h-3.5 w-3.5" /></span>Jeu de données</span>
           <select className="input" value={datasetId} onChange={(e) => { setAutoStart(false); setDatasetId(e.target.value); }} disabled={!projectId}>
             <option value="">Choisir…</option>{datasets.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
@@ -75,12 +76,18 @@ export default function StatisticalAnalysisPage() {
         )}
       </section>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-      {!datasetId && !error && <p className="text-sm text-gray-500">Choisissez un projet puis un jeu de données pour commencer.</p>}
+      {!datasetId && !error && (
+        <section className="card py-12 text-center">
+          <span className="anim-float mx-auto grid h-16 w-16 place-items-center rounded-2xl bg-electric/10 text-electric"><Icon name="search" className="h-8 w-8" /></span>
+          <p className="mt-4 font-bold text-night">Choisissez un projet puis un jeu de données</p>
+          <p className="mt-1 text-sm text-gray-600">L&apos;analyse en un clic, les parcours par métier et toutes les méthodes apparaîtront ici.</p>
+        </section>
+      )}
       {datasetId && profile && <AutoAnalysis key={`auto-${datasetId}`} datasetId={datasetId} autoStart={autoStart} onDone={() => setHistoryKey((k) => k + 1)} />}
       {datasetId && profile && <UsageTemplates key={`tpl-${datasetId}`} datasetId={datasetId} columns={profile.columns} onDone={() => setHistoryKey((k) => k + 1)} />}
       {datasetId && profile && (
         <div>
-          <h2 className="mb-3 text-sm font-semibold text-night">Ou choisissez vous-même une méthode</h2>
+          <h2 className="mb-3 text-lg font-bold text-night">Ou choisissez vous-même une méthode</h2>
           <AnalysisPanel key={`${datasetId}-${historyKey}`} projectId={projectId} datasetId={datasetId} columns={profile.columns} />
         </div>
       )}

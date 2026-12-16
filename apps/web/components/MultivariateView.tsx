@@ -1,5 +1,6 @@
 "use client";
 import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
+import { Interpretation as Explain, Warn } from "@/components/ResultBits";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const PALETTE = ["#2f6bff", "#0e9f7a", "#c98200", "#8a5cf6", "#d23f4e", "#06a1c4", "#0b1f4b", "#9aa6bc"];
@@ -36,8 +37,8 @@ function Grid({ rows, first, cols, heat }: { rows: any[]; first: string; cols: s
 function Interpretation({ r }: { r: any }) {
   return (
     <>
-      {r.warnings?.length > 0 && <ul className="space-y-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="note">{r.warnings.map((w: string) => <li key={w}>⚠ {w}</li>)}</ul>}
-      {r.interpretation && <p className="rounded-lg bg-blue-50 p-3 text-sm text-night">{r.interpretation}</p>}
+      <Warn items={r.warnings} />
+      <Explain text={r.interpretation} />
     </>
   );
 }

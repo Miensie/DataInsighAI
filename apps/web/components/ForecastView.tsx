@@ -1,5 +1,6 @@
 "use client";
 import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Warn } from "@/components/ResultBits";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const nf = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
@@ -51,7 +52,7 @@ export default function ForecastView({ r }: { r: any }) {
             {bt.improvement_percent != null && <>, {bt.improvement_percent > 0 ? `${nf.format(bt.improvement_percent)} % plus précis` : "pas plus précis"} qu&apos;une prévision naïve</>}</> : "non mesurable (historique trop court)"}</p></div>
       </div>
       {r.warnings?.length > 0 && (
-        <ul className="space-y-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="note">{r.warnings.map((w: string) => <li key={w}>⚠ {w}</li>)}</ul>
+        <Warn items={r.warnings} />
       )}
       <details className="text-sm">
         <summary className="cursor-pointer text-gray-600">Valeurs prévues ({r.forecast.length})</summary>

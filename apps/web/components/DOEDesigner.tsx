@@ -52,11 +52,11 @@ export default function DOEDesigner({ locked }: { locked: boolean }) {
                   onClick={() => setRows((x) => [...x, { name: "", low: "", high: "" }])}>Ajouter un facteur</button>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
-          <label className="text-sm"><span className="mb-1 block text-gray-600">Répétitions</span>
+          <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Répétitions</span>
             <input className="input" type="number" min={1} max={10} value={replicates} onChange={(e) => setReplicates(Number(e.target.value) || 1)} /></label>
-          <label className="text-sm"><span className="mb-1 block text-gray-600">Points au centre (facteurs numériques)</span>
+          <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Points au centre (facteurs numériques)</span>
             <input className="input" type="number" min={0} max={10} value={centers} onChange={(e) => setCenters(Number(e.target.value) || 0)} /></label>
-          <div className="flex items-end"><button className="btn btn-primary w-full py-2.5" disabled={locked}>Générer le plan ({2 ** rows.length * replicates + centers} essais)</button></div>
+          <div className="flex items-end"><button className="btn btn-primary w-full rounded-full py-2.5" disabled={locked}>Générer le plan ({2 ** rows.length * replicates + centers} essais)</button></div>
         </div>
         {error && <p role="alert" className="text-sm text-alerte">{error}</p>}
       </form>

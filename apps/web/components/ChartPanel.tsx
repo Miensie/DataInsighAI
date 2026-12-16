@@ -14,7 +14,7 @@ function Select({ label, value, onChange, options, optional }: {
 }) {
   return (
     <label className="text-sm">
-      <span className="mb-1 block text-gray-600">{label}</span>
+      <span className="mb-1.5 block font-medium text-gray-700">{label}</span>
       <select className="input" value={value} onChange={(e) => onChange(e.target.value)}>
         {optional && <option value="">Aucune</option>}
         {!optional && value === "" && <option value="" disabled>Choisir…</option>}
@@ -86,13 +86,13 @@ export default function ChartPanel({ datasetId, columns, bare = false }: { datas
         </>}
         {kind === "pca" && <Select label="Couleur par" value={g} onChange={setG} options={groups} optional />}
         {kind !== "heatmap" && (
-          <label className="text-sm"><span className="mb-1 block text-gray-600">Titre</span>
+          <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Titre</span>
             <input className="input" value={title} placeholder="Automatique" onChange={(e) => setTitle(e.target.value)} /></label>
         )}
       </div>
       {kind === "pca" && (
         <fieldset className="text-sm">
-          <legend className="mb-1 text-gray-600">Variables (toutes les numériques si aucune n&apos;est cochée ; au moins 2 sinon)</legend>
+          <legend className="mb-1.5 font-medium text-gray-700">Variables (toutes les numériques si aucune n&apos;est cochée ; au moins 2 sinon)</legend>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {numeric.map((c) => (
               <label key={c} className="inline-flex items-center gap-1.5">

@@ -26,15 +26,15 @@ export default function ContactForm({ locale = "fr" }: { locale?: Locale }) {
   }
   return (
     <form onSubmit={onSubmit} className="mt-6 grid gap-4 sm:grid-cols-2">
-      <label className="block text-sm"><span className="mb-1 block text-gray-600">{t.name}</span>
+      <label className="block text-sm"><span className="mb-1.5 block font-medium text-gray-700">{t.name}</span>
         <input name="name" required maxLength={120} className="input" autoComplete="name" /></label>
-      <label className="block text-sm"><span className="mb-1 block text-gray-600">{t.email}</span>
+      <label className="block text-sm"><span className="mb-1.5 block font-medium text-gray-700">{t.email}</span>
         <input name="email" type="email" required className="input" autoComplete="email" /></label>
-      <label className="block text-sm"><span className="mb-1 block text-gray-600">{t.company}</span>
+      <label className="block text-sm"><span className="mb-1.5 block font-medium text-gray-700">{t.company}</span>
         <input name="company" maxLength={120} className="input" autoComplete="organization" /></label>
-      <label className="block text-sm"><span className="mb-1 block text-gray-600">{t.subject}</span>
+      <label className="block text-sm"><span className="mb-1.5 block font-medium text-gray-700">{t.subject}</span>
         <select name="subject" className="input">{t.subjects.map((s) => <option key={s}>{s}</option>)}</select></label>
-      <label className="block text-sm sm:col-span-2"><span className="mb-1 block text-gray-600">{t.message}</span>
+      <label className="block text-sm sm:col-span-2"><span className="mb-1.5 block font-medium text-gray-700">{t.message}</span>
         <textarea name="message" required minLength={10} maxLength={3000} rows={6} className="input resize-y" /></label>
       <div className="flex flex-wrap items-center gap-4 sm:col-span-2">
         <button className="btn btn-primary px-5 py-2.5">{t.send}</button>

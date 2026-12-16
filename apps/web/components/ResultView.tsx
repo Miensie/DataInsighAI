@@ -4,9 +4,10 @@ import ChartView from "@/components/Charts";
 import ForecastView from "@/components/ForecastView";
 import { CapabilityView, ControlChartView, DOEView, GageRRView, ParetoView } from "@/components/QualityViews";
 import { HierarchicalView, KMeansView, MLView, PCAView } from "@/components/MultivariateView";
+import { Interpretation, Warn } from "@/components/ResultBits";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export const fmt = (v: unknown, d = 4) => (typeof v === "number" ? (Number.isInteger(v) ? String(v) : Number(v.toPrecision(d)).toString()) : "-");
+export const fmt = (v: unknown, d = 4) => (typeof v === "number" ? (Number.isInteger(v) ? String(v) : Number(v.toPrecision(d)).toLocaleString("fr-FR", { maximumFractionDigits: 12, useGrouping: false })) : "-");
 const fmtP = (p: number | null) => (p == null ? "-" : p < 0.0001 ? "< 0,0001" : p.toPrecision(3).replace(".", ","));
 const fmtDf = (df: any) => (df == null ? "-" : typeof df === "object" ? Object.entries(df).map(([k, v]) => `${k === "between" ? "inter" : k === "within" ? "intra" : k} ${fmt(v as number)}`).join(" · ") : fmt(df));
 
@@ -21,10 +22,6 @@ function Table({ head, rows }: { head: string[]; rows: (string | number | null |
   );
 }
 
-function Warn({ items }: { items?: string[] }) {
-  if (!items?.length) return null;
-  return <ul className="space-y-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="note">{items.map((w) => <li key={w}>⚠ {w}</li>)}</ul>;
-}
 
 function Assumptions({ a }: { a: any }) {
   if (!a || Object.keys(a).length === 0) return null;
@@ -45,7 +42,7 @@ function TestResult({ r }: { r: any }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
         <h3 className="text-lg font-semibold text-night">{r.test}</h3>
-        {r.decision && <span className={`rounded-full px-3 py-1 text-xs font-medium ${reject ? "bg-blue-100 text-blue-800" : "bg-gray-100 text-gray-700"}`}>{r.decision} (α = {r.alpha})</span>}
+        {r.decision && <span className={`rounded-full px-3 py-1 text-xs font-medium ${reject ? "bg-blue-100 text-blue-800" : "bg-gray-100 text-gray-700"}`}>{r.decision} (α = {fmt(r.alpha)})</span>}
       </div>
       <dl className="grid gap-x-6 gap-y-1 text-sm md:grid-cols-2">
         <div><dt className="inline font-medium">H0 : </dt><dd className="inline">{r.h0}</dd></div>
@@ -69,7 +66,7 @@ function TestResult({ r }: { r: any }) {
       <Assumptions a={r.assumptions} />
       {r.conditions && <details className="text-sm"><summary className="cursor-pointer font-medium">Conditions d&apos;application</summary><ul className="mt-1 list-disc pl-5 text-gray-700">{r.conditions.map((c: string) => <li key={c}>{c}</li>)}</ul></details>}
       {r.warning && <Warn items={[r.warning]} />}
-      <p className="rounded-lg bg-blue-50 p-3 text-sm text-night">{r.interpretation}</p>
+      <Interpretation text={r.interpretation} />
     </div>
   );
 }
@@ -130,7 +127,7 @@ function AnovaTwoWay({ r }: { r: any }) {
       <Assumptions a={r.assumptions} />
       {r.warning && <Warn items={[r.warning]} />}
       {r.conditions && <details className="text-sm"><summary className="cursor-pointer font-medium">Conditions d&apos;application</summary><ul className="mt-1 list-disc pl-5 text-gray-700">{r.conditions.map((c: string) => <li key={c}>{c}</li>)}</ul></details>}
-      <p className="rounded-lg bg-blue-50 p-3 text-sm text-night">{r.interpretation}</p>
+      <Interpretation text={r.interpretation} />
     </div>
   );
 }

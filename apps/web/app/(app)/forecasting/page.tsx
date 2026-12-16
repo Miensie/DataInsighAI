@@ -6,6 +6,7 @@ import ForecastView from "@/components/ForecastView";
 import { api, post, type ColumnProfile, type Dataset } from "@/lib/api";
 import PageHeader from "@/components/PageHeader";
 import PlanNotice from "@/components/PlanNotice";
+import Icon from "@/components/Icons";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const DATE_HINT = /date|jour|mois|semaine|p[ée]riode|ann[ée]e|trimestre|day|month|week|year|time/i;
@@ -64,37 +65,37 @@ export default function ForecastingPage() {
       <DatasetPicker onChange={setDs} />
       {ds && columns.length > 0 && (
         <form onSubmit={run} className="card grid gap-4 md:grid-cols-3">
-          <label className="text-sm"><span className="mb-1 block text-gray-600">Colonne de dates</span>
+          <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Colonne de dates</span>
             <select className="input" required value={date} onChange={(e) => setDate(e.target.value)}>
               <option value="">Choisir…</option>{dateCols.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
             </select></label>
-          <label className="text-sm"><span className="mb-1 block text-gray-600">Valeur à prévoir</span>
+          <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Valeur à prévoir</span>
             <select className="input" required value={value} onChange={(e) => setValue(e.target.value)}>
               <option value="">Choisir…</option>{numCols.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
             </select></label>
-          <label className="text-sm"><span className="mb-1 block text-gray-600">Combien de périodes à prévoir</span>
+          <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Combien de périodes à prévoir</span>
             <input className="input" type="number" min={1} max={60} value={horizon} onChange={(e) => setHorizon(Number(e.target.value) || 1)} /></label>
-          <label className="text-sm"><span className="mb-1 block text-gray-600">Regrouper par</span>
+          <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Regrouper par</span>
             <select className="input" value={freq} onChange={(e) => setFreq(e.target.value)}>
               <option value="auto">Automatique (selon l&apos;écart entre les dates)</option><option value="D">Jour</option><option value="W">Semaine</option>
               <option value="M">Mois</option><option value="Q">Trimestre</option><option value="Y">Année</option>
             </select></label>
-          <label className="text-sm"><span className="mb-1 block text-gray-600">Valeur par période</span>
+          <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Valeur par période</span>
             <select className="input" value={aggregation} onChange={(e) => setAggregation(e.target.value)}>
               <option value="sum">Somme (ventes, quantités, commandes)</option><option value="mean">Moyenne (prix, températures, taux)</option>
             </select></label>
           <div className="flex items-end">
-            <button className="btn btn-primary w-full py-2.5" disabled={busy || allowed === false}>{busy ? "Calcul en cours…" : "Lancer la prévision"}</button>
+            <button className="btn btn-primary w-full rounded-full py-2.5" disabled={busy || allowed === false}>{busy ? "Calcul en cours…" : "Lancer la prévision"}</button>
           </div>
           {dateCols.length === 0 && <p className="text-sm text-gray-500 md:col-span-3">Ce fichier ne contient pas de colonne de texte ou de dates : ajoutez une colonne de dates pour prévoir.</p>}
           {error && <p role="alert" className="text-sm text-alerte md:col-span-3">{error}</p>}
         </form>
       )}
       {result && (
-        <section className="card anim-fade space-y-4">
+        <section className="card anim-fade space-y-5 p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-semibold text-night">Prévision de « {result.value} »</h2>
-            <Link href="/reports" className="btn btn-ghost">Ajouter à un rapport</Link>
+            <h2 className="text-xl font-extrabold text-night">Prévision de « {result.value} »</h2>
+            <Link href="/reports" className="btn btn-ghost rounded-full"><Icon name="file" className="h-4 w-4" />Ajouter à un rapport</Link>
           </div>
           <ForecastView r={result} />
         </section>

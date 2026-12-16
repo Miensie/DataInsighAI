@@ -5,6 +5,7 @@ import DatasetPicker from "@/components/DatasetPicker";
 import { api, post, type AnalysisRecord, type Project, type Usage } from "@/lib/api";
 import PageHeader from "@/components/PageHeader";
 import PlanNotice from "@/components/PlanNotice";
+import Icon from "@/components/Icons";
 
 type Report = { id: string; project_id: string; title: string; format: string; size_bytes: number; analysis_ids: string[]; created_at: string };
 const FORMATS = [
@@ -82,23 +83,23 @@ export default function ReportsPage() {
       <DatasetPicker withDataset={false} onProject={setProject} />
 
       {project && (
-        <form onSubmit={generate} className="card space-y-5">
+        <form onSubmit={generate} className="card space-y-6 p-6">
           <fieldset>
-            <legend className="text-sm font-semibold text-night">Analyses à inclure ({picked.length} / 30)</legend>
+            <legend className="flex w-full flex-wrap items-center justify-between gap-2 font-bold text-night"><span>Analyses à inclure</span><span className="rounded-full bg-electric/10 px-2.5 py-0.5 text-xs font-semibold text-electric">{picked.length} / 30 choisies</span></legend>
             {analyses.length === 0 ? (
               <p className="mt-2 text-sm text-gray-500">Aucune analyse dans ce projet. Lancez-en depuis l&apos;espace Analyser ou Machine Learning.</p>
             ) : (
-              <ul className="mt-2 max-h-72 divide-y divide-gray-100 overflow-y-auto rounded-lg border border-gray-200">
+              <ul className="mt-3 max-h-80 space-y-1.5 overflow-y-auto">
                 {analyses.map((a) => (
                   <li key={a.id}>
-                    <label className="flex cursor-pointer items-start gap-3 px-3 py-2.5 text-sm hover:bg-gray-50">
+                    <label className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 text-sm transition-colors ${picked.includes(a.id) ? "border-electric/40 bg-electric/[.05]" : "border-gray-100 hover:bg-surface"}`}>
                       <input type="checkbox" className="mt-1 accent-electric" checked={picked.includes(a.id)} disabled={!picked.includes(a.id) && picked.length >= 30}
                              onChange={(e) => setPicked((p) => e.target.checked ? [...p, a.id] : p.filter((x) => x !== a.id))} />
                       <span className="min-w-0">
-                        <span className="font-medium text-ink">{label(a)}</span>
+                        <span className="font-semibold text-ink">{label(a)}</span>
                         <span className="block truncate text-xs text-gray-500">
-                          {Object.entries(a.params).filter(([, v]) => v != null && v !== "").map(([k, v]) => `${k} : ${Array.isArray(v) ? v.join(", ") : String(v)}`).join(" · ")}
-                          {" - "}{new Date(a.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}
+                          {Object.entries(a.params).filter(([k, v]) => v != null && v !== "" && typeof v !== "number" && typeof v !== "boolean" && !["chart", "freq", "aggregation"].includes(k)).map(([, v]) => (Array.isArray(v) ? v.join(", ") : String(v))).join(", ")}
+                          {" | "}{new Date(a.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}
                         </span>
                       </span>
                     </label>
@@ -109,52 +110,53 @@ export default function ReportsPage() {
           </fieldset>
 
           <div className="grid gap-4 md:grid-cols-2">
-            <label className="text-sm md:col-span-2"><span className="mb-1 block text-gray-600">Titre</span>
+            <label className="text-sm md:col-span-2"><span className="mb-1.5 block font-medium text-gray-700">Titre</span>
               <input className="input" required maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-            <label className="text-sm"><span className="mb-1 block text-gray-600">Objectif de l&apos;étude</span>
+            <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Objectif de l&apos;étude</span>
               <textarea className="input min-h-28" maxLength={4000} value={objective} onChange={(e) => setObjective(e.target.value)}
                         placeholder="Ex. : vérifier que la pureté est homogène entre les trois lots de décembre." /></label>
-            <label className="text-sm"><span className="mb-1 block text-gray-600">Conclusion</span>
+            <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Conclusion</span>
               <textarea className="input min-h-28" maxLength={8000} value={conclusion} onChange={(e) => setConclusion(e.target.value)}
                         placeholder="Laissez vide pour une synthèse des décisions statistiques, signalée comme automatique." /></label>
           </div>
 
           <fieldset>
-            <legend className="mb-2 text-sm text-gray-600">Format</legend>
+            <legend className="mb-2 font-bold text-night">Format</legend>
             <div className="grid gap-2 sm:grid-cols-4">
               {FORMATS.map((f) => (
-                <label key={f.id} className={`cursor-pointer rounded-lg border px-3 py-2.5 text-sm transition-colors ${format === f.id ? "border-electric bg-electric/[.06] ring-1 ring-electric" : "border-gray-300 hover:border-gray-400"}`}>
+                <label key={f.id} className={`lift flex cursor-pointer items-start gap-3 rounded-2xl border p-3.5 text-sm ${format === f.id ? "border-electric bg-electric/[.05] ring-2 ring-electric/15" : "border-gray-100 bg-white"}`}>
                   <input type="radio" name="format" value={f.id} className="sr-only" checked={format === f.id} onChange={() => setFormat(f.id)} />
-                  <span className="font-semibold text-night">{f.label}</span>
-                  <span className="block text-xs text-gray-500">{f.hint}</span>
+                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[0.62rem] font-extrabold ${format === f.id ? "bg-electric text-white" : "bg-electric/10 text-electric"}`}>{({ docx: "DOC", xlsx: "XLS" } as Record<string, string>)[f.id] ?? f.id.toUpperCase()}</span>
+                  <span><span className="font-semibold text-night">{f.label}</span>
+                  <span className="block text-xs text-gray-500">{f.hint}</span></span>
                 </label>
               ))}
             </div>
           </fieldset>
 
           {error && <p role="alert" className="text-sm text-alerte">{error}</p>}
-          <button className="btn btn-primary" disabled={busy || picked.length === 0 || !canExport}>
-            {busy ? <><span className="compute-bars" aria-hidden="true"><span className="!bg-white" /><span className="!bg-white" /><span className="!bg-white" /></span>Mise en page du rapport…</> : "Générer le rapport"}
+          <button className="btn btn-primary rounded-full px-6 py-3" disabled={busy || picked.length === 0 || !canExport}>
+            {busy ? <><span className="compute-bars" aria-hidden="true"><span className="!bg-white" /><span className="!bg-white" /><span className="!bg-white" /></span>Mise en page du rapport…</> : <><Icon name="file" className="h-4 w-4" />Générer le rapport</>}
           </button>
         </form>
       )}
 
       <section className="card p-0">
-        <h2 className="px-5 pt-5 font-semibold text-night">Rapports générés</h2>
+        <h2 className="px-5 pt-5 font-bold text-night">Rapports générés</h2>
         {reports.length === 0 ? <p className="px-5 pb-5 pt-2 text-sm text-gray-500">Aucun rapport pour l&apos;instant.</p> : (
           <ul className="mt-2 divide-y divide-gray-100">
             {reports.map((r) => (
               <li key={r.id} className={`flex flex-wrap items-center justify-between gap-3 px-5 py-3 ${r.id === fresh ? "anim-fade bg-electric/[.04]" : ""}`}>
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-gray-200 text-[0.7rem] font-bold text-night">{r.format.toUpperCase()}</span>
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-electric/10 text-[0.65rem] font-extrabold text-electric">{r.format.toUpperCase()}</span>
                   <span className="min-w-0">
                     <span className="block truncate font-medium text-ink">{r.title}</span>
                     <span className="text-xs text-gray-500">{r.analysis_ids.length} analyse(s) · {size(r.size_bytes)} · {new Date(r.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}</span>
                   </span>
                 </div>
                 <span className="flex gap-2">
-                  <button className="btn btn-ghost px-3 py-1.5" onClick={() => download(r).catch((e) => setError(e.message))}>Télécharger</button>
-                  <button className="btn px-3 py-1.5 text-gray-500 hover:text-alerte"
+                  <button className="btn btn-ghost rounded-full px-3 py-1.5" onClick={() => download(r).catch((e) => setError(e.message))}>Télécharger</button>
+                  <button className="btn rounded-full px-3 py-1.5 text-gray-500 hover:bg-alerte/10 hover:text-alerte"
                           onClick={async () => { await api(`/reports/${r.id}`, { method: "DELETE" }); loadReports(); }}>Supprimer</button>
                 </span>
               </li>

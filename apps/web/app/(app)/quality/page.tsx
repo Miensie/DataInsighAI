@@ -8,6 +8,7 @@ import { CapabilityView, ControlChartView, DOEView, GageRRView, ParetoView } fro
 import { api, post, type ColumnProfile, type Dataset } from "@/lib/api";
 import PageHeader from "@/components/PageHeader";
 import PlanNotice from "@/components/PlanNotice";
+import Icon from "@/components/Icons";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Tool = "control_chart" | "capability" | "gage_rr" | "pareto" | "doe_factorial";
@@ -93,13 +94,13 @@ export default function QualityPage() {
   }
 
   const sel = (k: string, label: string, opts: string[], optional = false) => (
-    <label className="text-sm"><span className="mb-1 block text-gray-600">{label}{optional ? " (facultatif)" : ""}</span>
+    <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">{label}{optional ? " (facultatif)" : ""}</span>
       <select className="input" value={v[k] ?? ""} onChange={(e) => set(k, e.target.value)}>
         <option value="">{optional ? "Aucune" : "Choisir…"}</option>{opts.map((c) => <option key={c} value={c}>{c}</option>)}
       </select></label>
   );
   const numIn = (k: string, label: string) => (
-    <label className="text-sm"><span className="mb-1 block text-gray-600">{label}</span>
+    <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">{label}</span>
       <input className="input" inputMode="decimal" value={v[k] ?? ""} onChange={(e) => set(k, e.target.value)} placeholder="Facultatif" /></label>
   );
 
@@ -132,7 +133,7 @@ export default function QualityPage() {
         <form onSubmit={run} className="card grid gap-4 md:grid-cols-3">
           {tool === "control_chart" && <>
             {sel("value", "Mesure, ou nombre de défauts / défectueux", numeric)}
-            <label className="text-sm"><span className="mb-1 block text-gray-600">Type de carte</span>
+            <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Type de carte</span>
               <select className="input" value={v.chart ?? "auto"} onChange={(e) => set("chart", e.target.value)}>
                 {CHART_OPTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
             {["xbar_r", "xbar_s", "auto"].includes(v.chart ?? "auto") && sel("subgroup", "Sous-groupe (lot, heure, échantillon)", groups, true)}
@@ -152,12 +153,12 @@ export default function QualityPage() {
             {numIn("tolerance", "Tolérance (USL − LSL), pour le %R&R en tolérance")}
           </>}
           {tool === "doe_factorial" && <>
-            <fieldset className="text-sm md:col-span-2"><legend className="mb-1 text-gray-600">Facteurs (2 niveaux chacun)</legend>
+            <fieldset className="text-sm md:col-span-2"><legend className="mb-1.5 font-medium text-gray-700">Facteurs (2 niveaux chacun)</legend>
               <div className="flex flex-wrap gap-2">
                 {all.filter((c) => c !== v.response).map((c) => {
                   const on = doeFactors.includes(c);
                   return <button key={c} type="button" aria-pressed={on} onClick={() => setDoeFactors((x) => on ? x.filter((y) => y !== c) : [...x, c])}
-                                 className={`rounded-full border px-3 py-1 text-xs ${on ? "border-electric bg-electric text-white" : "border-gray-300 bg-white text-ink hover:border-gray-400"}`}>{c}</button>;
+                                 className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm ${on ? "border-electric bg-electric text-white" : "border-gray-200 bg-white text-gray-700 hover:border-electric/60"}`}>{on && <Icon name="check" className="h-3.5 w-3.5" />}{c}</button>;
                 })}
               </div></fieldset>
             {sel("response", "Réponse mesurée", numeric.filter((c) => !doeFactors.includes(c)))}
@@ -167,16 +168,16 @@ export default function QualityPage() {
             {sel("weight", "Pondérer par (coût, durée, quantité…)", numeric, true)}
           </>}
           <div className="flex items-end md:col-start-3">
-            <button className="btn btn-primary w-full py-2.5" disabled={busy || locked}>{busy ? "Calcul en cours…" : "Lancer"}</button>
+            <button className="btn btn-primary w-full rounded-full py-2.5" disabled={busy || locked}>{busy ? "Calcul en cours…" : "Lancer"}</button>
           </div>
           {error && <p role="alert" className="text-sm text-alerte md:col-span-3">{error}</p>}
         </form>
       )}
       {result && (
-        <section className="card anim-fade space-y-4">
+        <section className="card anim-fade space-y-5 p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="font-semibold text-night">{TOOLS.find((t) => t.id === result.kind)?.title}</h2>
-            <Link href="/reports" className="btn btn-ghost">Ajouter à un rapport</Link>
+            <h2 className="text-xl font-extrabold text-night">{TOOLS.find((t) => t.id === result.kind)?.title}</h2>
+            <Link href="/reports" className="btn btn-ghost rounded-full"><Icon name="file" className="h-4 w-4" />Ajouter à un rapport</Link>
           </div>
           {result.kind === "control_chart" && <ControlChartView r={result.r} />}
           {result.kind === "capability" && <CapabilityView r={result.r} />}

@@ -60,6 +60,10 @@ h1, .display { font-family: var(--font-display); letter-spacing: -0.03em; font-w
   @apply w-full rounded-xl border border-gray-200 bg-white px-3 py-2.5 text-sm text-ink placeholder:text-gray-400 focus:border-electric focus:outline-none focus:ring-2 focus:ring-electric/25;
 }
 .card { @apply rounded-2xl border border-gray-100 bg-white p-5; box-shadow: 0 14px 40px -34px rgb(11 31 75 / .5); }
+.card table thead tr { background: var(--color-surface); }
+.card table th { font-size: .75rem; font-weight: 600; color: var(--color-gray-500); padding-top: .55rem; padding-bottom: .55rem; }
+.card table tbody tr { border-color: var(--color-gray-100); transition: background-color .15s; }
+.card table tbody tr:hover { background: color-mix(in srgb, var(--color-surface) 70%, white); }
 .page-title { @apply text-3xl font-extrabold text-night; }
 .page-lede { @apply mt-1 max-w-3xl text-sm text-gray-600; }
 

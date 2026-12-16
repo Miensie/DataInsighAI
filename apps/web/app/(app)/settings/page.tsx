@@ -64,7 +64,7 @@ export default function SettingsPage() {
 
       <Section title="Profil" desc={`Connecté avec ${user.email}.`}>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); profile.run(() => api("/auth/me", { method: "PATCH", body: JSON.stringify({ full_name: name }) }), "Profil enregistré."); }}>
-          <label className="block text-sm"><span className="mb-1 block text-gray-600">Nom complet (auteur des rapports)</span>
+          <label className="block text-sm"><span className="mb-1.5 block font-medium text-gray-700">Nom complet (auteur des rapports)</span>
             <input className="input" maxLength={200} value={name} onChange={(e) => setName(e.target.value)} /></label>
           <button className="btn btn-primary">Enregistrer le profil</button>
           {profile.view}
@@ -77,9 +77,9 @@ export default function SettingsPage() {
           const f = new FormData(e.currentTarget), form = e.currentTarget;
           pwd.run(async () => { await post("/auth/change-password", { current_password: f.get("current"), new_password: f.get("new") }); form.reset(); }, "Mot de passe modifié.");
         }}>
-          <label className="block text-sm"><span className="mb-1 block text-gray-600">Mot de passe actuel</span>
+          <label className="block text-sm"><span className="mb-1.5 block font-medium text-gray-700">Mot de passe actuel</span>
             <input name="current" type="password" required className="input" autoComplete="current-password" /></label>
-          <label className="block text-sm"><span className="mb-1 block text-gray-600">Nouveau mot de passe (10 caractères minimum)</span>
+          <label className="block text-sm"><span className="mb-1.5 block font-medium text-gray-700">Nouveau mot de passe (10 caractères minimum)</span>
             <input name="new" type="password" required minLength={10} className="input" autoComplete="new-password" /></label>
           <button className="btn btn-primary">Changer le mot de passe</button>
           {pwd.view}
@@ -88,7 +88,7 @@ export default function SettingsPage() {
 
       <Section title="Espace et rapports" desc={org.is_owner ? "Le nom et le logo apparaissent sur la page de titre des rapports." : "Seul le propriétaire de l'espace peut modifier ces informations."}>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); orgS.run(async () => { await api("/organization", { method: "PATCH", body: JSON.stringify({ name: orgName }) }); await loadOrg(); }, "Nom de l'espace enregistré."); }}>
-          <label className="block text-sm"><span className="mb-1 block text-gray-600">Nom de l&apos;organisation</span>
+          <label className="block text-sm"><span className="mb-1.5 block font-medium text-gray-700">Nom de l&apos;organisation</span>
             <input className="input" required maxLength={200} value={orgName} disabled={!org.is_owner} onChange={(e) => setOrgName(e.target.value)} /></label>
           {org.is_owner && <button className="btn btn-primary">Enregistrer le nom</button>}
         </form>
@@ -133,9 +133,9 @@ export default function SettingsPage() {
             const f = new FormData(e.currentTarget);
             del.run(async () => { await post("/auth/delete-account", { email: f.get("email"), password: f.get("password") }); router.replace("/"); }, "Compte supprimé.");
           }}>
-            <label className="block text-sm"><span className="mb-1 block text-gray-600">Confirmez votre e-mail</span>
+            <label className="block text-sm"><span className="mb-1.5 block font-medium text-gray-700">Confirmez votre e-mail</span>
               <input name="email" type="email" required className="input" autoComplete="off" /></label>
-            <label className="block text-sm"><span className="mb-1 block text-gray-600">Mot de passe</span>
+            <label className="block text-sm"><span className="mb-1.5 block font-medium text-gray-700">Mot de passe</span>
               <input name="password" type="password" required className="input" autoComplete="current-password" /></label>
             <button className="btn bg-alerte text-white hover:bg-red-700">Supprimer définitivement</button>
             {del.view}

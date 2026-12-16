@@ -1,5 +1,6 @@
 "use client";
 import { Bar, CartesianGrid, Cell, ComposedChart, Legend, Line, ReferenceLine, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
+import { Interpretation, Warn } from "@/components/ResultBits";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const nf = (d = 3) => new Intl.NumberFormat("fr-FR", { maximumSignificantDigits: d });
@@ -17,10 +18,6 @@ function Stat({ label, value, tone }: { label: string; value: React.ReactNode; t
   );
 }
 
-function Warn({ items }: { items?: string[] }) {
-  if (!items?.length) return null;
-  return <ul className="space-y-1 rounded-lg bg-amber-50 p-3 text-sm text-amber-800" role="note">{items.map((w) => <li key={w}>⚠ {w}</li>)}</ul>;
-}
 
 /** Une carte de Shewhart : valeurs, ligne centrale, limites (qui peuvent varier avec la taille des sous-groupes), signaux. */
 function Chart({ title, points, signals = true, height = 260 }: { title: string; points: any[]; signals?: boolean; height?: number }) {
@@ -51,7 +48,7 @@ function Chart({ title, points, signals = true, height = 260 }: { title: string;
 export function ControlChartView({ r }: { r: any }) {
   return (
     <div className="space-y-4">
-      <p className={`rounded-xl p-3 text-sm ${r.in_control ? "bg-signal/10 text-ink" : "bg-red-50 text-red-900"}`}>{r.interpretation}</p>
+      <Interpretation text={r.interpretation} tone={r.in_control ? "good" : "bad"} />
       <div className="grid gap-3 sm:grid-cols-4">
         <Stat label="Carte" value={<span className="text-sm font-medium">{r.chart_name}</span>} />
         <Stat label="Ligne centrale" value={n(r.center)} />
@@ -84,7 +81,7 @@ export function CapabilityView({ r }: { r: any }) {
   const tone = (v: number | null) => (v == null ? undefined : v >= 1.33 ? "good" : v < 1 ? "bad" : undefined);
   return (
     <div className="space-y-4">
-      <p className="text-sm text-ink">{r.interpretation}</p>
+      <Interpretation text={r.interpretation} />
       <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
         <Stat label="Cp" value={n(r.cp, 3)} tone={tone(r.cp)} />
         <Stat label="Cpk" value={n(r.cpk, 3)} tone={tone(r.cpk)} />
@@ -124,7 +121,7 @@ export function ParetoView({ r }: { r: any }) {
   const items = r.items.slice(0, 20);
   return (
     <div className="space-y-4">
-      <p className="text-sm text-ink">{r.interpretation}</p>
+      <Interpretation text={r.interpretation} />
       <div className="h-72 w-full">
         <ResponsiveContainer>
           <ComposedChart data={items} margin={{ top: 8, right: 8, bottom: 40, left: 4 }}>
@@ -169,7 +166,7 @@ export function GageRRView({ r }: { r: any }) {
   const inter = parts.map((p) => Object.fromEntries([["part", p], ...r.part_operator_means.filter((x: any) => x.part === p).map((x: any) => [x.operator, x.mean])]));
   return (
     <div className="space-y-4">
-      <p className={`rounded-xl p-3 text-sm ${tone === "bad" ? "bg-red-50 text-red-900" : tone === "good" ? "bg-signal/10 text-ink" : "bg-amber-50 text-amber-900"}`}>{r.interpretation}</p>
+      <Interpretation text={r.interpretation} tone={tone === "bad" ? "bad" : tone === "good" ? "good" : "warn"} />
       <div className="grid gap-3 sm:grid-cols-4">
         <Stat label="%R&R (variation de l'étude)" value={`${n(r.grr_percent, 3)} %`} tone={r.grr_tolerance_percent == null ? tone : undefined} />
         <Stat label="%R&R (tolérance)" value={r.grr_tolerance_percent == null ? "-" : `${n(r.grr_tolerance_percent, 3)} %`} tone={r.grr_tolerance_percent == null ? undefined : tone} />
@@ -231,7 +228,7 @@ export function DOEView({ r }: { r: any }) {
   const bLevels = ip ? [...new Set<string>(ip.cells.map((c: any) => String(c.b)))] : [];
   return (
     <div className="space-y-4">
-      <p className="text-sm text-ink">{r.interpretation}</p>
+      <Interpretation text={r.interpretation} />
       <div className="grid gap-3 sm:grid-cols-4">
         <Stat label="Essais analysés" value={r.n_runs} />
         <Stat label="Moyenne générale" value={n(r.mean)} />

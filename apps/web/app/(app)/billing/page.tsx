@@ -139,13 +139,13 @@ export default function Billing() {
           </div>
           <p className="text-sm text-gray-600">Ces informations sont transmises à Chariow pour le paiement. Le reçu sera envoyé à {me?.email}.</p>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="text-sm"><span className="mb-1 block text-gray-600">Prénom</span>
+            <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Prénom</span>
               <input name="first_name" required maxLength={50} defaultValue={first} className="input" autoComplete="given-name" /></label>
-            <label className="text-sm"><span className="mb-1 block text-gray-600">Nom</span>
+            <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Nom</span>
               <input name="last_name" required maxLength={50} defaultValue={rest.join(" ")} className="input" autoComplete="family-name" /></label>
-            <label className="text-sm"><span className="mb-1 block text-gray-600">Pays</span>
+            <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Pays</span>
               <select name="phone_country" defaultValue="CI" className="input">{COUNTRIES.map(([c, l, d]) => <option key={c} value={c}>{l} (+{d})</option>)}</select></label>
-            <label className="text-sm"><span className="mb-1 block text-gray-600">Téléphone</span>
+            <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Téléphone</span>
               <input name="phone_number" required inputMode="numeric" pattern="[0-9 ]{6,20}" className="input" placeholder="Numéro sans l'indicatif" autoComplete="tel-national" /></label>
           </div>
           <p className="text-xs text-gray-500">Le pays détermine les moyens de paiement proposés par Chariow : Mobile Money, carte bancaire ou autre selon
