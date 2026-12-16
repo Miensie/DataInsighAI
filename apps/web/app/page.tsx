@@ -20,12 +20,12 @@ const STEPS = [
 const CAPABILITIES = [
   { t: "Statistiques", d: "Descriptives, corrélations, tests t, ANOVA à un et deux facteurs, Welch, Tukey, Mann-Whitney, Wilcoxon, Kruskal-Wallis, Friedman, khi-deux, Shapiro-Wilk, Lilliefors, Levene, Bartlett." },
   { t: "Régressions", d: "Linéaire multiple avec diagnostics (VIF, Durbin-Watson, Breusch-Pagan, Cook), logistique, polynomiale, Ridge, Lasso, Elastic Net." },
+  { t: "Prévisions", d: "Lissage exponentiel (ETS) avec tendance et saisonnalité, choix du modèle par AICc, intervalle de prévision et contrôle sur le passé récent." },
   { t: "Machine Learning", d: "Modèles linéaires, arbres et forêts aléatoires, comparés sur les mêmes données. Enregistrez le meilleur et prédisez sur un nouveau fichier, export CSV." },
   { t: "Analyses multivariées", d: "Analyse en composantes principales (valeurs propres, corrélations, contributions), k-means avec coude et silhouette, classification hiérarchique avec dendrogramme." },
   { t: "Visualisations", d: "Histogrammes, barres, secteurs, courbes, nuages de points, boîtes à moustaches, violons, matrices de corrélation, ACP. Export SVG et PNG." },
   { t: "Assistant IA", d: "Questions en langage naturel ; l'assistant déclenche les vraies analyses et vous les explique." },
   { t: "Équipe", d: "Offre Business : invitez jusqu'à 5 membres qui partagent les projets, les analyses et les modèles de l'espace." },
-  { t: "Sécurité", d: "Espaces isolés par organisation, mots de passe Argon2, consentement avant tout envoi à un fournisseur d'IA, suppression effective du compte." },
 ];
 
 const METHODS = ["Test t de Welch", "ANOVA à deux facteurs", "Tukey HSD", "Mann-Whitney", "Kruskal-Wallis", "Khi-deux",
