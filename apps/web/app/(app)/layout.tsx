@@ -72,28 +72,29 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const initials = (user.full_name || user.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]?.toUpperCase()).join("");
 
   const sidebar = (
-    <aside className="graph-paper-night flex h-full w-64 flex-col px-4 py-5 text-sm text-blue-100">
-      <Link href="/dashboard" className="mb-8 px-2"><Logo /></Link>
+    <aside className="flex h-full w-64 flex-col border-r border-gray-100 bg-white px-4 py-5 text-sm text-gray-600">
+      <Link href="/dashboard" className="mb-8 px-2"><Logo tone="dark" /></Link>
+      <p className="mb-2 px-3 text-xs font-semibold text-gray-400">Espace de travail</p>
       <nav ref={navRef} className="relative space-y-0.5" aria-label="Navigation principale">
         {marker && (
-          <span aria-hidden="true" className="absolute left-0 right-0 rounded-lg bg-electric transition-[transform,height] duration-300 ease-[cubic-bezier(.25,1,.5,1)]"
+          <span aria-hidden="true" className="absolute left-0 right-0 rounded-xl bg-gradient-to-r from-electric to-[#5b8cff] shadow-[0_10px_24px_-12px_rgba(47,107,255,.9)] transition-[transform,height] duration-300 ease-[cubic-bezier(.25,1,.5,1)]"
                 style={{ transform: `translateY(${marker.top}px)`, height: marker.height, top: 0 }} />
         )}
         {NAV.map((n) => {
           const on = n.href === active;
           return (
             <Link key={n.href} href={n.href} data-href={n.href} aria-current={on ? "page" : undefined}
-                  className={`relative flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors ${on ? "text-white" : "hover:bg-white/[.07] hover:text-white"}`}>
+                  className={`relative flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium transition-colors ${on ? "text-white" : "hover:bg-electric/5 hover:text-electric"}`}>
               <Icon d={I[n.icon]} />{n.label}
             </Link>
           );
         })}
       </nav>
-      <div className="mt-auto flex items-center gap-3 border-t border-white/10 px-2 pt-4">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/10 text-xs font-semibold text-white">{initials}</span>
+      <div className="mt-auto flex items-center gap-3 rounded-2xl bg-surface px-3 py-3">
+        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-electric to-[#5b8cff] text-xs font-bold text-white">{initials}</span>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-medium text-white">{user.full_name || "Mon compte"}</p>
-          <button className="text-xs text-blue-200 underline-offset-2 hover:underline"
+          <p className="truncate font-semibold text-night">{user.full_name || "Mon compte"}</p>
+          <button className="text-xs text-gray-500 underline-offset-2 hover:text-electric hover:underline"
                   onClick={async () => { await post("/auth/logout"); router.push("/"); }}>Se déconnecter</button>
         </div>
       </div>
@@ -101,11 +102,11 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   );
 
   return (
-    <div className="min-h-screen bg-surface lg:flex">
+    <div className="min-h-screen bg-[#f5f7fc] lg:flex">
       <div className="sticky top-0 hidden h-screen lg:block">{sidebar}</div>
-      <header className="sticky top-0 z-30 flex items-center justify-between bg-night px-4 py-3 lg:hidden">
-        <Link href="/dashboard"><Logo /></Link>
-        <button className="rounded-lg p-2 text-white hover:bg-white/10" aria-expanded={open} aria-controls="mobile-nav"
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-gray-100 bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
+        <Link href="/dashboard"><Logo tone="dark" /></Link>
+        <button className="rounded-lg p-2 text-night hover:bg-gray-100" aria-expanded={open} aria-controls="mobile-nav"
                 onClick={() => setOpen((o) => !o)} aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}>
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}

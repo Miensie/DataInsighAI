@@ -1,24 +1,29 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { api, post, type Project, type Usage } from "@/lib/api";
+import CountUp from "@/components/CountUp";
+import Icon, { type IconName } from "@/components/Icons";
+import { api, post, type Project, type Usage, type User } from "@/lib/api";
 import { ASSISTANT_ENABLED } from "@/lib/features";
 
 type Activity = { event: string; label: string; kind: string | null; format: string | null; created_at: string };
 const fr = (v: number) => v.toLocaleString("fr-FR");
 
-function Meter({ label, used, limit, delay }: { label: string; used: number; limit: number; delay: number }) {
+/** Jauge circulaire de quota : se remplit à l'arrivée, change de couleur près de la limite. */
+function Ring({ label, used, limit, delay }: { label: string; used: number; limit: number; delay: number }) {
   const pct = Math.min(100, (100 * used) / Math.max(limit, 1));
-  const tone = pct >= 90 ? "bg-alerte" : pct >= 70 ? "bg-ambre" : "bg-electric";
+  const color = pct >= 90 ? "#d23f4e" : pct >= 70 ? "#c98200" : "#2f6bff";
+  const C = 2 * Math.PI * 26;
   return (
-    <div>
-      <div className="flex items-baseline justify-between gap-2 text-sm">
-        <span className="text-gray-700">{label}</span>
-        <span className="tabular text-gray-500">{fr(used)} / {fr(limit)}</span>
-      </div>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-gray-100" role="progressbar" aria-label={label}
-           aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
-        <div className={`anim-fill h-full rounded-full ${tone}`} style={{ width: `${Math.max(pct, used > 0 ? 1.5 : 0)}%`, animationDelay: `${delay}s` }} />
+    <div className="flex items-center gap-4" role="progressbar" aria-label={label} aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+      <svg viewBox="0 0 64 64" className="h-16 w-16 shrink-0 -rotate-90" aria-hidden="true">
+        <circle cx="32" cy="32" r="26" fill="none" stroke="#e8edf7" strokeWidth="7" />
+        {used > 0 && <circle cx="32" cy="32" r="26" fill="none" stroke={color} strokeWidth="7" strokeLinecap="round"
+                className="anim-draw" style={{ ["--len" as string]: C, strokeDasharray: `${(C * Math.max(pct, used > 0 ? 2 : 0)) / 100} ${C}`, animationDelay: `${delay}s` } as React.CSSProperties} />}
+      </svg>
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-gray-700">{label}</p>
+        <p className="tabular text-lg font-bold text-night">{fr(used)} <span className="text-sm font-medium text-gray-400">/ {fr(limit)}</span></p>
       </div>
     </div>
   );
@@ -32,19 +37,33 @@ function when(iso: string) {
   return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short" });
 }
 
+const ACTIONS: { href: string; t: string; d: string; icon: IconName; tone: string }[] = [
+  { href: "/projects", t: "Importer des données", d: "CSV, Excel, JSON ou Parquet", icon: "upload", tone: "bg-electric/10 text-electric" },
+  { href: "/statistical-analysis", t: "Analyser", d: "Tests, régressions, ACP", icon: "sigma", tone: "bg-signal/10 text-signal" },
+  { href: "/forecasting", t: "Prévisions", d: "Tendance et saisonnalité", icon: "forecast", tone: "bg-[#7c5cff]/10 text-[#7c5cff]" },
+  { href: "/quality", t: "Outils qualité", d: "Pareto, capabilité, cartes", icon: "gauge", tone: "bg-ambre/10 text-ambre" },
+  { href: "/reports", t: "Rapports", d: "PDF, Word, Excel ou CSV", icon: "file", tone: "bg-alerte/10 text-alerte" },
+];
+
 export default function Dashboard() {
   const [usage, setUsage] = useState<Usage | null>(null);
+  const [user, setUser] = useState<User | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [activity, setActivity] = useState<Activity[] | null>(null);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [hello, setHello] = useState("Bonjour");
 
   const load = () => {
     api<Usage>("/usage").then(setUsage).catch(() => {});
     api<Project[]>("/projects").then(setProjects).catch(() => {});
     api<Activity[]>("/activity").then(setActivity).catch(() => setActivity([]));
   };
-  useEffect(load, []);
+  useEffect(() => {
+    load();
+    api<User>("/auth/me").then(setUser).catch(() => {});
+    if (new Date().getHours() >= 18) setHello("Bonsoir");
+  }, []);
 
   async function create(e: React.FormEvent) {
     e.preventDefault();
@@ -53,55 +72,92 @@ export default function Dashboard() {
     catch (err) { setError(err instanceof Error ? err.message : "Erreur"); }
   }
 
-  const counters = usage ? [
-    { k: "Projets", v: usage.projects.used },
-    { k: "Jeux de données", v: usage.datasets.used },
-    { k: "Analyses réalisées", v: usage.analyses_total ?? 0 },
-    { k: "Modèles entraînés", v: usage.models_trained ?? 0 },
+  const plan = usage ? usage.plan.charAt(0) + usage.plan.slice(1).toLowerCase() : "";
+  const first = (user?.full_name || "").trim().split(/\s+/)[0];
+  const counters: { k: string; v: number; icon: IconName; tone: string }[] = usage ? [
+    { k: "Projets", v: usage.projects.used, icon: "layers", tone: "from-electric to-[#5b8cff]" },
+    { k: "Jeux de données", v: usage.datasets.used, icon: "file", tone: "from-signal to-[#3cc49c]" },
+    { k: "Analyses réalisées", v: usage.analyses_total ?? 0, icon: "chart", tone: "from-[#7c5cff] to-[#a08bff]" },
+    { k: "Modèles entraînés", v: usage.models_trained ?? 0, icon: "brain", tone: "from-ambre to-[#f0b23d]" },
   ] : [];
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="page-title">Tableau de bord</h1>
-          {usage && <p className="page-lede">Offre {usage.plan.charAt(0) + usage.plan.slice(1).toLowerCase()} · <Link href="/billing" className="text-electric hover:underline">voir les offres</Link></p>}
+    <div className="space-y-7">
+      <section className="relative overflow-hidden rounded-3xl bg-night px-6 py-8 text-white sm:px-9">
+        <div aria-hidden="true" className="blob blob-a -right-10 -top-16 h-64 w-64 bg-electric/50" />
+        <div aria-hidden="true" className="blob blob-b bottom-[-60px] right-1/3 h-48 w-48 bg-signal/25" />
+        <svg aria-hidden="true" viewBox="0 0 200 200" className="spin-slow absolute -right-12 top-1/2 hidden h-56 w-56 -translate-y-1/2 text-white/15 md:block">
+          <circle cx="100" cy="100" r="92" fill="none" stroke="currentColor" strokeWidth="1.5" strokeDasharray="4 8" />
+        </svg>
+        <div className="relative flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <h1 className="text-3xl font-extrabold sm:text-4xl">{hello}{first ? ` ${first}` : ""}</h1>
+            <p className="mt-2 max-w-lg text-blue-100/85">Importez un fichier ou ouvrez un projet : DataEasy choisit les analyses et vous explique les résultats.</p>
+            {usage && (
+              <p className="mt-4 inline-flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-white/10 px-3.5 py-1.5 text-sm">
+                <span className="inline-flex items-center gap-2 whitespace-nowrap"><span className="h-2 w-2 rounded-full bg-signal" />Offre {plan}</span>
+                <Link href="/billing" className="whitespace-nowrap font-semibold text-white underline-offset-2 hover:underline">{usage.plan === "FREE" ? "Passer à une offre supérieure" : "Voir les offres"}</Link>
+              </p>
+            )}
+          </div>
+          <Link href="/projects" className="btn rounded-full bg-white px-5 py-3 text-night hover:bg-blue-50"><Icon name="upload" className="h-4 w-4" />Importer des données</Link>
         </div>
-      </div>
+      </section>
 
       {usage && (
-        <section className="grid grid-cols-2 overflow-hidden rounded-xl border border-gray-200 bg-white md:grid-cols-4" aria-label="Chiffres clés">
-          {counters.map((c, i) => (
-            <div key={c.k} className={`px-5 py-5 ${i % 2 ? "border-l" : ""} ${i >= 2 ? "border-t md:border-t-0" : ""} md:border-l md:first:border-l-0 border-gray-200`}>
-              <p className="text-sm text-gray-500">{c.k}</p>
-              <p className="display tabular mt-1 text-4xl text-night">{fr(c.v)}</p>
+        <section className="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Chiffres clés">
+          {counters.map((c) => (
+            <div key={c.k} className="lift rounded-2xl border border-gray-100 bg-white p-5 shadow-[0_14px_40px_-32px_rgba(11,31,75,.5)]">
+              <span className={`grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br text-white ${c.tone}`}><Icon name={c.icon} className="h-5 w-5" /></span>
+              <p className="mt-4 text-sm text-gray-500">{c.k}</p>
+              <p className="mt-0.5 text-3xl font-extrabold text-night"><CountUp value={c.v} duration={900} /></p>
             </div>
           ))}
         </section>
       )}
 
+      <section aria-labelledby="actions-title">
+        <h2 id="actions-title" className="text-lg font-bold text-night">Actions rapides</h2>
+        <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+          {ACTIONS.map((a) => (
+            <Link key={a.href} href={a.href} className="lift group rounded-2xl border border-gray-100 bg-white p-4 shadow-[0_14px_40px_-34px_rgba(11,31,75,.5)]">
+              <span className={`grid h-10 w-10 place-items-center rounded-xl ${a.tone}`}><Icon name={a.icon} className="h-5 w-5" /></span>
+              <span className="mt-3 block font-semibold text-night group-hover:text-electric">{a.t}</span>
+              <span className="mt-0.5 block text-xs text-gray-500">{a.d}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       <div className="grid gap-6 lg:grid-cols-[1.35fr_1fr]">
         <div className="space-y-6">
-          <section className="card">
-            <h2 className="font-semibold text-night">Nouveau projet</h2>
+          <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-[0_14px_40px_-34px_rgba(11,31,75,.5)]">
+            <h2 className="font-bold text-night">Nouveau projet</h2>
             <form onSubmit={create} className="mt-3 flex flex-col gap-3 sm:flex-row">
-              <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. : Contrôle qualité des lots de décembre" required maxLength={200} />
-              <button className="btn btn-primary shrink-0">Créer le projet</button>
+              <input className="input rounded-xl" value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. : Contrôle qualité des lots de décembre" required maxLength={200} />
+              <button className="btn btn-primary shrink-0 rounded-xl"><Icon name="plus" className="h-4 w-4" />Créer le projet</button>
             </form>
             {error && <p role="alert" className="mt-2 text-sm text-alerte">{error}</p>}
           </section>
 
-          <section className="card p-0">
-            <h2 className="px-5 pt-5 font-semibold text-night">Projets récents</h2>
+          <section className="rounded-2xl border border-gray-100 bg-white shadow-[0_14px_40px_-34px_rgba(11,31,75,.5)]">
+            <div className="flex items-center justify-between px-5 pt-5">
+              <h2 className="font-bold text-night">Projets récents</h2>
+              {projects.length > 0 && <Link href="/projects" className="text-sm font-semibold text-electric hover:underline">Tout voir</Link>}
+            </div>
             {projects.length === 0 ? (
-              <p className="px-5 pb-5 pt-2 text-sm text-gray-500">Créez votre premier projet, puis importez-y un fichier de données.</p>
+              <div className="px-5 pb-6 pt-4 text-center">
+                <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-electric/10 text-electric"><Icon name="layers" className="h-7 w-7" /></span>
+                <p className="mt-3 text-sm text-gray-600">Créez votre premier projet, puis importez-y un fichier de données.</p>
+              </div>
             ) : (
-              <ul className="mt-2 divide-y divide-gray-100">
+              <ul className="mt-3 space-y-1 px-2 pb-3">
                 {projects.slice(0, 6).map((p) => (
                   <li key={p.id}>
-                    <Link href={`/projects/${p.id}`} className="group flex items-center justify-between gap-4 px-5 py-3 hover:bg-gray-50">
-                      <span className="min-w-0">
-                        <span className="block truncate font-medium text-ink group-hover:text-electric">{p.name}</span>
+                    <Link href={`/projects/${p.id}`} className="group flex items-center gap-3 rounded-xl px-3 py-2.5 hover:bg-surface">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-electric/10 text-sm font-bold text-electric">{p.name.trim().charAt(0).toUpperCase()}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-semibold text-ink group-hover:text-electric">{p.name}</span>
                         <span className="text-xs text-gray-500">Créé le {new Date(p.created_at).toLocaleDateString("fr-FR")}</span>
                       </span>
                       <svg viewBox="0 0 16 16" className="h-4 w-4 shrink-0 text-gray-400 transition-transform group-hover:translate-x-0.5 group-hover:text-electric" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
@@ -115,23 +171,28 @@ export default function Dashboard() {
 
         <div className="space-y-6">
           {usage && (
-            <section className="card space-y-4" aria-label="Consommation des quotas">
-              <h2 className="font-semibold text-night">Quotas</h2>
-              <Meter label="Projets" used={usage.projects.used} limit={usage.projects.limit} delay={0.05} />
-              <Meter label="Jeux de données" used={usage.datasets.used} limit={usage.datasets.limit} delay={0.12} />
-              <Meter label="Analyses ce mois-ci" used={usage.analyses_this_month.used} limit={usage.analyses_this_month.limit} delay={0.19} />
-              {ASSISTANT_ENABLED && usage.ai_tokens_per_month && <Meter label="Tokens IA ce mois-ci" used={usage.ai_tokens_per_month.used} limit={usage.ai_tokens_per_month.limit} delay={0.26} />}
+            <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-[0_14px_40px_-34px_rgba(11,31,75,.5)]" aria-label="Consommation des quotas">
+              <div className="flex items-center justify-between">
+                <h2 className="font-bold text-night">Quotas</h2>
+                <span className="rounded-full bg-electric/10 px-2.5 py-0.5 text-xs font-semibold text-electric">{plan}</span>
+              </div>
+              <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+                <Ring label="Projets" used={usage.projects.used} limit={usage.projects.limit} delay={0.05} />
+                <Ring label="Jeux de données" used={usage.datasets.used} limit={usage.datasets.limit} delay={0.15} />
+                <Ring label="Analyses ce mois-ci" used={usage.analyses_this_month.used} limit={usage.analyses_this_month.limit} delay={0.25} />
+                {ASSISTANT_ENABLED && usage.ai_tokens_per_month && <Ring label="Tokens IA ce mois-ci" used={usage.ai_tokens_per_month.used} limit={usage.ai_tokens_per_month.limit} delay={0.35} />}
+              </div>
             </section>
           )}
-          <section className="card">
-            <h2 className="font-semibold text-night">Dernières activités</h2>
+          <section className="rounded-2xl border border-gray-100 bg-white p-5 shadow-[0_14px_40px_-34px_rgba(11,31,75,.5)]">
+            <h2 className="font-bold text-night">Dernières activités</h2>
             {activity && activity.length === 0 && <p className="mt-2 text-sm text-gray-500">Rien pour l&apos;instant.</p>}
             {activity && activity.length > 0 && (
-              <ol className="mt-4 space-y-3 border-l border-trame pl-4">
+              <ol className="mt-4 space-y-4 border-l-2 border-electric/15 pl-5">
                 {activity.slice(0, 8).map((a, i) => (
                   <li key={i} className="relative text-sm">
-                    <span className="absolute -left-[21px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-electric" aria-hidden="true" />
-                    <span className="text-ink">{a.label}{a.kind ? ` : ${a.kind}` : ""}{a.format ? ` (${a.format.toUpperCase()})` : ""}</span>
+                    <span className="absolute -left-[27px] top-0.5 h-3 w-3 rounded-full border-[3px] border-white bg-electric shadow" aria-hidden="true" />
+                    <span className="font-medium text-ink">{a.label}{a.kind ? ` : ${a.kind}` : ""}{a.format ? ` (${a.format.toUpperCase()})` : ""}</span>
                     <span className="block text-xs text-gray-500">{when(a.created_at)}</span>
                   </li>
                 ))}
