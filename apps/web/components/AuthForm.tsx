@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Logo from "@/components/Logo";
+import Photo from "@/components/Photo";
 import { post } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 
@@ -50,9 +51,11 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
 
   return (
     <main className="grid min-h-screen bg-white lg:grid-cols-[1fr_1.1fr]">
-      <aside className="graph-paper-night relative hidden flex-col justify-between p-10 lg:flex">
-        <Link href={t.home} aria-label={t.homeLabel}><Logo /></Link>
-        <div>
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-night p-10 lg:flex">
+        <div aria-hidden="true" className="absolute inset-0"><Photo src={isLogin ? "/images/connexion.jpg" : "/images/inscription.jpg"} alt="" className="h-full w-full" imgClassName="anim-photo" /></div>
+        <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-t from-night via-night/80 to-night/40" />
+        <Link href={t.home} aria-label={t.homeLabel} className="relative"><Logo /></Link>
+        <div className="relative">
           <p className="display max-w-md text-4xl leading-tight text-white">
             {isLogin ? t.pitchLogin : t.pitchRegister}
           </p>
@@ -60,7 +63,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
             {t.pitchNote}
           </p>
         </div>
-        <svg viewBox="0 0 400 90" className="w-full max-w-md" aria-hidden="true">
+        <svg viewBox="0 0 400 90" className="relative w-full max-w-md" aria-hidden="true">
           <path d="M0 70 C60 68 80 30 130 34 S220 72 270 50 S350 14 400 18" fill="none" stroke="#2f6bff" strokeWidth="2.5"
                 className="anim-draw" style={{ ["--len" as string]: 520 } as React.CSSProperties} />
           {[[0, 70], [130, 34], [270, 50], [400, 18]].map(([x, y], i) => (
@@ -71,7 +74,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
       <div className="flex flex-col px-4 py-8 sm:px-10">
         <Link href={t.home} className="lg:hidden" aria-label={t.homeLabel}><Logo tone="dark" /></Link>
         <form onSubmit={onSubmit} className="m-auto w-full max-w-sm space-y-4 py-10">
-          <h1 className="text-3xl text-night">{isLogin ? t.titleLogin : t.titleRegister}</h1>
+          <h1 className="text-3xl font-extrabold text-night">{isLogin ? t.titleLogin : t.titleRegister}</h1>
           <p className="text-sm text-gray-600">{isLogin ? t.subLogin : t.subRegister}</p>
           {!isLogin && (
             <label className="block text-sm"><span className="mb-1 block text-gray-700">{t.name}</span>
@@ -88,7 +91,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
             {!isLogin && <span className="mt-1 block text-xs text-gray-500">{t.min}</span>}
           </label>
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-alerte">{error}</p>}
-          <button className="btn btn-primary w-full py-2.5" disabled={busy}>
+          <button className="btn btn-primary w-full rounded-full py-3" disabled={busy}>
             {busy ? <span className="compute-bars" aria-label={t.sending}><span className="!bg-white" /><span className="!bg-white" /><span className="!bg-white" /></span>
                   : isLogin ? t.submitLogin : t.submitRegister}
           </button>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import ContactForm from "@/components/ContactForm";
-import Logo, { Mark } from "@/components/Logo";
+import { SiteFooter, SiteNav } from "@/components/SiteChrome";
 import SetLang from "@/components/SetLang";
 import { CONTACT } from "@/lib/contact";
 import type { Locale } from "@/lib/i18n";
@@ -26,24 +26,17 @@ export default function ContactPage({ locale = "fr" }: { locale?: Locale }) {
   const t = T[locale];
   return (
     <div className="flex min-h-screen flex-col bg-white">
-      <header className="graph-paper-night">
+      <div className="hero-bg relative overflow-hidden">
         <SetLang locale={locale} />
-        <nav className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6" aria-label="Navigation">
-          <Link href={t.home} aria-label="DataEasy"><Logo /></Link>
-          <div className="flex items-center gap-1 text-sm">
-            <Link href={t.otherHref} hrefLang={locale === "fr" ? "en" : "fr"}
-                  className="rounded-md border border-white/20 px-2 py-1 text-xs font-semibold text-blue-100 hover:text-white">{t.other}</Link>
-            <Link href="/login" className="whitespace-nowrap px-2 py-2 font-medium text-white hover:text-blue-100 sm:px-3">{t.login}</Link>
-            <Link href="/register" className="btn btn-primary ml-1 whitespace-nowrap px-3 sm:px-4"><span className="sm:hidden">{t.signupShort}</span><span className="hidden sm:inline">{t.signup}</span></Link>
-          </div>
-        </nav>
-        <div className="mx-auto max-w-6xl px-4 pb-14 pt-10 sm:px-6">
-          <h1 className="anim-fade text-4xl text-white sm:text-5xl">{t.title}</h1>
-          <p className="anim-fade mt-4 max-w-xl text-lg text-blue-100/85" style={{ animationDelay: ".12s" }}>
+        <div aria-hidden="true" className="blob blob-a -left-24 top-10 h-72 w-72 bg-electric/20" />
+        <SiteNav locale={locale} otherHref={t.otherHref} />
+        <div className="relative mx-auto max-w-6xl px-4 pb-16 pt-10 text-center sm:px-6">
+          <h1 className="anim-fade text-4xl font-extrabold text-night sm:text-5xl">{t.title}</h1>
+          <p className="anim-fade mx-auto mt-4 max-w-xl text-lg text-gray-600" style={{ animationDelay: ".12s" }}>
             {t.lede}
           </p>
         </div>
-      </header>
+      </div>
 
       <main className="mx-auto grid w-full max-w-6xl flex-1 gap-12 px-4 py-16 sm:px-6 lg:grid-cols-[0.8fr_1.2fr]">
         <section aria-labelledby="direct" className="space-y-6">
@@ -68,19 +61,14 @@ export default function ContactPage({ locale = "fr" }: { locale?: Locale }) {
           <p className="text-sm text-gray-600">{t.client}</p>
         </section>
 
-        <section aria-labelledby="form-title" className="card p-6 sm:p-8">
+        <section aria-labelledby="form-title" className="rounded-3xl border border-gray-100 bg-white p-6 shadow-[0_24px_60px_-34px_rgba(11,31,75,.45)] sm:p-8">
           <h2 id="form-title" className="display text-2xl text-night">{t.write}</h2>
           <p className="mt-1 text-sm text-gray-600">{t.writeNote}</p>
           <ContactForm locale={locale} />
         </section>
       </main>
 
-      <footer className="graph-paper-night">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-blue-100/80 sm:px-6">
-          <Link href={t.home} className="inline-flex items-center gap-2 hover:text-white"><Mark className="h-5 w-5" /> DataEasy</Link>
-          <span>{t.footer}</span>
-        </div>
-      </footer>
+      <SiteFooter locale={locale} otherHref={t.otherHref} />
     </div>
   );
 }

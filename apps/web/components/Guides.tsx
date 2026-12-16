@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Logo, { Mark } from "@/components/Logo";
+import { SiteFooter, SiteNav } from "@/components/SiteChrome";
 import SetLang from "@/components/SetLang";
 import { GUIDES, type Guide } from "@/lib/guides";
 import type { Locale } from "@/lib/i18n";
@@ -23,26 +23,9 @@ function Shell({ locale, otherHref, children }: { locale: Locale; otherHref: str
   return (
     <div className="flex min-h-screen flex-col bg-white">
       <SetLang locale={locale} />
-      <header className="graph-paper-night">
-        <nav className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6" aria-label="Navigation">
-          <Link href={t.home} aria-label="DataEasy"><Logo /></Link>
-          <div className="flex items-center gap-1 text-sm">
-            <Link href={t.guides} className="hidden px-3 py-2 text-blue-100 hover:text-white sm:inline">{t.all}</Link>
-            <Link href={otherHref} hrefLang={locale === "fr" ? "en" : "fr"}
-                  className="rounded-md border border-white/20 px-2 py-1 text-xs font-semibold text-blue-100 hover:text-white">{locale === "fr" ? "EN" : "FR"}</Link>
-            <Link href="/login" className="whitespace-nowrap px-2 py-2 font-medium text-white hover:text-blue-100 sm:px-3">{t.login}</Link>
-            <Link href="/register" className="btn btn-primary ml-1 whitespace-nowrap px-3 sm:px-4">{t.signup}</Link>
-          </div>
-        </nav>
-      </header>
+      <div className="hero-bg"><SiteNav locale={locale} otherHref={otherHref} /></div>
       <main className="flex-1">{children}</main>
-      <footer className="graph-paper-night">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-blue-100/80 sm:px-6">
-          <Link href={t.home} className="inline-flex items-center gap-2 hover:text-white"><Mark className="h-5 w-5" /> DataEasy</Link>
-          <span>{t.footer}</span>
-          <Link href={t.contact} className="hover:text-white">Contact</Link>
-        </div>
-      </footer>
+      <SiteFooter locale={locale} otherHref={otherHref} />
     </div>
   );
 }
@@ -52,12 +35,12 @@ export function GuideIndex({ locale }: { locale: Locale }) {
   return (
     <Shell locale={locale} otherHref={t.otherHref}>
       <section className="mx-auto max-w-4xl px-4 py-16 sm:px-6">
-        <h1 className="display text-4xl text-night sm:text-5xl">{t.indexTitle}</h1>
+        <h1 className="display text-4xl font-extrabold text-night sm:text-5xl">{t.indexTitle}</h1>
         <p className="mt-4 max-w-2xl text-lg text-gray-600">{t.indexLede}</p>
         <ul className="mt-12 grid gap-5 sm:grid-cols-2">
           {GUIDES.map((g) => (
             <li key={g.id}>
-              <Link href={`${t.guides}/${g.slug[locale]}`} className="block h-full rounded-2xl border border-gray-200 p-6 transition-colors hover:border-electric">
+              <Link href={`${t.guides}/${g.slug[locale]}`} className="lift block h-full rounded-2xl border border-gray-100 bg-white p-6 shadow-[0_14px_40px_-30px_rgba(11,31,75,.5)]">
                 <h2 className="font-semibold text-night">{g.title[locale]}</h2>
                 <p className="mt-2 text-sm leading-relaxed text-gray-600">{g.description[locale]}</p>
                 <span className="mt-4 inline-block text-sm font-medium text-electric">{t.read}</span>
@@ -95,11 +78,11 @@ export function GuideArticle({ locale, guide }: { locale: Locale; guide: Guide }
             </section>
           ))}
         </div>
-        <aside className="mt-14 rounded-2xl bg-night p-8 text-white">
+        <aside className="relative mt-14 overflow-hidden rounded-3xl bg-night p-8 text-white"><div aria-hidden="true" className="blob blob-a -right-16 -top-16 h-56 w-56 bg-electric/40" /><div className="relative">
           <h2 className="display text-2xl">{t.cta}</h2>
           <p className="mt-2 max-w-xl text-blue-100/85">{t.ctaLede}</p>
-          <Link href="/register" className="btn btn-primary mt-6 px-5 py-2.5">{guide.tool[locale]}</Link>
-        </aside>
+          <Link href="/register" className="btn mt-6 rounded-full bg-white px-5 py-2.5 text-night hover:bg-blue-50">{guide.tool[locale]}</Link>
+        </div></aside>
         <nav className="mt-14" aria-label={t.others}>
           <h2 className="text-lg font-semibold text-night">{t.others}</h2>
           <ul className="mt-3 grid gap-2 sm:grid-cols-2">

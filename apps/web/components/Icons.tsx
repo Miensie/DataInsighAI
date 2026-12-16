@@ -1,0 +1,32 @@
+/** Petites icônes au trait (24 × 24), dessinées pour DataEasy. */
+const P: Record<string, string> = {
+  cart: "M3 4h2l2.4 10.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 7H6.2 M9 20a1 1 0 1 0 0-.01 M17 20a1 1 0 1 0 0-.01",
+  flask: "M9 3h6 M10 3v6l-5.5 9.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3 M7.5 15h9",
+  chat: "M4 5h16v11H9l-5 4z M8 9.5h8 M8 12.5h5",
+  coins: "M12 7c4.4 0 8-1.1 8-2.5S16.4 2 12 2 4 3.1 4 4.5 7.6 7 12 7z M4 4.5v5C4 10.9 7.6 12 12 12s8-1.1 8-2.5v-5 M4 9.5v5c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-5 M4 14.5v5c0 1.4 3.6 2.5 8 2.5s8-1.1 8-2.5v-5",
+  people: "M9 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z M2.5 20c.6-3.4 3.3-5.5 6.5-5.5s5.9 2.1 6.5 5.5 M16 4.3a3.5 3.5 0 0 1 0 6.4 M18 14.8c2 .7 3.2 2.5 3.5 5.2",
+  cap: "M2 9l10-5 10 5-10 5z M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5 M22 9v6",
+  sigma: "M18 5H6l6 7-6 7h12",
+  trend: "M3 17l6-6 4 4 8-8 M15 7h6v6",
+  forecast: "M3 3v18h18 M7 15l4-5 3 3 3-4 M17 9l3-3 M15 17h.01 M18 15h.01",
+  brain: "M12 3v18 M8 6a3 3 0 0 0-3 3 3 3 0 0 0-1 5.5A3 3 0 0 0 8 19h4 M16 6a3 3 0 0 1 3 3 3 3 0 0 1 1 5.5A3 3 0 0 1 16 19h-4 M8 6a3 3 0 0 1 4-2.8A3 3 0 0 1 16 6",
+  layers: "M12 3l9 5-9 5-9-5z M3 13l9 5 9-5 M3 17.5l9 5 9-5",
+  chart: "M4 20V10 M10 20V4 M16 20v-7 M22 20H2",
+  gauge: "M4 18a8 8 0 1 1 16 0 M12 18l4-6 M8 18h8",
+  team: "M7 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M17 10a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M1.5 20c.5-3 2.7-5 5.5-5s5 2 5.5 5 M11.5 20c.5-3 2.7-5 5.5-5s5 2 5.5 5",
+  upload: "M12 16V4 M7 9l5-5 5 5 M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3",
+  wand: "M4 20L15 9 M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1z M19 11l.7 1.3L21 13l-1.3.7L19 15l-.7-1.3L17 13l1.3-.7z",
+  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z M21 21l-5-5",
+  cpu: "M7 7h10v10H7z M10 10h4v4h-4z M9 3v4 M15 3v4 M9 17v4 M15 17v4 M3 9h4 M3 15h4 M17 9h4 M17 15h4",
+  file: "M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z M14 3v5h5 M9 13h6 M9 17h6",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  plus: "M12 5v14 M5 12h14",
+};
+export type IconName = keyof typeof P;
+export default function Icon({ name, className = "h-5 w-5" }: { name: IconName; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={P[name]} />
+    </svg>
+  );
+}

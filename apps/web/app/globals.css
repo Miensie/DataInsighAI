@@ -1,10 +1,10 @@
 @import "tailwindcss";
-@import "@fontsource-variable/ibm-plex-sans/index.css";
+@import "@fontsource-variable/plus-jakarta-sans/index.css";
 
 /* ------------------------------------------------------------------------------------------------
-   DataEasy — système visuel « carnet de laboratoire »
+   DataEasy | système visuel
    Bleu nuit (structure), bleu électrique (action), papier millimétré (fond des zones de données).
-   Une seule famille, IBM Plex Sans (dessinée pour l'ingénierie) : titres en graisse 600 serrée, texte en 400.
+   Une seule famille, Plus Jakarta Sans : titres en graisse 700-800 serrée, texte en 400.
    ------------------------------------------------------------------------------------------------ */
 @theme {
   --color-night: #0b1f4b;
@@ -29,8 +29,8 @@
   --color-gray-700: #3a4559;
   --color-gray-800: #232d3e;
 
-  --font-sans: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "IBM Plex Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
 
   --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
 }
@@ -42,7 +42,7 @@ body { color: var(--color-ink); background: white; }
 /* Les nombres s'alignent en colonnes partout */
 .tabular, table, .card, [role="progressbar"] { font-variant-numeric: tabular-nums; }
 
-h1, .display { font-family: var(--font-display); letter-spacing: -0.028em; font-weight: 600; }
+h1, .display { font-family: var(--font-display); letter-spacing: -0.03em; font-weight: 700; }
 
 :focus-visible { outline: 2px solid var(--color-electric); outline-offset: 2px; border-radius: 6px; }
 
@@ -141,7 +141,43 @@ h1, .display { font-family: var(--font-display); letter-spacing: -0.028em; font-
 @keyframes photo-in { from { opacity: 0; transform: scale(1.06); } to { opacity: 1; transform: none; } }
 .anim-photo { opacity: 0; animation: photo-in 1.2s var(--ease-out-quart) forwards; }
 
+/* ----- site public (refonte) ----- */
+
+/* Taches de couleur floues qui dérivent lentement derrière l'accueil */
+@keyframes drift-a { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(40px, 30px) scale(1.08); } }
+@keyframes drift-b { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-50px, -20px) scale(.94); } }
+.blob { position: absolute; border-radius: 9999px; filter: blur(70px); pointer-events: none; }
+.blob-a { animation: drift-a 16s ease-in-out infinite; }
+.blob-b { animation: drift-b 19s ease-in-out infinite; }
+
+/* Anneau en pointillés qui tourne autour de la photo */
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin-slow { animation: spin 40s linear infinite; }
+.spin-rev { animation: spin 28s linear infinite reverse; }
+
+/* Barres qui montent et redescendent (mini-graphique animé) */
+@keyframes bar-pulse { 0%, 100% { transform: scaleY(.55); } 50% { transform: scaleY(1); } }
+.bar-pulse { transform-box: fill-box; transform-origin: bottom; animation: bar-pulse 2.6s ease-in-out infinite; }
+
+/* Onglet métier actif : la barre de progression se remplit avant de passer au suivant */
+@keyframes tab-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.tab-progress { transform-origin: left; animation: tab-progress var(--dur, 6s) linear forwards; }
+.tab-paused .tab-progress { animation-play-state: paused; }
+
+/* Panneau métier qui change : fondu et léger glissement */
+@keyframes panel-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.panel-in { animation: panel-in .5s var(--ease-out-quart) both; }
+
+/* Carte qui se soulève au survol */
+.lift { transition: transform .3s var(--ease-out-quart), box-shadow .3s var(--ease-out-quart); }
+.lift:hover { transform: translateY(-6px); box-shadow: 0 26px 50px -28px rgb(11 31 75 / .4); }
+
+/* Fond dégradé clair de l'accueil */
+.hero-bg { background: radial-gradient(1200px 600px at 85% -10%, #e4ecff 0%, transparent 60%), linear-gradient(180deg, #f5f8ff 0%, #ffffff 100%); }
+
 @media (prefers-reduced-motion: reduce) {
+  .blob-a, .blob-b, .spin-slow, .spin-rev, .bar-pulse, .tab-progress, .panel-in { animation: none; }
+  .lift:hover { transform: none; }
   .anim-draw, .anim-settle, .anim-band, .anim-fade, .anim-fill, .anim-pop, .anim-photo { animation: none; opacity: 1; transform: none; stroke-dashoffset: 0; }
   .anim-float, .marquee { animation: none; }
   .reveal, .progress-line { opacity: 1; transform: none; transition: none; }
