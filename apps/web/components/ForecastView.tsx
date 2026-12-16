@@ -3,8 +3,8 @@ import { Area, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, 
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const nf = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
-const n = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? nf.format(v) : "—");
-const pc = (v: number | null | undefined) => (typeof v === "number" ? `${v >= 0 ? "+" : ""}${nf.format(v)} %` : "—");
+const n = (v: number | null | undefined) => (typeof v === "number" && Number.isFinite(v) ? nf.format(v) : "-");
+const pc = (v: number | null | undefined) => (typeof v === "number" ? `${v >= 0 ? "+" : ""}${nf.format(v)} %` : "-");
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString("fr-FR", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" });
 const UNIT: Record<string, string> = { D: "jours", W: "semaines", M: "mois", Q: "trimestres", Y: "années" };
 

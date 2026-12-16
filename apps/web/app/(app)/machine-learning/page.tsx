@@ -81,7 +81,7 @@ export default function MachineLearningPage() {
   const metricNames = Object.keys(modelResults[0]?.metrics ?? {});
   const cvMetricNames = Object.keys(modelResults[0]?.cross_validation.metrics ?? {});
   const formatMetric = (value: number | null | undefined) =>
-    typeof value === "number" && Number.isFinite(value) ? value.toFixed(4) : "—";
+    typeof value === "number" && Number.isFinite(value) ? value.toFixed(4) : "-";
 
   return (
     <div className="space-y-6">
@@ -136,7 +136,7 @@ export default function MachineLearningPage() {
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {result && (
         <section className="card space-y-4">
-          <h2 className="font-medium">{result.algorithm === "compare" ? "Comparaison des modèles" : `Résultats — ${result.algorithm}`}</h2>
+          <h2 className="font-medium">{result.algorithm === "compare" ? "Comparaison des modèles" : `Résultats - ${result.algorithm}`}</h2>
           <p className="text-sm text-gray-500">{result.n_train} lignes d&apos;entraînement · {result.n_test} lignes de test</p>
           <p className="text-xs text-gray-500">Les métriques de test utilisent le même jeu tenu à l&apos;écart. La validation croisée est calculée sur les données d&apos;entraînement ; aucun modèle n&apos;est sélectionné automatiquement.</p>
           <div className="overflow-x-auto">

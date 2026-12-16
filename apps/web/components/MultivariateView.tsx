@@ -3,7 +3,7 @@ import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveCo
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const PALETTE = ["#2f6bff", "#0e9f7a", "#c98200", "#8a5cf6", "#d23f4e", "#06a1c4", "#0b1f4b", "#9aa6bc"];
-const f = (v: unknown, d = 3) => (typeof v === "number" && Number.isFinite(v) ? Number(v.toPrecision(d)).toLocaleString("fr-FR") : "—");
+const f = (v: unknown, d = 3) => (typeof v === "number" && Number.isFinite(v) ? Number(v.toPrecision(d)).toLocaleString("fr-FR") : "-");
 
 function Stat({ items }: { items: [string, React.ReactNode][] }) {
   return (
@@ -195,7 +195,7 @@ export function MLView({ r }: { r: any }) {
   const cv = Object.keys(models[0]?.cross_validation?.metrics ?? {});
   return (
     <div className="space-y-3">
-      <h3 className="text-lg font-semibold text-night">{r.task === "classification" ? "Classification" : "Régression"} — {ALGO[r.algorithm] ?? r.algorithm}</h3>
+      <h3 className="text-lg font-semibold text-night">{r.task === "classification" ? "Classification" : "Régression"} - {ALGO[r.algorithm] ?? r.algorithm}</h3>
       <p className="text-sm text-gray-500">{r.n_train} lignes d&apos;entraînement, {r.n_test} lignes de test</p>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm tabular-nums">

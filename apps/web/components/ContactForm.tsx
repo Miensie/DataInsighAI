@@ -20,7 +20,7 @@ export default function ContactForm({ locale = "fr" }: { locale?: Locale }) {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     const subject = `[DataEasy] ${f.get("subject")}`;
-    const body = `${f.get("message")}\n\n— ${f.get("name")}${f.get("company") ? `, ${f.get("company")}` : ""}\n${f.get("email")}`;
+    const body = `${f.get("message")}\n\n${f.get("name")}${f.get("company") ? `, ${f.get("company")}` : ""}\n${f.get("email")}`;
     window.location.href = `mailto:${CONTACT.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     setSent(true);
   }

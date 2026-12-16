@@ -10,7 +10,7 @@ type SavedModel = {
 type Prediction = { columns: string[]; rows: Record<string, unknown>[]; info: any; dataset_name: string };
 
 const ALGO: Record<string, string> = { linear: "Régression linéaire", logistic: "Régression logistique", random_forest: "Random Forest", decision_tree: "Arbre de décision" };
-const f = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Number(v.toPrecision(4)).toLocaleString("fr-FR") : v == null ? "—" : String(v));
+const f = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Number(v.toPrecision(4)).toLocaleString("fr-FR") : v == null ? "-" : String(v));
 
 function headline(m: SavedModel) {
   const t = m.metrics?.metrics ?? {};
@@ -74,7 +74,7 @@ export default function ModelsPanel(props: {
 
       <div className="grid items-end gap-3 md:grid-cols-[1fr_auto]">
         <label className="text-sm">Nom du modèle
-          <input className="input" value={name} maxLength={200} placeholder="Ex. Rendement — Random Forest" onChange={(e) => setName(e.target.value)} />
+          <input className="input" value={name} maxLength={200} placeholder="Ex. Rendement - Random Forest" onChange={(e) => setName(e.target.value)} />
         </label>
         <button className="btn btn-primary" disabled={!canSave || busy || !allowed} onClick={save}>{busy ? "Entraînement…" : "Entraîner et enregistrer"}</button>
       </div>

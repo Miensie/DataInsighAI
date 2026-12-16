@@ -71,14 +71,14 @@ class ReportDoc:
 # ----------------------------------------------------------------------------- mise en forme des nombres
 def fmt(v: Any, decimal_comma: bool = True) -> str:
     if v is None:
-        return "—"
+        return "-"
     if isinstance(v, bool):
         return "oui" if v else "non"
     if isinstance(v, int):
         return f"{v:,}".replace(",", " ")
     if isinstance(v, float):
         if not math.isfinite(v):
-            return "—"
+            return "-"
         if v != 0 and abs(v) < 1e-4:
             s = f"{v:.3e}"
         elif abs(v) >= 1e6:

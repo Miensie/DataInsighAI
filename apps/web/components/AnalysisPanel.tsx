@@ -8,7 +8,7 @@ const G = (extra: F[] = []): F[] => [{ key: "value", label: "Variable numérique
 const PAIR: F[] = [{ key: "col_a", label: "Mesure A", t: "num" }, { key: "col_b", label: "Mesure B", t: "num" }, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }];
 
 const K_OPTS: [string, string][] = ["3", "2", "4", "5", "6", "7", "8"].map((k) => [k, `${k} groupes`]);
-const STD_OPTS: [string, string][] = [["true", "Variables centrées-réduites — recommandé"], ["false", "Unités d'origine"]];
+const STD_OPTS: [string, string][] = [["true", "Variables centrées-réduites - recommandé"], ["false", "Unités d'origine"]];
 
 export const CHART_OPTS: [string, string][] = [["auto", "Automatique (I-MR ou X-barre selon les sous-groupes)"], ["imr", "Valeurs individuelles (I-MR)"], ["xbar_r", "Moyennes et étendues (X-barre / R)"], ["xbar_s", "Moyennes et écarts-types (X-barre / S)"], ["p", "Proportion de défectueux (p)"], ["np", "Nombre de défectueux (np)"], ["c", "Nombre de défauts (c)"], ["u", "Défauts par unité (u)"]];
 const FREQ_OPTS: [string, string][] = [["auto", "Automatique"], ["D", "Jour"], ["W", "Semaine"], ["M", "Mois"], ["Q", "Trimestre"], ["Y", "Année"]];
@@ -20,7 +20,7 @@ export const KINDS: { id: string; group: string; label: string; fields: F[] }[] 
   { id: "lilliefors", group: "Conditions", label: "Normalité (Kolmogorov-Smirnov / Lilliefors)", fields: [{ key: "column", label: "Variable numérique", t: "num" }, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }] },
   { id: "levene", group: "Conditions", label: "Homogénéité des variances (Levene)", fields: G() },
   { id: "bartlett", group: "Conditions", label: "Homogénéité des variances (Bartlett)", fields: G() },
-  { id: "ttest_independent", group: "Comparaison de moyennes", label: "Test t (2 groupes indépendants)", fields: G([{ key: "equal_var", label: "Variantes", t: "select", options: [["false", "Welch (variances inégales) — recommandé"], ["true", "Student (variances égales)"]] }]) },
+  { id: "ttest_independent", group: "Comparaison de moyennes", label: "Test t (2 groupes indépendants)", fields: G([{ key: "equal_var", label: "Variantes", t: "select", options: [["false", "Welch (variances inégales) - recommandé"], ["true", "Student (variances égales)"]] }]) },
   { id: "ttest_paired", group: "Comparaison de moyennes", label: "Test t apparié", fields: PAIR },
   { id: "anova_oneway", group: "Comparaison de moyennes", label: "ANOVA à un facteur", fields: G() },
   { id: "welch_anova", group: "Comparaison de moyennes", label: "ANOVA de Welch (variances inégales)", fields: G() },
@@ -37,7 +37,7 @@ export const KINDS: { id: string; group: string; label: string; fields: F[] }[] 
   { id: "logistic_regression", group: "Régression", label: "Régression logistique", fields: [{ key: "target", label: "Variable cible (2 classes)", t: "any" }, { key: "features", label: "Variables explicatives", t: "multi" }] },
   { id: "pca_analysis", group: "Multivarié", label: "Analyse en composantes principales (ACP)", fields: [{ key: "columns", label: "Variables (vide = toutes les numériques, au moins 2)", t: "multinum", optional: true }] },
   { id: "kmeans", group: "Multivarié", label: "Classification k-means (groupes d'observations)", fields: [{ key: "columns", label: "Variables (vide = toutes les numériques)", t: "multinum", optional: true }, { key: "k", label: "Nombre de groupes", t: "select", options: K_OPTS }, { key: "standardize", label: "Échelle", t: "select", options: STD_OPTS }] },
-  { id: "hierarchical_clustering", group: "Multivarié", label: "Classification ascendante hiérarchique (CAH)", fields: [{ key: "columns", label: "Variables (vide = toutes les numériques)", t: "multinum", optional: true }, { key: "k", label: "Nombre de groupes", t: "select", options: K_OPTS }, { key: "method", label: "Critère d'agrégation", t: "select", options: [["ward", "Ward (groupes compacts) — recommandé"], ["average", "Lien moyen"], ["complete", "Lien complet"], ["single", "Lien simple"]] }, { key: "standardize", label: "Échelle", t: "select", options: STD_OPTS }] },
+  { id: "hierarchical_clustering", group: "Multivarié", label: "Classification ascendante hiérarchique (CAH)", fields: [{ key: "columns", label: "Variables (vide = toutes les numériques)", t: "multinum", optional: true }, { key: "k", label: "Nombre de groupes", t: "select", options: K_OPTS }, { key: "method", label: "Critère d'agrégation", t: "select", options: [["ward", "Ward (groupes compacts) - recommandé"], ["average", "Lien moyen"], ["complete", "Lien complet"], ["single", "Lien simple"]] }, { key: "standardize", label: "Échelle", t: "select", options: STD_OPTS }] },
   { id: "forecast", group: "Prévision", label: "Prévision d'une série dans le temps", fields: [{ key: "date", label: "Colonne de dates", t: "any" }, { key: "value", label: "Valeur à prévoir", t: "num" }, { key: "horizon", label: "Horizon", t: "select", options: [["12", "12 périodes"], ["6", "6 périodes"], ["3", "3 périodes"], ["24", "24 périodes"]] }, { key: "freq", label: "Regrouper par", t: "select", options: FREQ_OPTS }, { key: "aggregation", label: "Valeur par période", t: "select", options: AGG_OPTS }] },
   { id: "pareto", group: "Qualité", label: "Diagramme de Pareto", fields: [{ key: "category", label: "Catégorie (type de défaut, cause…)", t: "any" }, { key: "weight", label: "Pondérer par (coût, durée…)", t: "num", optional: true }] },
   { id: "control_chart", group: "Qualité", label: "Carte de contrôle (SPC)", fields: [{ key: "value", label: "Mesure ou nombre de défauts", t: "num" }, { key: "chart", label: "Type de carte", t: "select", options: CHART_OPTS }, { key: "subgroup", label: "Sous-groupe (pour X-barre)", t: "grp", optional: true }, { key: "size", label: "Taille d'échantillon (pour p, np, u)", t: "num", optional: true }] },
@@ -114,7 +114,7 @@ export default function AnalysisPanel({ projectId, datasetId, columns }: { proje
           {GROUPS.map((g) => (
             <optgroup key={g} label={g}>
               {KINDS.filter((k) => k.group === g).map((k) => (
-                <option key={k.id} value={k.id} disabled={allowed[k.id] === false}>{k.label}{allowed[k.id] === false ? " — offre supérieure" : ""}</option>
+                <option key={k.id} value={k.id} disabled={allowed[k.id] === false}>{k.label}{allowed[k.id] === false ? " - offre supérieure" : ""}</option>
               ))}
             </optgroup>
           ))}
@@ -141,7 +141,7 @@ export default function AnalysisPanel({ projectId, datasetId, columns }: { proje
 
       {current && (
         <div className="space-y-2 border-t pt-4">
-          <p className="text-xs text-gray-500">Résultat de « {LABEL[current.kind] ?? current.kind} » — calculé par le moteur scientifique.</p>
+          <p className="text-xs text-gray-500">Résultat de « {LABEL[current.kind] ?? current.kind} » - calculé par le moteur scientifique.</p>
           <ResultView kind={current.kind} result={current.result} />
         </div>
       )}

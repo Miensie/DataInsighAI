@@ -210,7 +210,7 @@ function Bubble({ m, projectId }: { m: Msg; projectId: string }) {
               <li key={i}>
                 {TOOL_LABELS[t.name] ?? t.name}
                 {t.name === "run_analysis" && typeof t.input.kind === "string" ? ` : ${t.input.kind}` : ""}
-                {t.error ? <span className="text-red-600"> — refusé : {t.error.slice(0, 200)}</span> : " ✓"}
+                {t.error ? <span className="text-red-600"> - refusé : {t.error.slice(0, 200)}</span> : " ✓"}
               </li>
             ))}
           </ul>

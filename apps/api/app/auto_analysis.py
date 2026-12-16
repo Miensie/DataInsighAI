@@ -48,10 +48,10 @@ _TEST_NAMES = {"ttest_independent": "test t de Welch", "anova_oneway": "ANOVA à
 def num(x: Any) -> str:
     """Nombre lisible en français : virgule décimale, espace fine pour les milliers."""
     if x is None:
-        return "—"
+        return "-"
     x = float(x)
     if math.isnan(x) or math.isinf(x):
-        return "—"
+        return "-"
     a = abs(x)
     if a >= 1000:
         return f"{x:,.0f}".replace(",", " ")

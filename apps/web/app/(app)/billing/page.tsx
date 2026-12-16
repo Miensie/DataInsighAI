@@ -175,8 +175,8 @@ export default function Billing() {
                 {payments.map((p) => (
                   <tr key={p.id} className="border-b border-gray-100 last:border-0">
                     <td className="px-5 py-3">{new Date(p.created_at).toLocaleDateString("fr-FR")}</td>
-                    <td className="px-3 py-3">{PLAN_INFO[p.plan]?.label ?? p.plan} — {p.days} jours</td>
-                    <td className="tabular px-3 py-3 text-right">{p.amount ?? "—"}</td>
+                    <td className="px-3 py-3">{PLAN_INFO[p.plan]?.label ?? p.plan} - {p.days} jours</td>
+                    <td className="tabular px-3 py-3 text-right">{p.amount ?? "-"}</td>
                     <td className="px-3 py-3">
                       <span className={["completed", "settled"].includes(p.status) ? "text-signal" : ["failed", "abandoned"].includes(p.status) ? "text-alerte" : "text-ambre"}>{STATUS[p.status] ?? p.status}</span>
                       {PENDING(p.status) && p.sale_id && (
@@ -187,7 +187,7 @@ export default function Billing() {
                       )}
                       {checkMsg?.id === p.id && <p role="status" className={`mt-1 text-xs ${checkMsg.ok ? "text-signal" : "text-gray-600"}`}>{checkMsg.text}</p>}
                     </td>
-                    <td className="px-5 py-3">{p.period_end ? new Date(p.period_end).toLocaleDateString("fr-FR") : "—"}</td>
+                    <td className="px-5 py-3">{p.period_end ? new Date(p.period_end).toLocaleDateString("fr-FR") : "-"}</td>
                   </tr>
                 ))}
               </tbody>

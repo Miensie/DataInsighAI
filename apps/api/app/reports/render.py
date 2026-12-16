@@ -95,7 +95,7 @@ def render_pdf(doc: ReportDoc) -> bytes:
         c.saveState()
         c.setFont(font, 7.5)
         c.setFillColor(colors.HexColor("#5B6577"))
-        c.drawString(2 * cm, 1.2 * cm, f"{doc.organization} — {doc.title}")
+        c.drawString(2 * cm, 1.2 * cm, f"{doc.organization} - {doc.title}")
         c.drawRightString(A4[0] - 2 * cm, 1.2 * cm, f"Page {d.page}")
         c.setStrokeColor(colors.HexColor(ELECTRIC))
         c.setLineWidth(1.2)
@@ -111,7 +111,7 @@ def render_pdf(doc: ReportDoc) -> bytes:
           P(f"Analyses incluses : {len(doc.analyses)}"), PageBreak()]
     s.append(P("1. Présentation des données", h1))
     for d in doc.datasets:
-        s += [P(f"{d.name} ({d.filename}) — {d.n_rows} lignes, {d.n_cols} variables", h2)]
+        s += [P(f"{d.name} ({d.filename}) - {d.n_rows} lignes, {d.n_cols} variables", h2)]
         s += [P("Transformations appliquées : " + ("; ".join(d.transformations) if d.transformations else "aucune"), small)]
         s += table(d.columns)
     s += [P("2. Objectif de l'étude", h1), P(doc.objective.strip() or "Objectif non renseigné.")]
@@ -173,7 +173,7 @@ def render_docx(doc: ReportDoc) -> bytes:
     d.add_page_break()
     d.add_heading("1. Présentation des données", 1)
     for ds in doc.datasets:
-        d.add_heading(f"{ds.name} ({ds.filename}) — {ds.n_rows} lignes, {ds.n_cols} variables", 2)
+        d.add_heading(f"{ds.name} ({ds.filename}) - {ds.n_rows} lignes, {ds.n_cols} variables", 2)
         d.add_paragraph("Transformations appliquées : " + ("; ".join(ds.transformations) or "aucune"))
         table(ds.columns)
     d.add_heading("2. Objectif de l'étude", 1)

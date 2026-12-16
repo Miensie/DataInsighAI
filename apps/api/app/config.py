@@ -27,7 +27,7 @@ class Settings(BaseSettings):
     chariow_pulse_secret: str = ""     # whsec_... propre au Pulse (différent de la clé API)
     chariow_api_base: str = "https://api.chariow.com/v1"
     # Pass vendus, au format JSON : [{"id":"starter_30j","plan":"STARTER","days":30,"product_id":"prd_...",
-    #   "label":"Starter — 30 jours","price":"7 000 FCFA","price_note":"environ 11 $"}, ...]  (le prix affiché doit être celui du produit Chariow)
+    #   "label":"Starter - 30 jours","price":"7 000 FCFA","price_note":"environ 11 $"}, ...]  (le prix affiché doit être celui du produit Chariow)
     chariow_offers: str = "[]"
     # --- E-mails transactionnels via l'API HTTPS de Resend (vide = aucun envoi, message dans les journaux) ---
     resend_api_key: str = ""           # re_... (Render gratuit bloque le SMTP : on passe par HTTPS)

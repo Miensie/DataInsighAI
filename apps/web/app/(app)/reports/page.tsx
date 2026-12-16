@@ -48,7 +48,7 @@ export default function ReportsPage() {
   useEffect(() => {
     setAnalyses([]); setPicked([]);
     if (project) {
-      setTitle((t) => t || `Rapport d'analyse — ${project.name}`);
+      setTitle((t) => t || `Rapport d'analyse - ${project.name}`);
       api<AnalysisRecord[]>(`/projects/${project.id}/analyses`).then(setAnalyses).catch(() => {});
     }
   }, [project]);
@@ -102,7 +102,7 @@ export default function ReportsPage() {
                         <span className="font-medium text-ink">{label(a)}</span>
                         <span className="block truncate text-xs text-gray-500">
                           {Object.entries(a.params).filter(([, v]) => v != null && v !== "").map(([k, v]) => `${k} : ${Array.isArray(v) ? v.join(", ") : String(v)}`).join(" · ")}
-                          {" — "}{new Date(a.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}
+                          {" - "}{new Date(a.created_at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}
                         </span>
                       </span>
                     </label>

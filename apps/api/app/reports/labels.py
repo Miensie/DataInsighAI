@@ -8,7 +8,7 @@ KIND_LABELS = {
     "friedman": "Test de Friedman", "chi2": "Test du khi-deux d'indépendance", "levene": "Test de Levene",
     "bartlett": "Test de Bartlett", "linear_regression": "Régression linéaire", "logistic_regression": "Régression logistique",
     "polynomial_regression": "Régression polynomiale", "regularized_regression": "Régression régularisée",
-    "ml_regression": "Machine Learning — régression", "ml_classification": "Machine Learning — classification",
+    "ml_regression": "Machine Learning - régression", "ml_classification": "Machine Learning - classification",
     "pca_analysis": "Analyse en composantes principales (ACP)", "kmeans": "Classification k-means",
     "hierarchical_clustering": "Classification ascendante hiérarchique (CAH)",
     "forecast": "Prévision (lissage exponentiel ETS)",

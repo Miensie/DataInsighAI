@@ -88,7 +88,7 @@ export default function ProjectPage() {
               {profile.columns.map((c) => (
                 <tr key={c.name} className="border-b last:border-0">
                   <td className="py-1 font-medium">{c.name}</td><td>{c.kind}</td><td>{c.pct_missing} %</td><td>{c.n_unique}</td>
-                  <td>{c.outliers ? c.outliers.count : "—"}</td>
+                  <td>{c.outliers ? c.outliers.count : "-"}</td>
                   <td className="text-amber-700">{[c.is_constant && "constante", c.format_warning].filter(Boolean).join(" · ")}</td>
                 </tr>
               ))}

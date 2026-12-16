@@ -55,7 +55,7 @@ function rows(T: (typeof LANDING)["fr"]): [string, (p: PlanInfo) => string | boo
 function Check({ on, yes, no }: { on: boolean; yes: string; no: string }) {
   return on
     ? <svg viewBox="0 0 16 16" className="mx-auto h-4 w-4 text-signal" aria-label={yes}><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-    : <span className="text-gray-300" aria-label={no}>—</span>;
+    : <span className="text-gray-300" aria-label={no}>-</span>;
 }
 
 export default function Landing({ locale = "fr" }: { locale?: Locale }) {

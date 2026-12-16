@@ -6,16 +6,16 @@ import { CapabilityView, ControlChartView, DOEView, GageRRView, ParetoView } fro
 import { HierarchicalView, KMeansView, MLView, PCAView } from "@/components/MultivariateView";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export const fmt = (v: unknown, d = 4) => (typeof v === "number" ? (Number.isInteger(v) ? String(v) : Number(v.toPrecision(d)).toString()) : "—");
-const fmtP = (p: number | null) => (p == null ? "—" : p < 0.0001 ? "< 0,0001" : p.toPrecision(3).replace(".", ","));
-const fmtDf = (df: any) => (df == null ? "—" : typeof df === "object" ? Object.entries(df).map(([k, v]) => `${k === "between" ? "inter" : k === "within" ? "intra" : k} ${fmt(v as number)}`).join(" · ") : fmt(df));
+export const fmt = (v: unknown, d = 4) => (typeof v === "number" ? (Number.isInteger(v) ? String(v) : Number(v.toPrecision(d)).toString()) : "-");
+const fmtP = (p: number | null) => (p == null ? "-" : p < 0.0001 ? "< 0,0001" : p.toPrecision(3).replace(".", ","));
+const fmtDf = (df: any) => (df == null ? "-" : typeof df === "object" ? Object.entries(df).map(([k, v]) => `${k === "between" ? "inter" : k === "within" ? "intra" : k} ${fmt(v as number)}`).join(" · ") : fmt(df));
 
 function Table({ head, rows }: { head: string[]; rows: (string | number | null | React.ReactNode)[][] }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead><tr className="border-b text-gray-500">{head.map((h) => <th key={h} className="py-1 pr-4">{h}</th>)}</tr></thead>
-        <tbody>{rows.map((r, i) => <tr key={i} className="border-b last:border-0">{r.map((c, j) => <td key={j} className="py-1 pr-4">{c ?? "—"}</td>)}</tr>)}</tbody>
+        <tbody>{rows.map((r, i) => <tr key={i} className="border-b last:border-0">{r.map((c, j) => <td key={j} className="py-1 pr-4">{c ?? "-"}</td>)}</tr>)}</tbody>
       </table>
     </div>
   );
@@ -31,7 +31,7 @@ function Assumptions({ a }: { a: any }) {
   const lines: string[] = [];
   if (a.normality && typeof a.normality === "object")
     for (const [g, v] of Object.entries<any>(a.normality))
-      lines.push(`Normalité (Shapiro-Wilk) — ${g} : ${v.p_value == null ? `n = ${v.n}, trop petit pour tester` : `p = ${fmtP(v.p_value)} ${v.ok ? "✓ compatible" : "✗ écart détecté"}`}`);
+      lines.push(`Normalité (Shapiro-Wilk) - ${g} : ${v.p_value == null ? `n = ${v.n}, trop petit pour tester` : `p = ${fmtP(v.p_value)} ${v.ok ? "✓ compatible" : "✗ écart détecté"}`}`);
   if (a.homogeneity) lines.push(`Homogénéité des variances (Levene) : p = ${fmtP(a.homogeneity.p_value)} ${a.homogeneity.ok ? "✓ compatible" : "✗ variances différentes"}`);
   if (typeof a.normality_of_differences === "number") lines.push(`Normalité des différences (Shapiro-Wilk) : p = ${fmtP(a.normality_of_differences)}`);
   if (typeof a.share_expected_below_5 === "number") lines.push(`Effectifs théoriques < 5 : ${(a.share_expected_below_5 * 100).toFixed(0)} % des cases ${a.ok ? "✓" : "✗ (règle des 80 % non respectée)"}`);
@@ -54,7 +54,7 @@ function TestResult({ r }: { r: any }) {
       {r.p_value !== undefined && (
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
           {[["Statistique", fmt(r.statistic)], ["Degrés de liberté", fmtDf(r.df)], ["p-value", fmtP(r.p_value)],
-            [r.effect_size?.name ?? "Taille d'effet", r.effect_size ? `${fmt(r.effect_size.value, 3)}${r.effect_size.magnitude ? ` (${r.effect_size.magnitude})` : ""}` : "—"]].map(([k, v]) => (
+            [r.effect_size?.name ?? "Taille d'effet", r.effect_size ? `${fmt(r.effect_size.value, 3)}${r.effect_size.magnitude ? ` (${r.effect_size.magnitude})` : ""}` : "-"]].map(([k, v]) => (
             <div key={k} className="rounded-lg bg-surface p-3"><div className="text-xs text-gray-500">{k}</div><div className="font-medium">{v}</div></div>
           ))}
         </div>
@@ -86,7 +86,7 @@ function Regression({ r }: { r: any }) {
       <h3 className="text-lg font-semibold text-night">{r.model}</h3>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {[["n", r.n], ["R²", fmt(r.r2)], ["R² ajusté", fmt(r.r2_adj)], ["RMSE", fmt(r.rmse)], ["MAE", fmt(r.mae)], ["MSE", fmt(r.mse)],
-          ["MAPE", r.mape_percent == null ? "— (valeurs nulles)" : `${fmt(r.mape_percent)} %`], ["Err. std résiduelle", fmt(r.residual_std_error)],
+          ["MAPE", r.mape_percent == null ? "- (valeurs nulles)" : `${fmt(r.mape_percent)} %`], ["Err. std résiduelle", fmt(r.residual_std_error)],
           ["F", `${fmt(r.f_statistic)} (p ${fmtP(r.f_p_value)})`], ["Lignes ignorées (manquants)", r.n_dropped_missing]].map(([k, v]) => (
           <div key={String(k)} className="rounded-lg bg-surface p-3"><div className="text-xs text-gray-500">{k}</div><div className="font-medium">{v}</div></div>
         ))}
@@ -196,7 +196,7 @@ function Regularized({ r }: { r: any }) {
         <p className="mt-1 text-xs text-gray-500">Bleu = effet positif, orange = effet négatif.</p>
       </div>
       <Table head={["Terme", "Coef. standardisé", "Coef. (échelle d'origine)", "Retenue"]}
-        rows={[...r.coefficients.map((c: any) => [c.term, fmt(c.coef_standardized), fmt(c.coef_original), c.selected ? "✓" : "— (nul)"]), ["Constante", "", fmt(r.intercept), ""]]} />
+        rows={[...r.coefficients.map((c: any) => [c.term, fmt(c.coef_standardized), fmt(c.coef_original), c.selected ? "✓" : "- (nul)"]), ["Constante", "", fmt(r.intercept), ""]]} />
       <Warn items={r.warnings} />
       <ul className="list-disc space-y-1 pl-5 text-xs text-gray-500">{r.notes?.map((n: string) => <li key={n}>{n}</li>)}</ul>
     </div>
@@ -206,7 +206,7 @@ function Regularized({ r }: { r: any }) {
 export default function ResultView({ kind, result }: { kind: string; result: any }) {
   if (kind === "descriptive")
     return <Table head={["Variable", "n", "Moyenne", "Médiane", "Écart-type", "CV", "Min", "Max", "Asymétrie", "IC 95 % moyenne"]}
-      rows={Object.entries<any>(result).map(([k, v]) => [k, v.n, fmt(v.mean), fmt(v.median), fmt(v.std), fmt(v.cv, 3), fmt(v.min), fmt(v.max), fmt(v.skewness, 3), v.ci_mean ? `[${fmt(v.ci_mean.lower, 4)} ; ${fmt(v.ci_mean.upper, 4)}]` : "—"])} />;
+      rows={Object.entries<any>(result).map(([k, v]) => [k, v.n, fmt(v.mean), fmt(v.median), fmt(v.std), fmt(v.cv, 3), fmt(v.min), fmt(v.max), fmt(v.skewness, 3), v.ci_mean ? `[${fmt(v.ci_mean.lower, 4)} ; ${fmt(v.ci_mean.upper, 4)}]` : "-"])} />;
   if (kind === "correlation") return <ChartView kind="heatmap" data={result} title={`Matrice de corrélation (${result.method})`} />;
   if (kind === "linear_regression") return <Regression r={result} />;
   if (kind === "polynomial_regression") return <Polynomial r={result} />;

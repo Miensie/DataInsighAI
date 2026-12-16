@@ -3,7 +3,7 @@ import { Bar, CartesianGrid, Cell, ComposedChart, Legend, Line, ReferenceLine, R
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const nf = (d = 3) => new Intl.NumberFormat("fr-FR", { maximumSignificantDigits: d });
-const n = (v: number | null | undefined, d = 4) => (typeof v === "number" && Number.isFinite(v) ? nf(d).format(v) : "—");
+const n = (v: number | null | undefined, d = 4) => (typeof v === "number" && Number.isFinite(v) ? nf(d).format(v) : "-");
 const RED = "#c0392b";
 const NIGHT = "#0b1f4b";
 const BLUE = "#2f6bff";
@@ -35,7 +35,7 @@ function Chart({ title, points, signals = true, height = 260 }: { title: string;
             <XAxis dataKey="label" tick={{ fontSize: 11 }} minTickGap={20} />
             <YAxis tick={{ fontSize: 11 }} width={64} domain={["auto", "auto"]} tickFormatter={(v) => n(v)} />
             <Tooltip formatter={(v: any, name: any) => [n(v), name]}
-                     labelFormatter={(l, p: any) => `${l}${p?.[0]?.payload?.rules?.length ? ` — règle(s) ${p[0].payload.rules.join(", ")}` : ""}`} />
+                     labelFormatter={(l, p: any) => `${l}${p?.[0]?.payload?.rules?.length ? ` - règle(s) ${p[0].payload.rules.join(", ")}` : ""}`} />
             <Line type="stepAfter" dataKey="ucl" name="LSC" stroke={RED} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
             <Line type="stepAfter" dataKey="lcl" name="LIC" stroke={RED} strokeDasharray="5 4" dot={false} isAnimationActive={false} />
             <Line type="stepAfter" dataKey="cl" name="Ligne centrale" stroke={BLUE} dot={false} isAnimationActive={false} />
@@ -172,8 +172,8 @@ export function GageRRView({ r }: { r: any }) {
       <p className={`rounded-xl p-3 text-sm ${tone === "bad" ? "bg-red-50 text-red-900" : tone === "good" ? "bg-signal/10 text-ink" : "bg-amber-50 text-amber-900"}`}>{r.interpretation}</p>
       <div className="grid gap-3 sm:grid-cols-4">
         <Stat label="%R&R (variation de l'étude)" value={`${n(r.grr_percent, 3)} %`} tone={r.grr_tolerance_percent == null ? tone : undefined} />
-        <Stat label="%R&R (tolérance)" value={r.grr_tolerance_percent == null ? "—" : `${n(r.grr_tolerance_percent, 3)} %`} tone={r.grr_tolerance_percent == null ? undefined : tone} />
-        <Stat label="Catégories distinctes (ndc)" value={r.ndc ?? "—"} tone={r.ndc >= 5 ? "good" : "bad"} />
+        <Stat label="%R&R (tolérance)" value={r.grr_tolerance_percent == null ? "-" : `${n(r.grr_tolerance_percent, 3)} %`} tone={r.grr_tolerance_percent == null ? undefined : tone} />
+        <Stat label="Catégories distinctes (ndc)" value={r.ndc ?? "-"} tone={r.ndc >= 5 ? "good" : "bad"} />
         <Stat label="Plan" value={<span className="text-sm font-medium">{r.n_parts} pièces × {r.n_operators} opérateurs × {r.n_replicates} mesures</span>} />
       </div>
       <div className="grid gap-4 lg:grid-cols-2">
@@ -235,7 +235,7 @@ export function DOEView({ r }: { r: any }) {
       <div className="grid gap-3 sm:grid-cols-4">
         <Stat label="Essais analysés" value={r.n_runs} />
         <Stat label="Moyenne générale" value={n(r.mean)} />
-        <Stat label="R²" value={r.r2 == null ? "—" : `${n(100 * r.r2, 3)} %`} />
+        <Stat label="R²" value={r.r2 == null ? "-" : `${n(100 * r.r2, 3)} %`} />
         <Stat label="Méthode" value={<span className="text-sm font-medium">{r.replicated ? "Test t (avec répétitions)" : "Lenth (sans répétition)"}</span>} />
       </div>
       <div>
