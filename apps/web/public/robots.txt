@@ -14,5 +14,6 @@ Disallow: /return
 Disallow: /invitation
 Disallow: /reset-password
 Disallow: /admin
+Disallow: /verify-email
 
 Sitemap: https://dataeasy.inovgen.app/sitemap.xml

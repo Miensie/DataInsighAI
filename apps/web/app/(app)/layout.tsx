@@ -43,6 +43,30 @@ function Icon({ d }: { d: string }) {
   );
 }
 
+/** Adresse e-mail pas encore confirmée : on peut consulter, mais pas créer. Bouton pour renvoyer le lien. */
+function VerifyBanner({ email }: { email: string }) {
+  const [msg, setMsg] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  async function resend() {
+    setBusy(true);
+    try { setMsg((await post<{ message: string }>("/auth/resend-verification")).message); }
+    catch (e) { setMsg(e instanceof Error ? e.message : "Envoi impossible"); }
+    finally { setBusy(false); }
+  }
+  return (
+    <div role="status" className="mx-auto mb-6 flex max-w-6xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-electric/25 bg-gradient-to-r from-electric/10 to-white px-5 py-4">
+      <p className="flex items-center gap-3 text-sm text-gray-700">
+        <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-electric text-white">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 6h18v12H3z M3.5 6.5l8.5 6 8.5-6" /></svg>
+        </span>
+        <span><b className="text-night">Confirmez votre adresse e-mail.</b> Ouvrez le lien envoyé à {email} pour activer votre espace
+          (pensez aux courriers indésirables).{msg && <span className="block text-electric">{msg}</span>}</span>
+      </p>
+      <button type="button" onClick={resend} disabled={busy} className="btn btn-primary rounded-full px-4">{busy ? "Envoi…" : "Renvoyer le lien"}</button>
+    </div>
+  );
+}
+
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const path = usePathname();
@@ -122,6 +146,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         </div>
       )}
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-10">
+        {user.email_verified === false && <VerifyBanner email={user.email} />}
         <div className="mx-auto max-w-6xl">{children}</div>
       </main>
     </div>

@@ -12,6 +12,7 @@ T = TypeVar("T")
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 CSRF_HEADER = "x-requested-with"
 CSRF_VALUE = "DataInsight"
+UNVERIFIED_ALLOWED = ("/auth/",)
 
 
 def current_user(
@@ -35,6 +36,11 @@ def current_user(
     # modifiantes (un formulaire inter-sites ne peut pas l'envoyer).
     if via_cookie and request.method not in SAFE_METHODS and request.headers.get(CSRF_HEADER) != CSRF_VALUE:
         raise HTTPException(403, "En-tête anti-CSRF manquant")
+    # Adresse non confirmée : consultation possible, mais aucune création ni modification (sauf le compte lui-même).
+    if (user.email_verified_at is None and request.method not in SAFE_METHODS
+            and not request.url.path.startswith(UNVERIFIED_ALLOWED)):
+        raise HTTPException(403, {"code": "email_not_verified",
+                                  "message": "Confirmez d'abord votre adresse e-mail : ouvrez le lien que nous vous avons envoyé."})
     return user
 
 

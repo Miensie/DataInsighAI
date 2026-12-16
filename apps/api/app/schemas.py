@@ -33,6 +33,7 @@ class UserOut(BaseModel):
     role: str
     organization_id: str
     is_admin: bool = False
+    email_verified: bool = True
 
 
 class ProjectIn(BaseModel):

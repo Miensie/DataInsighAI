@@ -35,6 +35,10 @@ class Settings(BaseSettings):
     mail_from: str = ""                # ex. DataEasy <contact@inovgen.app> (domaine vérifié dans Resend)
     # --- Tâches planifiées appelées de l'extérieur (ex. rappels de fin de pass) ---
     cron_secret: str = ""              # valeur de l'en-tête X-Cron-Secret ; vide = point d'entrée désactivé
+    # --- Sécurité des comptes ---
+    require_email_verification: bool = True  # n'a d'effet que si l'envoi d'e-mails (Resend) est configuré
+    login_max_failures: int = 5              # échecs tolérés sur un même e-mail avant blocage temporaire
+    login_lock_minutes: int = 15
     # --- Administration : adresses e-mail (séparées par des virgules) qui ont accès à la page de suivi /admin ---
     admin_emails: str = ""
     domain: str = "http://localhost:3000"  # origine publique du site (pour return_url)

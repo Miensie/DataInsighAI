@@ -166,7 +166,7 @@ def accept_invitation(body: AcceptIn, resp: Response, db: DB):
     if n_users >= limits_for(org.plan).max_members:
         raise HTTPException(403, "Cet espace a atteint sa limite de membres. Contactez la personne qui vous a invité.")
     u = User(email=inv.email, password_hash=hash_password(body.password), full_name=body.full_name.strip(),
-             role="member", organization_id=org.id)
+             role="member", organization_id=org.id, email_verified_at=_now())
     db.add(u)
     inv.accepted_at = _now()
     db.flush()

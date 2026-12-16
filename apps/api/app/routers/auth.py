@@ -7,7 +7,8 @@ from sqlalchemy import delete, select
 
 from ..config import get_settings
 from ..deps import DB, CurrentUser, audit
-from ..models import Dataset, Organization, PasswordResetToken, RefreshToken, User
+from ..models import Dataset, EmailVerificationToken, Organization, PasswordResetToken, RefreshToken, User
+from .. import throttle
 from ..schemas import ForgotIn, LoginIn, RegisterIn, ResetIn, UserOut
 from ..security import (create_access_token, hash_password, hash_token, new_opaque_token, verify_password)
 from ..storage import get_storage
@@ -36,6 +37,40 @@ def send_reset_email(email: str, token: str) -> None:
         log.warning("E-mail de réinitialisation non envoyé : %s", e)
 
 
+def verification_required() -> bool:
+    """La confirmation de l'adresse n'est exigée que si les e-mails partent réellement (sinon personne ne pourrait la faire)."""
+    from .. import mailer
+    return get_settings().require_email_verification and mailer.configured()
+
+
+def send_verification_email(db, user: User) -> bool:
+    """Crée un lien de confirmation (48 h) et l'envoie. Les anciens liens non utilisés restent valables jusqu'à expiration."""
+    from .. import mailer
+    raw, hashed = new_opaque_token()
+    db.add(EmailVerificationToken(user_id=user.id, token_hash=hashed,
+                                  expires_at=datetime.now(timezone.utc) + timedelta(hours=48)))
+    db.flush()
+    link = f"{get_settings().domain.rstrip('/')}/verify-email?token={raw}"
+    name = (user.full_name or "").strip()
+    text = (f"Bonjour{' ' + name if name else ''},\n\nBienvenue sur DataEasy. Pour activer votre espace, confirmez votre adresse "
+            f"e-mail en ouvrant ce lien (valable 48 heures) :\n\n{link}\n\nSi vous n'avez pas créé de compte DataEasy, "
+            "ignorez cet e-mail.\n\nL'équipe DataEasy")
+    html = (f"<p>Bonjour{' ' + name if name else ''},</p><p>Bienvenue sur DataEasy. Pour activer votre espace, confirmez votre "
+            f"adresse e-mail (lien valable 48 heures) :</p><p><a href=\"{link}\" style=\"display:inline-block;background:#2f6bff;"
+            "color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600\">Confirmer mon adresse</a></p>"
+            f"<p style=\"color:#6b778d;font-size:13px\">Ou copiez ce lien : {link}</p><p style=\"color:#6b778d;font-size:13px\">"
+            "Si vous n'avez pas créé de compte DataEasy, ignorez cet e-mail.</p>")
+    if not mailer.configured():
+        if get_settings().env != "production":
+            log.warning("[DEV] Lien de confirmation pour %s : %s", user.email, link)
+        return False
+    try:
+        return mailer.send(user.email, "Confirmez votre adresse e-mail DataEasy", text, html)
+    except mailer.MailError as e:
+        log.warning("E-mail de confirmation non envoyé : %s", e)
+        return False
+
+
 def _set_cookies(resp: Response, db, user: User) -> None:
     s = get_settings()
     resp.set_cookie("access_token", create_access_token(user.id), httponly=True, secure=s.cookie_secure,
@@ -55,9 +90,13 @@ def register(body: RegisterIn, resp: Response, db: DB):
     org = Organization(name=body.organization_name or f"Espace de {body.full_name or email}", plan="FREE")
     user = User(email=email, password_hash=hash_password(body.password), full_name=body.full_name,
                 role="owner", organization=org)
+    if not verification_required():
+        user.email_verified_at = datetime.now(timezone.utc)
     db.add_all([org, user])
     db.flush()
     audit(db, "user.registered", user)
+    if not user.email_verified_at:
+        send_verification_email(db, user)
     _set_cookies(resp, db, user)
     db.commit()
     return user
@@ -65,12 +104,22 @@ def register(body: RegisterIn, resp: Response, db: DB):
 
 @router.post("/login", response_model=UserOut)
 def login(body: LoginIn, resp: Response, db: DB):
+    s = get_settings()
+    k = throttle.key("login", body.email)
+    # Après trop d'échecs sur une adresse, elle est bloquée quelques minutes, même avec le bon mot de passe.
+    throttle.ensure_not_locked(db, k, "Trop de tentatives de connexion. Réessayez dans {minutes} min, "
+                                      "ou réinitialisez votre mot de passe.")
     user = db.scalar(select(User).where(User.email == body.email.lower()))
     ok = verify_password(user.password_hash if user else _DUMMY_HASH, body.password)  # temps constant
     if not user or not ok:
         audit(db, "auth.login_failed", None, email=body.email.lower())
+        locked = throttle.hit(db, k, s.login_max_failures, timedelta(minutes=s.login_lock_minutes),
+                              timedelta(minutes=s.login_lock_minutes))
+        if locked:
+            audit(db, "auth.login_locked", None, email=body.email.lower())
         db.commit()
         raise HTTPException(401, "Identifiants invalides")
+    throttle.clear(db, k)
     audit(db, "auth.login", user)
     _set_cookies(resp, db, user)
     db.commit()
@@ -151,6 +200,13 @@ def change_password(body: PasswordChangeIn, user: CurrentUser, db: DB, resp: Res
 @router.post("/forgot-password")
 def forgot_password(body: ForgotIn, db: DB):
     user = db.scalar(select(User).where(User.email == body.email.lower()))
+    # Au plus 3 e-mails par heure pour une même adresse (la réponse reste identique : aucun indice donné)
+    k = throttle.key("forgot", body.email)
+    if user and throttle.locked_for(db, k):
+        user = None
+    elif user and throttle.hit(db, k, 4, timedelta(hours=1), timedelta(hours=1)):
+        db.commit()
+        user = None
     if user:
         raw, hashed = new_opaque_token()
         db.add(PasswordResetToken(user_id=user.id, token_hash=hashed,
@@ -171,11 +227,49 @@ def reset_password(body: ResetIn, db: DB):
     user = db.get(User, t.user_id)
     user.password_hash = hash_password(body.new_password)
     t.used = True
+    user.email_verified_at = user.email_verified_at or datetime.now(timezone.utc)  # le lien prouve l'accès à la boîte
+    throttle.clear(db, throttle.key("login", user.email))
     for rt in db.scalars(select(RefreshToken).where(RefreshToken.user_id == user.id)):
         rt.revoked = True
     audit(db, "auth.password_reset", user)
     db.commit()
     return {"message": "Mot de passe mis à jour"}
+
+
+class VerifyIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    token: str = Field(min_length=10, max_length=200)
+
+
+@router.post("/verify-email", response_model=UserOut)
+def verify_email(body: VerifyIn, db: DB):
+    """Confirme l'adresse. Sans session : le lien peut être ouvert sur un autre appareil."""
+    t = db.scalar(select(EmailVerificationToken).where(EmailVerificationToken.token_hash == hash_token(body.token)))
+    exp = None if not t else (t.expires_at if t.expires_at.tzinfo else t.expires_at.replace(tzinfo=timezone.utc))
+    if not t or exp < datetime.now(timezone.utc):
+        raise HTTPException(400, "Lien invalide ou expiré. Connectez-vous pour recevoir un nouveau lien.")
+    user = db.get(User, t.user_id)
+    if not user.email_verified_at:
+        user.email_verified_at = datetime.now(timezone.utc)
+        audit(db, "auth.email_verified", user)
+    t.used = True
+    db.commit()
+    return user
+
+
+@router.post("/resend-verification")
+def resend_verification(user: CurrentUser, db: DB):
+    if user.email_verified_at:
+        return {"message": "Votre adresse est déjà confirmée."}
+    k = throttle.key("verify", user.email)
+    throttle.ensure_not_locked(db, k, "Plusieurs e-mails ont déjà été envoyés. Réessayez dans {minutes} min "
+                                      "et pensez à regarder dans les courriers indésirables.")
+    throttle.hit(db, k, 3, timedelta(hours=1), timedelta(hours=1))
+    sent = send_verification_email(db, user)
+    db.commit()
+    if not sent:
+        raise HTTPException(503, "L'e-mail n'a pas pu être envoyé pour le moment. Réessayez dans quelques minutes.")
+    return {"message": f"Un nouveau lien a été envoyé à {user.email}."}
 
 
 @router.post("/delete-account", status_code=204)

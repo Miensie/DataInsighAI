@@ -50,6 +50,7 @@ def test_cron_requires_secret(client, resend):
 
 def test_reminders_j7_j1_then_expiry_once_each(client, resend):
     owner = register(client)
+    resend.clear()  # l'e-mail de confirmation d'adresse envoyé à l'inscription n'est pas un rappel
     org = owner["organization_id"]
     now = datetime.now(timezone.utc)
     _set(org, "STARTER", now + timedelta(days=6))
