@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import ErrorMonitoring from "@/components/ErrorMonitoring";
 import Logo from "@/components/Logo";
 import { ASSISTANT_ENABLED } from "@/lib/features";
 import { api, post, type User } from "@/lib/api";
@@ -218,6 +219,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         {user.email_verified === false && <VerifyBanner email={user.email} />}
         <div className="mx-auto max-w-6xl">{children}</div>
       </main>
+      <ErrorMonitoring />
     </div>
   );
 }

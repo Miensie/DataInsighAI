@@ -23,6 +23,9 @@ async def lifespan(app: FastAPI):
     yield
 
 
+from .monitoring import init_monitoring  # noqa: E402
+
+init_monitoring(get_settings().sentry_dsn, get_settings().env)  # avant la création de l'application
 app = FastAPI(title="DataEasy API", version="0.1.0", lifespan=lifespan)
 
 
@@ -58,6 +61,12 @@ async def security_headers(request, call_next):
 @app.get("/health", tags=["meta"])
 def health():
     return {"status": "ok"}
+
+
+@app.get("/public/config", tags=["meta"])
+def public_config():
+    """Réglages publics lus par le navigateur (le DSN Sentry du site est public par conception)."""
+    return {"sentry_dsn": get_settings().sentry_dsn_web or None, "environment": get_settings().env}
 
 
 for r in (auth.router, projects.router, datasets.router, analyses.router, charts.router, billing.router, assistant.router, reports.router, organization.router, ml_models.router, team.router, admin.router, shares.router, replay.router):

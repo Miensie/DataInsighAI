@@ -20,6 +20,7 @@ export const PROVIDERS: { name: string; role: Record<Locale, string>; url: strin
   { name: "Render Services, Inc.", role: { fr: "Serveur de calcul (API)", en: "Computing server (API)" }, url: "https://render.com" },
   { name: "Supabase, Inc.", role: { fr: "Base de données et stockage des fichiers", en: "Database and file storage" }, url: "https://supabase.com" },
   { name: "Resend", role: { fr: "Envoi des e-mails (confirmation d'adresse, mot de passe, rappels)", en: "E-mail delivery (address confirmation, password, reminders)" }, url: "https://resend.com" },
+  { name: "Sentry", role: { fr: "Suivi des erreurs techniques (sans le contenu de vos fichiers ni de vos résultats)", en: "Technical error monitoring (without the content of your files or results)" }, url: "https://sentry.io" },
   { name: "Chariow", role: { fr: "Paiement en ligne (Mobile Money, carte bancaire)", en: "Online payment (Mobile Money, card)" }, url: "https://chariow.com" },
 ];
 

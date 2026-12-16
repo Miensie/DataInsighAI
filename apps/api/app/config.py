@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     login_lock_minutes: int = 15
     # --- Administration : adresses e-mail (séparées par des virgules) qui ont accès à la page de suivi /admin ---
     admin_emails: str = ""
+    # Suivi des erreurs (Sentry). Vide = désactivé. Le DSN « web » est public par nature (lu par le navigateur).
+    sentry_dsn: str = ""
+    sentry_dsn_web: str = ""
     domain: str = "http://localhost:3000"  # origine publique du site (pour return_url)
     # --- Assistant IA (vide = assistant désactivé) ---
     ai_provider: str = ""            # anthropic | openai | gemini  (openai couvre aussi les API compatibles via ai_base_url)
