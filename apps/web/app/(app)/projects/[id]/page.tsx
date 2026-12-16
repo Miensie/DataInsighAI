@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import Icon from "@/components/Icons";
 import TransformPanel from "@/components/TransformPanel";
 import { api, type ColumnProfile, type Dataset, type Project, type Step } from "@/lib/api";
+import ReplayPanel from "@/components/ReplayPanel";
 
 const KIND: Record<string, { label: string; cls: string }> = {
   numeric: { label: "Numérique", cls: "bg-electric/10 text-electric" },
@@ -42,7 +43,7 @@ export default function ProjectPage() {
     const fd = new FormData();
     fd.append("file", file);
     setBusy(true);
-    try { await api(`/projects/${id}/datasets`, { method: "POST", body: fd }); load(); }
+    try { const d = await api<Dataset>(`/projects/${id}/datasets`, { method: "POST", body: fd }); load(); open(d.id); }
     catch (e) { setError(e instanceof Error ? e.message : "Erreur d'import"); }
     finally { setBusy(false); }
   }
@@ -129,6 +130,11 @@ export default function ProjectPage() {
             <Link href={`/statistical-analysis?project=${id}&dataset=${selected}&auto=1`} className="btn btn-primary rounded-full px-5">Analyser mon fichier</Link>
           </div>
         </section>
+      )}
+
+      {selected && profile && (
+        <ReplayPanel projectId={id} datasetId={selected} datasetName={datasets.find((d) => d.id === selected)?.name ?? ""}
+                     onDone={() => { load(); open(selected); }} />
       )}
 
       {profile && (

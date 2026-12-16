@@ -202,11 +202,29 @@ class Report(Base):
     title: Mapped[str] = mapped_column(String(200))
     format: Mapped[str] = mapped_column(String(10))  # pdf | docx | xlsx | csv
     analysis_ids: Mapped[list] = mapped_column(JSON, default=list)
+    # Objectif et conclusion saisis à la génération : permettent de refaire le même rapport sur le fichier suivant
+    options: Mapped[dict] = mapped_column(JSON, default=dict)
     storage_key: Mapped[str] = mapped_column(String(255))
     size_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
     created_by: Mapped[str] = mapped_column(String(36))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
 
+
+
+class ShareLink(Base):
+    """Lien public en lecture seule vers une analyse ou un rapport. Le jeton (aléatoire, 256 bits) est l'adresse."""
+    __tablename__ = "share_links"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_id)
+    organization_id: Mapped[str] = mapped_column(String(36), index=True)
+    target_type: Mapped[str] = mapped_column(String(20))  # analysis | report
+    target_id: Mapped[str] = mapped_column(String(36), index=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    revoked: Mapped[bool] = mapped_column(default=False)
+    views: Mapped[int] = mapped_column(Integer, default=0)
+    last_viewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 class Payment(Base):

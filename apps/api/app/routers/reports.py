@@ -82,10 +82,8 @@ def build_doc(db, user, org, project: Project, analyses: list[Analysis], body: R
                      general_limits=limits)
 
 
-@router.post("/projects/{project_id}/reports", status_code=201)
-def create_report(project_id: str, body: ReportIn, user: CurrentUser, db: DB):
-    project = get_owned(db, Project, project_id, user.organization_id)
-    org = get_org(db, user)
+def make_report(db, user, org, project: Project, body: ReportIn) -> Report:
+    """Génère, stocke et enregistre un rapport (utilisé aussi pour refaire un rapport sur le fichier suivant)."""
     if not limits_for(org.plan).can_export_reports:
         raise HTTPException(403, {"code": "feature_not_in_plan",
                                   "message": f"L'export de rapports n'est pas inclus dans l'offre {org.plan}."})
@@ -99,7 +97,8 @@ def create_report(project_id: str, body: ReportIn, user: CurrentUser, db: DB):
     render, _ = RENDERERS[body.format]
     data = render(doc)
     rep = Report(organization_id=org.id, project_id=project.id, title=body.title, format=body.format,
-                 analysis_ids=ids, storage_key="", size_bytes=len(data), created_by=user.id)
+                 analysis_ids=ids, options={"objective": body.objective, "conclusion": body.conclusion},
+                 storage_key="", size_bytes=len(data), created_by=user.id)
     db.add(rep)
     db.flush()
     rep.storage_key = f"{org.id}/reports/{rep.id}.{body.format}"
@@ -109,7 +108,13 @@ def create_report(project_id: str, body: ReportIn, user: CurrentUser, db: DB):
         get_storage().save(rep.storage_key, p)
     audit(db, "report.created", user, report_id=rep.id, format=body.format)
     db.commit()
-    return _out(rep)
+    return rep
+
+
+@router.post("/projects/{project_id}/reports", status_code=201)
+def create_report(project_id: str, body: ReportIn, user: CurrentUser, db: DB):
+    project = get_owned(db, Project, project_id, user.organization_id)
+    return _out(make_report(db, user, get_org(db, user), project, body))
 
 
 @router.get("/reports")
@@ -135,7 +140,9 @@ def download_report(report_id: str, user: CurrentUser, db: DB):
 
 @router.delete("/reports/{report_id}", status_code=204)
 def delete_report(report_id: str, user: CurrentUser, db: DB):
+    from .shares import revoke_for
     r = get_owned(db, Report, report_id, user.organization_id)
     get_storage().delete(r.storage_key)
+    revoke_for(db, "report", r.id)
     db.delete(r)
     db.commit()

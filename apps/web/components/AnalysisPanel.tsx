@@ -4,6 +4,7 @@ import ResultView from "@/components/ResultView";
 import { api, post, type AnalysisRecord, type ColumnProfile } from "@/lib/api";
 import Chips from "@/components/Chips";
 import Icon from "@/components/Icons";
+import ShareButton from "@/components/ShareButton";
 
 type F = { key: string; label: string; t: "num" | "any" | "grp" | "multinum" | "multi" | "alpha" | "select" | "float"; optional?: boolean; options?: [string, string][] };
 const G = (extra: F[] = []): F[] => [{ key: "value", label: "Variable numérique", t: "num" }, { key: "group", label: "Variable de groupe", t: "grp" }, ...extra, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }];
@@ -48,6 +49,9 @@ export const KINDS: { id: string; group: string; label: string; fields: F[] }[] 
   { id: "capability", group: "Qualité", label: "Étude de capabilité (Cp, Cpk, Pp, Ppk)", fields: [{ key: "value", label: "Mesure", t: "num" }, { key: "lsl", label: "Limite inférieure (LSL)", t: "float", optional: true }, { key: "usl", label: "Limite supérieure (USL)", t: "float", optional: true }, { key: "target", label: "Cible", t: "float", optional: true }, { key: "subgroup", label: "Sous-groupe (lot, heure…)", t: "grp", optional: true }] },
 ];
 const LABEL = Object.fromEntries(KINDS.map((k) => [k.id, k.label]));
+/** Nom lisible d'une méthode (aussi utilisé par la page de partage et la reprise mensuelle). */
+export const kindLabel = (k: string): string =>
+  LABEL[k] ?? ({ ml_regression: "Machine Learning (régression)", ml_classification: "Machine Learning (classification)" } as Record<string, string>)[k] ?? k;
 const GROUPS = [...new Set(KINDS.map((k) => k.group))];
 
 export default function AnalysisPanel({ projectId, datasetId, columns }: { projectId: string; datasetId: string; columns: ColumnProfile[] }) {
@@ -147,6 +151,7 @@ export default function AnalysisPanel({ projectId, datasetId, columns }: { proje
         <div className="panel-in space-y-3 border-t border-gray-100 pt-5">
           <p className="inline-flex items-center gap-2 rounded-full bg-signal/10 px-3 py-1 text-xs font-semibold text-signal"><Icon name="check" className="h-3.5 w-3.5" />Résultat de « {LABEL[current.kind] ?? current.kind} » - calculé par le moteur scientifique.</p>
           <ResultView kind={current.kind} result={current.result} />
+          <div className="flex justify-end"><ShareButton targetType="analysis" targetId={current.id} label={kindLabel(current.kind)} /></div>
         </div>
       )}
 
@@ -161,6 +166,7 @@ export default function AnalysisPanel({ projectId, datasetId, columns }: { proje
                 <span className="flex gap-2">
                   <button className="btn btn-ghost rounded-full px-3 py-1 text-xs" onClick={() => setCurrent(h)}>Afficher</button>
                   <button className="btn btn-ghost rounded-full px-3 py-1 text-xs" onClick={() => rerun(h.id)}>Relancer</button>
+                  <ShareButton small targetType="analysis" targetId={h.id} label={kindLabel(h.kind)} />
                   <button className="btn btn-ghost rounded-full px-3 py-1 text-xs" onClick={() => remove(h.id)}>Supprimer</button>
                 </span>
               </li>

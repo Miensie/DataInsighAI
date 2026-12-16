@@ -9,6 +9,7 @@ import { api, post, type ColumnProfile, type Dataset } from "@/lib/api";
 import PageHeader from "@/components/PageHeader";
 import PlanNotice from "@/components/PlanNotice";
 import Icon from "@/components/Icons";
+import ShareButton from "@/components/ShareButton";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Tool = "control_chart" | "capability" | "gage_rr" | "pareto" | "doe_factorial";
@@ -31,7 +32,7 @@ export default function QualityPage() {
   const [columns, setColumns] = useState<ColumnProfile[]>([]);
   const [v, setV] = useState<Record<string, string>>({});
   const [allowed, setAllowed] = useState<Record<string, boolean>>({});
-  const [result, setResult] = useState<{ kind: Tool; r: any } | null>(null);
+  const [result, setResult] = useState<{ kind: Tool; r: any; id?: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [doeMode, setDoeMode] = useState<"design" | "analyze">("design");
@@ -87,8 +88,8 @@ export default function QualityPage() {
     if (typeof p === "string") { setError(p); return; }
     setBusy(true); setError(null); setResult(null);
     try {
-      const a = await post<{ result: any }>(`/datasets/${ds.id}/analyses`, { kind: tool, params: p });
-      setResult({ kind: tool, r: a.result });
+      const a = await post<{ id: string; result: any }>(`/datasets/${ds.id}/analyses`, { kind: tool, params: p });
+      setResult({ kind: tool, r: a.result, id: a.id });
     } catch (err) { setError(err instanceof Error ? err.message : "Analyse impossible"); }
     finally { setBusy(false); }
   }
@@ -177,7 +178,8 @@ export default function QualityPage() {
         <section className="card anim-fade space-y-5 p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-xl font-extrabold text-night">{TOOLS.find((t) => t.id === result.kind)?.title}</h2>
-            <Link href="/reports" className="btn btn-ghost rounded-full"><Icon name="file" className="h-4 w-4" />Ajouter à un rapport</Link>
+            <span className="flex flex-wrap gap-2">{result.id && <ShareButton targetType="analysis" targetId={result.id} label={TOOLS.find((t) => t.id === result.kind)?.title ?? ""} />}
+            <Link href="/reports" className="btn btn-ghost rounded-full"><Icon name="file" className="h-4 w-4" />Ajouter à un rapport</Link></span>
           </div>
           {result.kind === "control_chart" && <ControlChartView r={result.r} />}
           {result.kind === "capability" && <CapabilityView r={result.r} />}

@@ -7,6 +7,7 @@ import { api, post, type ColumnProfile, type Dataset } from "@/lib/api";
 import PageHeader from "@/components/PageHeader";
 import PlanNotice from "@/components/PlanNotice";
 import Icon from "@/components/Icons";
+import ShareButton from "@/components/ShareButton";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const DATE_HINT = /date|jour|mois|semaine|p[ée]riode|ann[ée]e|trimestre|day|month|week|year|time/i;
@@ -20,6 +21,7 @@ export default function ForecastingPage() {
   const [freq, setFreq] = useState("auto");
   const [aggregation, setAggregation] = useState("sum");
   const [result, setResult] = useState<any>(null);
+  const [resultId, setResultId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [allowed, setAllowed] = useState<boolean | null>(null);
@@ -45,9 +47,9 @@ export default function ForecastingPage() {
     if (!ds) return;
     setBusy(true); setError(null); setResult(null);
     try {
-      const a = await post<{ result: any }>(`/datasets/${ds.id}/analyses`, {
+      const a = await post<{ id: string; result: any }>(`/datasets/${ds.id}/analyses`, {
         kind: "forecast", params: { date, value, horizon, freq, aggregation } });
-      setResult(a.result);
+      setResult(a.result); setResultId(a.id);
     } catch (err) { setError(err instanceof Error ? err.message : "Prévision impossible"); }
     finally { setBusy(false); }
   }
@@ -95,7 +97,8 @@ export default function ForecastingPage() {
         <section className="card anim-fade space-y-5 p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-xl font-extrabold text-night">Prévision de « {result.value} »</h2>
-            <Link href="/reports" className="btn btn-ghost rounded-full"><Icon name="file" className="h-4 w-4" />Ajouter à un rapport</Link>
+            <span className="flex flex-wrap gap-2">{resultId && <ShareButton targetType="analysis" targetId={resultId} label={`Prévision de « ${result.value} »`} />}
+            <Link href="/reports" className="btn btn-ghost rounded-full"><Icon name="file" className="h-4 w-4" />Ajouter à un rapport</Link></span>
           </div>
           <ForecastView r={result} />
         </section>

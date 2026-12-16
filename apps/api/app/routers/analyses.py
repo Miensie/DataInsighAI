@@ -152,7 +152,9 @@ def duplicate_analysis(analysis_id: str, user: CurrentUser, db: DB):
 
 @router.delete("/analyses/{analysis_id}", status_code=204)
 def delete_analysis(analysis_id: str, user: CurrentUser, db: DB):
+    from .shares import revoke_for
     a = get_owned(db, Analysis, analysis_id, user.organization_id)
+    revoke_for(db, "analysis", a.id)
     db.delete(a)
     db.commit()
 

@@ -6,6 +6,7 @@ import { api, post, type AnalysisRecord, type Project, type Usage } from "@/lib/
 import PageHeader from "@/components/PageHeader";
 import PlanNotice from "@/components/PlanNotice";
 import Icon from "@/components/Icons";
+import ShareButton from "@/components/ShareButton";
 
 type Report = { id: string; project_id: string; title: string; format: string; size_bytes: number; analysis_ids: string[]; created_at: string };
 const FORMATS = [
@@ -156,6 +157,7 @@ export default function ReportsPage() {
                 </div>
                 <span className="flex gap-2">
                   <button className="btn btn-ghost rounded-full px-3 py-1.5" onClick={() => download(r).catch((e) => setError(e.message))}>Télécharger</button>
+                  <ShareButton targetType="report" targetId={r.id} label={r.title} />
                   <button className="btn rounded-full px-3 py-1.5 text-gray-500 hover:bg-alerte/10 hover:text-alerte"
                           onClick={async () => { await api(`/reports/${r.id}`, { method: "DELETE" }); loadReports(); }}>Supprimer</button>
                 </span>
