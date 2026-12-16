@@ -13,6 +13,9 @@ const KIND: Record<string, { label: string; cls: string }> = {
   boolean: { label: "Oui / non", cls: "bg-ambre/10 text-ambre" },
 };
 const fr = (v: number) => v.toLocaleString("fr-FR");
+/** Aperçu : nombres arrondis à 4 décimales pour la lecture (le fichier garde ses valeurs exactes). */
+const cell = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && !Number.isInteger(v)
+  ? v.toLocaleString("fr-FR", { maximumFractionDigits: 4 }) : v == null ? "" : String(v));
 const size = (b: number) => (b < 1024 * 1024 ? `${fr(Math.max(1, Math.round(b / 1024)))} Ko` : `${(b / 1024 / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Mo`);
 
 type Preview = { columns: string[]; rows: Record<string, unknown>[]; n_rows: number };
@@ -173,11 +176,11 @@ export default function ProjectPage() {
 
       {preview && (
         <section className="card overflow-x-auto p-0">
-          <h2 className="px-5 pt-5 font-bold text-night">Aperçu <span className="text-sm font-normal text-gray-500">({fr(preview.rows.length)} premières lignes sur {fr(preview.n_rows)})</span></h2>
+          <h2 className="px-5 pt-5 font-bold text-night">Aperçu <span className="text-sm font-normal text-gray-500">({fr(preview.rows.length)} premières lignes sur {fr(preview.n_rows)}, nombres arrondis à 4 décimales pour l&apos;affichage)</span></h2>
           <table className="mt-3 w-full text-left text-sm">
-            <thead><tr className="border-y border-gray-100 bg-surface text-xs font-semibold text-gray-500">{preview.columns.map((c) => <th key={c} className="whitespace-nowrap px-4 py-2.5 first:pl-5">{c}</th>)}</tr></thead>
+            <thead><tr className="border-y border-gray-100 bg-surface text-xs font-semibold text-gray-500">{preview.columns.map((c) => <th key={c} className={`whitespace-nowrap px-4 py-2.5 first:pl-5 ${typeof preview.rows[0]?.[c] === "number" ? "text-right" : ""}`}>{c}</th>)}</tr></thead>
             <tbody>{preview.rows.map((r, i) => (
-              <tr key={i} className="border-b border-gray-100 last:border-0 hover:bg-surface/60">{preview.columns.map((c) => <td key={c} className="tabular whitespace-nowrap px-4 py-2 first:pl-5">{String(r[c] ?? "")}</td>)}</tr>
+              <tr key={i} className="border-b border-gray-100 last:border-0 hover:bg-surface/60">{preview.columns.map((c) => <td key={c} title={r[c] == null ? undefined : String(r[c])} className={`tabular whitespace-nowrap px-4 py-2 first:pl-5 ${typeof r[c] === "number" ? "text-right" : ""}`}>{cell(r[c])}</td>)}</tr>
             ))}</tbody>
           </table>
         </section>
