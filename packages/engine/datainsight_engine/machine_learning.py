@@ -26,26 +26,27 @@ from sklearn.preprocessing import OneHotEncoder, StandardScaler
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 
 from .hypothesis import AnalysisInputError
+from datainsight_engine.i18n import T, TF
 
 
 def _prepare(df: pd.DataFrame, target: str, features: list[str]):
     missing = [c for c in [target, *features] if c not in df.columns]
     if missing:
-        raise AnalysisInputError(f"Colonnes introuvables : {', '.join(missing)}")
+        raise AnalysisInputError(TF("Colonnes introuvables : {0}", ', '.join(missing)))
     if not features:
-        raise AnalysisInputError("Sélectionnez au moins une variable explicative.")
+        raise AnalysisInputError(T("Sélectionnez au moins une variable explicative."))
     if target in features:
-        raise AnalysisInputError("La variable cible ne peut pas aussi être une variable explicative.")
+        raise AnalysisInputError(T("La variable cible ne peut pas aussi être une variable explicative."))
     if len(features) != len(set(features)):
-        raise AnalysisInputError("La liste des variables explicatives contient des doublons.")
+        raise AnalysisInputError(T("La liste des variables explicatives contient des doublons."))
     data = df[[target, *features]].replace([np.inf, -np.inf], np.nan).dropna(subset=[target])
     if len(data) < 20:
-        raise AnalysisInputError("Au moins 20 observations avec une cible renseignée sont requises.")
+        raise AnalysisInputError(T("Au moins 20 observations avec une cible renseignée sont requises."))
     X = data[features]
     y = data[target]
     empty_features = [c for c in features if X[c].isna().all()]
     if empty_features:
-        raise AnalysisInputError(f"Variables entièrement manquantes : {', '.join(empty_features)}")
+        raise AnalysisInputError(TF("Variables entièrement manquantes : {0}", ', '.join(empty_features)))
     numeric = [c for c in features if pd.api.types.is_numeric_dtype(X[c])]
     categorical = [c for c in features if c not in numeric]
     transformers = []
@@ -60,13 +61,13 @@ def _prepare(df: pd.DataFrame, target: str, features: list[str]):
             ("encode", OneHotEncoder(handle_unknown="ignore")),
         ]), categorical))
     if not transformers:
-        raise AnalysisInputError("Aucune variable explicative exploitable.")
+        raise AnalysisInputError(T("Aucune variable explicative exploitable."))
     return X, y, ColumnTransformer(transformers)
 
 
 def _validate_cv_folds(cv_folds: int) -> None:
     if not 2 <= cv_folds <= 10:
-        raise AnalysisInputError("Le nombre de plis de validation croisée doit être compris entre 2 et 10.")
+        raise AnalysisInputError(T("Le nombre de plis de validation croisée doit être compris entre 2 et 10."))
 
 
 def train_regression(df: pd.DataFrame, target: str, features: list[str],
@@ -75,14 +76,14 @@ def train_regression(df: pd.DataFrame, target: str, features: list[str],
     _validate_cv_folds(cv_folds)
     X, y, preprocessor = _prepare(df, target, features)
     if not pd.api.types.is_numeric_dtype(y):
-        raise AnalysisInputError("La variable cible doit être numérique pour une régression.")
+        raise AnalysisInputError(T("La variable cible doit être numérique pour une régression."))
     models = {
         "linear": LinearRegression(),
         "random_forest": RandomForestRegressor(n_estimators=200, random_state=random_state, n_jobs=1),
         "decision_tree": DecisionTreeRegressor(random_state=random_state),
     }
     if algorithm not in models:
-        raise AnalysisInputError("Algorithme de régression non pris en charge.")
+        raise AnalysisInputError(T("Algorithme de régression non pris en charge."))
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=test_size, random_state=random_state)
     model = Pipeline([("preprocessor", preprocessor), ("model", models[algorithm])])
@@ -137,16 +138,15 @@ def train_classification(df: pd.DataFrame, target: str, features: list[str],
     _validate_cv_folds(cv_folds)
     X, y, preprocessor = _prepare(df, target, features)
     if y.nunique(dropna=True) < 2:
-        raise AnalysisInputError("La cible doit contenir au moins deux classes.")
+        raise AnalysisInputError(T("La cible doit contenir au moins deux classes."))
     if y.nunique(dropna=True) > 20:
-        raise AnalysisInputError("Cette vue MVP prend en charge au maximum 20 classes.")
+        raise AnalysisInputError(T("Cette vue MVP prend en charge au maximum 20 classes."))
     stratify = y if y.nunique() > 1 and y.value_counts().min() >= 2 else None
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=test_size, random_state=random_state, stratify=stratify)
     if y_train.value_counts().min() < cv_folds:
         raise AnalysisInputError(
-            f"La validation croisée stratifiée à {cv_folds} plis exige au moins "
-            f"{cv_folds} observations de chaque classe dans l'entraînement."
+            TF("La validation croisée stratifiée à {0} plis exige au moins {1} observations de chaque classe dans l'entraînement.", cv_folds, cv_folds)
         )
     models = {
         "logistic": LogisticRegression(max_iter=1000),
@@ -154,7 +154,7 @@ def train_classification(df: pd.DataFrame, target: str, features: list[str],
         "decision_tree": DecisionTreeClassifier(random_state=random_state),
     }
     if algorithm not in models:
-        raise AnalysisInputError("Algorithme de classification non pris en charge.")
+        raise AnalysisInputError(T("Algorithme de classification non pris en charge."))
     model = Pipeline([("preprocessor", preprocessor), ("model", models[algorithm])])
     model.fit(X_train, y_train)
     pred = model.predict(X_test)

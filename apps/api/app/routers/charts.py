@@ -11,6 +11,7 @@ from ..deps import DB, CurrentUser, get_owned
 from ..jsonutil import to_jsonable
 from ..models import Dataset
 from ..services import load_dataframe
+from datainsight_engine.i18n import T, TF
 
 router = APIRouter(tags=["charts"])
 
@@ -24,7 +25,7 @@ class ChartIn(BaseModel):
 def make_chart(dataset_id: str, body: ChartIn, user: CurrentUser, db: DB):
     ds = get_owned(db, Dataset, dataset_id, user.organization_id)
     if body.kind not in CHARTS:
-        raise HTTPException(404, f"Graphique inconnu : {body.kind}")
+        raise HTTPException(404, TF("Graphique inconnu : {0}", body.kind))
     model, fn = CHARTS[body.kind]
     try:
         params = model.model_validate(body.params)
@@ -33,5 +34,5 @@ def make_chart(dataset_id: str, body: ChartIn, user: CurrentUser, db: DB):
     try:
         data = fn(load_dataframe(ds), params)
     except (AnalysisInputError, TransformError, ValueError, np.linalg.LinAlgError) as e:
-        raise HTTPException(422, f"Graphique impossible : {e}")
+        raise HTTPException(422, TF("Graphique impossible : {0}", e))
     return {"kind": body.kind, "data": to_jsonable(data)}

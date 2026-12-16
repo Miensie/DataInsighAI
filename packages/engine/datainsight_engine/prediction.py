@@ -14,6 +14,7 @@ from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
 
 from .hypothesis import AnalysisInputError
 from .machine_learning import _prepare, train_classification, train_regression
+from datainsight_engine.i18n import T, TF
 
 MAX_PREDICT_ROWS = 200_000
 
@@ -27,7 +28,7 @@ def _estimator(task: str, algorithm: str, random_state: int):
            "decision_tree": DecisionTreeClassifier(random_state=random_state)}
     table = reg if task == "regression" else clf
     if algorithm not in table:
-        raise AnalysisInputError("Algorithme non pris en charge pour cette tâche.")
+        raise AnalysisInputError(T("Algorithme non pris en charge pour cette tâche."))
     return table[algorithm]
 
 
@@ -36,7 +37,7 @@ def fit_model(df: pd.DataFrame, task: str, target: str, features: list[str], alg
     """1) évaluation honnête (échantillon de test + validation croisée), 2) modèle final ré-entraîné sur toutes les
     observations, c'est lui qui servira aux prédictions."""
     if task not in ("regression", "classification"):
-        raise AnalysisInputError("Tâche inconnue.")
+        raise AnalysisInputError(T("Tâche inconnue."))
     evaluate = train_regression if task == "regression" else train_classification
     evaluation = evaluate(df, target, features, algorithm, test_size, random_state, cv_folds)
     X, y, preprocessor = _prepare(df, target, features)
@@ -53,7 +54,7 @@ def fit_final(df: pd.DataFrame, task: str, target: str, features: list[str], alg
     """Seulement le modèle final sur toutes les observations, quand l'évaluation a déjà été faite (même jeu, mêmes
     paramètres) : évite de refaire l'échantillon de test et la validation croisée."""
     if task not in ("regression", "classification"):
-        raise AnalysisInputError("Tâche inconnue.")
+        raise AnalysisInputError(T("Tâche inconnue."))
     X, y, preprocessor = _prepare(df, target, features)
     model = Pipeline([("preprocessor", preprocessor), ("model", _estimator(task, algorithm, random_state))])
     model.fit(X, y)
@@ -79,15 +80,15 @@ def predict(model: Pipeline, df: pd.DataFrame, task: str, features: list[str], s
             keep_columns: int = 3) -> tuple[pd.DataFrame, dict[str, Any]]:
     missing = [c for c in features if c not in df.columns]
     if missing:
-        raise AnalysisInputError(f"Colonnes manquantes dans le nouveau jeu de données : {', '.join(missing)}")
+        raise AnalysisInputError(TF("Colonnes manquantes dans le nouveau jeu de données : {0}", ', '.join(missing)))
     if len(df) > MAX_PREDICT_ROWS:
-        raise AnalysisInputError(f"Trop de lignes pour une prédiction ({len(df)} > {MAX_PREDICT_ROWS}).")
+        raise AnalysisInputError(TF("Trop de lignes pour une prédiction ({0} > {1}).", len(df), MAX_PREDICT_ROWS))
     X = df[features].copy()
     for c, kind in schema.items():
         if kind == "numeric" and not pd.api.types.is_numeric_dtype(X[c]):
             coerced = pd.to_numeric(X[c], errors="coerce")
             if coerced.notna().sum() < X[c].notna().sum():
-                raise AnalysisInputError(f"La colonne « {c} » doit être numérique, comme à l'entraînement.")
+                raise AnalysisInputError(TF("La colonne « {0} » doit être numérique, comme à l'entraînement.", c))
             X[c] = coerced
     X = X.replace([np.inf, -np.inf], np.nan)
     n_missing_rows = int(X.isna().any(axis=1).sum())

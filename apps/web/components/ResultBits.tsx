@@ -1,9 +1,10 @@
+import { tr } from "@/lib/i18n";
 /** Éléments communs aux résultats : interprétation en clair et avertissements. */
 const TONES = {
-  info: { box: "border-electric/20 bg-electric/[.05]", icon: "bg-electric text-white", label: "Interprétation" },
-  good: { box: "border-signal/25 bg-signal/[.07]", icon: "bg-signal text-white", label: "Interprétation" },
-  bad: { box: "border-alerte/25 bg-alerte/[.06]", icon: "bg-alerte text-white", label: "À surveiller" },
-  warn: { box: "border-ambre/25 bg-ambre/[.07]", icon: "bg-ambre text-white", label: "À surveiller" },
+  info: { box: "border-electric/20 bg-electric/[.05]", icon: "bg-electric text-white", label: tr("Interprétation") },
+  good: { box: "border-signal/25 bg-signal/[.07]", icon: "bg-signal text-white", label: tr("Interprétation") },
+  bad: { box: "border-alerte/25 bg-alerte/[.06]", icon: "bg-alerte text-white", label: tr("À surveiller") },
+  warn: { box: "border-ambre/25 bg-ambre/[.07]", icon: "bg-ambre text-white", label: tr("À surveiller") },
 };
 
 export function Interpretation({ text, tone = "info" }: { text?: string | null; tone?: keyof typeof TONES }) {

@@ -1,5 +1,6 @@
 "use client";
 import Icon from "@/components/Icons";
+import { tr } from "@/lib/i18n";
 
 /** Choix de plusieurs variables par pastilles (plus simple qu'une liste à sélection multiple). */
 export default function Chips({ options, value, onChange, label }: { options: string[]; value: string[]; onChange: (v: string[]) => void; label?: string }) {
@@ -14,7 +15,7 @@ export default function Chips({ options, value, onChange, label }: { options: st
           </button>
         );
       })}
-      {options.length === 0 && <span className="text-sm text-gray-500">Aucune variable de ce type.</span>}
+      {options.length === 0 && <span className="text-sm text-gray-500">{tr("Aucune variable de ce type.")}</span>}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { kindLabel } from "@/components/AnalysisPanel";
 import Icon from "@/components/Icons";
 import { describeStep } from "@/components/TransformPanel";
 import { api, post, type Step } from "@/lib/api";
+import { tr, trf, nf } from "@/lib/i18n";
 
 type Source = { id: string; name: string; created_at: string; analyses: number; steps: number };
 type Plan = {
@@ -19,7 +20,7 @@ type Result = {
 };
 type Job = { status: string; done: number; total: number; result?: Result; error?: string };
 
-const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+const day = (iso: string) => new Date(iso).toLocaleDateString(nf(), { day: "numeric", month: "short", year: "numeric" });
 const cols = (p: Record<string, unknown>) => Object.entries(p).filter(([k, v]) => typeof v === "string" && v && !["method", "alternative", "chart", "freq", "aggregation", "algorithm"].includes(k) || Array.isArray(v))
   .map(([, v]) => (Array.isArray(v) ? v.join(", ") : String(v))).join(", ");
 
@@ -44,7 +45,7 @@ export default function ReplayPanel({ projectId, datasetId, datasetName, onDone 
     setPlan(null); setJob(null);
     api<Plan>(`/datasets/${datasetId}/replay-plan?source=${source}`).then((p) => {
       setPlan(p); setPicked(p.analyses.map((a) => a.id)); setReports(p.reports.map((r) => r.id)); setCopySteps(p.steps.length > 0 && p.target.steps === 0);
-    }).catch((e) => setError(e instanceof Error ? e.message : "Erreur"));
+    }).catch((e) => setError(e instanceof Error ? e.message : tr("Erreur")));
   }, [source, datasetId]);
 
   if (sources.length === 0) return null;
@@ -58,9 +59,9 @@ export default function ReplayPanel({ projectId, datasetId, datasetName, onDone 
         await new Promise((r) => setTimeout(r, 1500));
         const j = await api<Job>(`/jobs/${job_id}`);
         setJob(j);
-        if (j.status !== "pending") { if (j.status === "error") setError(j.error ?? "Erreur"); else onDone(); break; }
+        if (j.status !== "pending") { if (j.status === "error") setError(j.error ?? tr("Erreur")); else onDone(); break; }
       }
-    } catch (e) { setError(e instanceof Error ? e.message : "Erreur"); setJob(null); }
+    } catch (e) { setError(e instanceof Error ? e.message : tr("Erreur")); setJob(null); }
   }
 
   const running = job?.status === "pending";
@@ -74,13 +75,13 @@ export default function ReplayPanel({ projectId, datasetId, datasetName, onDone 
         <div className="flex items-center gap-3">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[#7c5cff]/10 text-[#7c5cff]"><Icon name="repeat" className="h-5 w-5" /></span>
           <div>
-            <h2 id="replay-title" className="font-bold text-night">Refaire le travail d&apos;un autre fichier</h2>
-            <p className="text-sm text-gray-500">Nouvelle version du mois ? Reprenez la même préparation, les mêmes analyses et les mêmes rapports sur « {datasetName} ».</p>
+            <h2 id="replay-title" className="font-bold text-night">{tr("Refaire le travail d'un autre fichier")}</h2>
+            <p className="text-sm text-gray-500">{trf("Nouvelle version du mois ? Reprenez la même préparation, les mêmes analyses et les mêmes rapports sur « {0} ».", datasetName)}</p>
           </div>
         </div>
-        <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">À partir de</span>
+        <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">{tr("À partir de")}</span>
           <select className="input rounded-xl" value={source} onChange={(e) => setSource(e.target.value)} disabled={running}>
-            {sources.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.analyses} analyse{s.analyses > 1 ? "s" : ""})</option>)}
+            {sources.map((s) => <option key={s.id} value={s.id}>{s.name} ({trf(s.analyses > 1 ? "{0} analyses" : "{0} analyse", s.analyses)})</option>)}
           </select>
         </label>
       </div>
@@ -92,15 +93,15 @@ export default function ReplayPanel({ projectId, datasetId, datasetName, onDone 
               <div>
                 <label className="flex items-start gap-3 text-sm">
                   <input type="checkbox" className="mt-1 accent-electric" checked={copySteps} disabled={running || plan.target.steps > 0} onChange={(e) => setCopySteps(e.target.checked)} />
-                  <span><b className="text-night">Reprendre la préparation ({plan.steps.length} étape{plan.steps.length > 1 ? "s" : ""})</b>
-                    {plan.target.steps > 0 && <span className="block text-xs text-gray-500">Ce fichier a déjà sa propre préparation : elle est conservée.</span>}</span>
+                  <span><b className="text-night">{trf(plan.steps.length > 1 ? "Reprendre la préparation ({0} étapes)" : "Reprendre la préparation ({0} étape)", plan.steps.length)}</b>
+                    {plan.target.steps > 0 && <span className="block text-xs text-gray-500">{tr("Ce fichier a déjà sa propre préparation : elle est conservée.")}</span>}</span>
                 </label>
                 <ol className="ml-7 mt-2 space-y-1 text-xs text-gray-600">{plan.steps.map((s, i) => <li key={i}>{i + 1}. {describeStep(s)}</li>)}</ol>
               </div>
             )}
             {plan.reports.length > 0 && (
               <div>
-                <p className="text-sm font-bold text-night">Rapports à refaire</p>
+                <p className="text-sm font-bold text-night">{tr("Rapports à refaire")}</p>
                 <ul className="mt-2 space-y-1.5">
                   {plan.reports.map((r) => (
                     <li key={r.id}><label className="flex items-start gap-3 text-sm">
@@ -109,16 +110,16 @@ export default function ReplayPanel({ projectId, datasetId, datasetName, onDone 
                     </label></li>
                   ))}
                 </ul>
-                <p className="ml-7 mt-1 text-xs text-gray-500">Même titre suivi du nom du nouveau fichier, même objectif et même conclusion.</p>
+                <p className="ml-7 mt-1 text-xs text-gray-500">{tr("Même titre suivi du nom du nouveau fichier, même objectif et même conclusion.")}</p>
               </div>
             )}
           </div>
           <div>
             <div className="flex items-center justify-between">
-              <p className="text-sm font-bold text-night">Analyses à refaire ({picked.length} / {plan.analyses.length})</p>
+              <p className="text-sm font-bold text-night">{tr("Analyses à refaire (")}{picked.length} / {plan.analyses.length})</p>
               <button type="button" className="text-xs font-semibold text-electric hover:underline" disabled={running}
                       onClick={() => setPicked(picked.length === plan.analyses.length ? [] : plan.analyses.map((a) => a.id))}>
-                {picked.length === plan.analyses.length ? "Tout décocher" : "Tout cocher"}</button>
+                {picked.length === plan.analyses.length ? tr("Tout décocher") : tr("Tout cocher")}</button>
             </div>
             <ul className="mt-2 max-h-64 space-y-1.5 overflow-y-auto">
               {plan.analyses.map((a) => (
@@ -128,7 +129,7 @@ export default function ReplayPanel({ projectId, datasetId, datasetName, onDone 
                 </label></li>
               ))}
             </ul>
-            <p className="mt-2 text-xs text-gray-500">Chaque analyse refaite compte dans le quota mensuel, comme si vous la lanciez vous-même.</p>
+            <p className="mt-2 text-xs text-gray-500">{tr("Chaque analyse refaite compte dans le quota mensuel, comme si vous la lanciez vous-même.")}</p>
           </div>
         </div>
       )}
@@ -137,7 +138,7 @@ export default function ReplayPanel({ projectId, datasetId, datasetName, onDone 
         <div className="flex flex-wrap items-center gap-4">
           <button type="button" className="btn btn-primary rounded-full px-6 py-3" onClick={start}
                   disabled={running || (picked.length === 0 && reports.length === 0 && !copySteps)}>
-            <Icon name="repeat" className="h-4 w-4" />{running ? "Traitement en cours…" : `Refaire sur « ${datasetName} »`}
+            <Icon name="repeat" className="h-4 w-4" />{running ? tr("Traitement en cours…") : trf("Refaire sur « {0} »", datasetName)}
           </button>
           {running && job && job.total > 0 && (
             <span className="flex min-w-[12rem] flex-1 items-center gap-3 text-sm text-gray-600">
@@ -152,19 +153,19 @@ export default function ReplayPanel({ projectId, datasetId, datasetName, onDone 
       {res && (
         <div className="panel-in space-y-3">
           <p className="inline-flex items-center gap-2 rounded-full bg-signal/10 px-3 py-1 text-sm font-semibold text-signal">
-            <Icon name="check" className="h-4 w-4" />{okA} analyse{okA > 1 ? "s" : ""} et {okR} rapport{okR > 1 ? "s" : ""} refait{okA + okR > 1 ? "s" : ""}
-            {res.steps.copied > 0 && `, préparation reprise (${res.steps.copied} étape${res.steps.copied > 1 ? "s" : ""})`}
+            <Icon name="check" className="h-4 w-4" />{trf("{0} et {1} refaits", trf(okA > 1 ? "{0} analyses" : "{0} analyse", okA), trf(okR > 1 ? "{0} rapports" : "{0} rapport", okR))}
+            {res.steps.copied > 0 && trf(res.steps.copied > 1 ? ", préparation reprise ({0} étapes)" : ", préparation reprise ({0} étape)", res.steps.copied)}
           </p>
           {(res.steps.error || res.steps.skipped) && <p className="text-sm text-gray-600">{res.steps.error ?? res.steps.skipped}</p>}
-          {[...res.analyses.filter((a) => a.error).map((a) => `${kindLabel(a.kind)} : ${a.error}`), ...res.reports.filter((r) => r.error).map((r) => `Rapport « ${r.title} » : ${r.error}`)].length > 0 && (
+          {[...res.analyses.filter((a) => a.error).map((a) => trf("{0} : {1}", kindLabel(a.kind), a.error)), ...res.reports.filter((r) => r.error).map((r) => trf("Rapport « {0} » : {1}", r.title, r.error))].length > 0 && (
             <ul className="space-y-1 rounded-2xl border border-ambre/25 bg-ambre/[.07] p-4 text-sm text-gray-800">
               {res.analyses.filter((a) => a.error).map((a) => <li key={a.source_id}>{kindLabel(a.kind)} : {a.error}</li>)}
-              {res.reports.filter((r) => r.error).map((r) => <li key={r.source_id}>Rapport « {r.title} » : {r.error}</li>)}
+              {res.reports.filter((r) => r.error).map((r) => <li key={r.source_id}>{trf("Rapport « {0} » : {1}", r.title, r.error)}</li>)}
             </ul>
           )}
           <div className="flex flex-wrap gap-3">
-            <Link href={`/statistical-analysis?project=${projectId}&dataset=${datasetId}`} className="btn btn-primary rounded-full px-5">Voir les analyses</Link>
-            {okR > 0 && <Link href="/reports" className="btn btn-ghost rounded-full px-5"><Icon name="file" className="h-4 w-4" />Voir les rapports</Link>}
+            <Link href={`/statistical-analysis?project=${projectId}&dataset=${datasetId}`} className="btn btn-primary rounded-full px-5">{tr("Voir les analyses")}</Link>
+            {okR > 0 && <Link href="/reports" className="btn btn-ghost rounded-full px-5"><Icon name="file" className="h-4 w-4" />{tr("Voir les rapports")}</Link>}
           </div>
         </div>
       )}

@@ -1,5 +1,6 @@
 import logging
 from datetime import datetime, timedelta, timezone
+from typing import Literal
 
 from fastapi import APIRouter, Cookie, HTTPException, Response
 from pydantic import BaseModel, ConfigDict, Field
@@ -12,6 +13,7 @@ from .. import throttle
 from ..schemas import ForgotIn, LoginIn, RegisterIn, ResetIn, UserOut
 from ..security import (create_access_token, hash_password, hash_token, new_opaque_token, verify_password)
 from ..storage import get_storage
+from datainsight_engine.i18n import T, TF, lang, using_lang
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 log = logging.getLogger("datainsight.auth")
@@ -28,11 +30,9 @@ def send_reset_email(email: str, token: str) -> None:
         else:
             log.error("Réinitialisation demandée mais aucun envoi d'e-mail n'est configuré (RESEND_API_KEY, MAIL_FROM).")
         return
-    text = ("Bonjour,\n\nVous avez demandé à réinitialiser votre mot de passe DataEasy. Ce lien est valable une heure :\n\n"
-            f"{link}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe reste inchangé."
-            "\n\nL'équipe DataEasy")
+    text = (TF("Bonjour,\n\nVous avez demandé à réinitialiser votre mot de passe DataEasy. Ce lien est valable une heure :\n\n{0}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail : votre mot de passe reste inchangé.\n\nL'équipe DataEasy", link))
     try:
-        mailer.send(email, "Réinitialisation de votre mot de passe DataEasy", text)
+        mailer.send(email, T("Réinitialisation de votre mot de passe DataEasy"), text)
     except mailer.MailError as e:  # la réponse à l'utilisateur reste identique (pas d'indice sur l'existence du compte)
         log.warning("E-mail de réinitialisation non envoyé : %s", e)
 
@@ -44,6 +44,11 @@ def verification_required() -> bool:
 
 
 def send_verification_email(db, user: User) -> bool:
+    with using_lang(user.locale or lang()):
+        return _send_verification_email(db, user)
+
+
+def _send_verification_email(db, user: User) -> bool:
     """Crée un lien de confirmation (48 h) et l'envoie. Les anciens liens non utilisés restent valables jusqu'à expiration."""
     from .. import mailer
     raw, hashed = new_opaque_token()
@@ -52,20 +57,14 @@ def send_verification_email(db, user: User) -> bool:
     db.flush()
     link = f"{get_settings().domain.rstrip('/')}/verify-email?token={raw}"
     name = (user.full_name or "").strip()
-    text = (f"Bonjour{' ' + name if name else ''},\n\nBienvenue sur DataEasy. Pour activer votre espace, confirmez votre adresse "
-            f"e-mail en ouvrant ce lien (valable 48 heures) :\n\n{link}\n\nSi vous n'avez pas créé de compte DataEasy, "
-            "ignorez cet e-mail.\n\nL'équipe DataEasy")
-    html = (f"<p>Bonjour{' ' + name if name else ''},</p><p>Bienvenue sur DataEasy. Pour activer votre espace, confirmez votre "
-            f"adresse e-mail (lien valable 48 heures) :</p><p><a href=\"{link}\" style=\"display:inline-block;background:#2f6bff;"
-            "color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600\">Confirmer mon adresse</a></p>"
-            f"<p style=\"color:#6b778d;font-size:13px\">Ou copiez ce lien : {link}</p><p style=\"color:#6b778d;font-size:13px\">"
-            "Si vous n'avez pas créé de compte DataEasy, ignorez cet e-mail.</p>")
+    text = (TF("Bonjour{0},\n\nBienvenue sur DataEasy. Pour activer votre espace, confirmez votre adresse e-mail en ouvrant ce lien (valable 48 heures) :\n\n{1}\n\nSi vous n'avez pas créé de compte DataEasy, ignorez cet e-mail.\n\nL'équipe DataEasy", ' ' + name if name else '', link))
+    html = (TF("<p>Bonjour{0},</p><p>Bienvenue sur DataEasy. Pour activer votre espace, confirmez votre adresse e-mail (lien valable 48 heures) :</p><p><a href=\"{1}\" style=\"display:inline-block;background:#2f6bff;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600\">Confirmer mon adresse</a></p><p style=\"color:#6b778d;font-size:13px\">Ou copiez ce lien : {2}</p><p style=\"color:#6b778d;font-size:13px\">Si vous n'avez pas créé de compte DataEasy, ignorez cet e-mail.</p>", ' ' + name if name else '', link, link))
     if not mailer.configured():
         if get_settings().env != "production":
             log.warning("[DEV] Lien de confirmation pour %s : %s", user.email, link)
         return False
     try:
-        return mailer.send(user.email, "Confirmez votre adresse e-mail DataEasy", text, html)
+        return mailer.send(user.email, T("Confirmez votre adresse e-mail DataEasy"), text, html)
     except mailer.MailError as e:
         log.warning("E-mail de confirmation non envoyé : %s", e)
         return False
@@ -86,10 +85,10 @@ def _set_cookies(resp: Response, db, user: User) -> None:
 def register(body: RegisterIn, resp: Response, db: DB):
     email = body.email.lower()
     if db.scalar(select(User).where(User.email == email)):
-        raise HTTPException(409, "Un compte existe déjà avec cet e-mail")
-    org = Organization(name=body.organization_name or f"Espace de {body.full_name or email}", plan="FREE")
+        raise HTTPException(409, T("Un compte existe déjà avec cet e-mail"))
+    org = Organization(name=body.organization_name or TF("Espace de {0}", body.full_name or email), plan="FREE")
     user = User(email=email, password_hash=hash_password(body.password), full_name=body.full_name,
-                role="owner", organization=org)
+                role="owner", organization=org, locale=lang())
     if not verification_required():
         user.email_verified_at = datetime.now(timezone.utc)
     db.add_all([org, user])
@@ -107,8 +106,7 @@ def login(body: LoginIn, resp: Response, db: DB):
     s = get_settings()
     k = throttle.key("login", body.email)
     # Après trop d'échecs sur une adresse, elle est bloquée quelques minutes, même avec le bon mot de passe.
-    throttle.ensure_not_locked(db, k, "Trop de tentatives de connexion. Réessayez dans {minutes} min, "
-                                      "ou réinitialisez votre mot de passe.")
+    throttle.ensure_not_locked(db, k, T("Trop de tentatives de connexion. Réessayez dans {minutes} min, ou réinitialisez votre mot de passe."))
     user = db.scalar(select(User).where(User.email == body.email.lower()))
     ok = verify_password(user.password_hash if user else _DUMMY_HASH, body.password)  # temps constant
     if not user or not ok:
@@ -118,7 +116,7 @@ def login(body: LoginIn, resp: Response, db: DB):
         if locked:
             audit(db, "auth.login_locked", None, email=body.email.lower())
         db.commit()
-        raise HTTPException(401, "Identifiants invalides")
+        raise HTTPException(401, T("Identifiants invalides"))
     throttle.clear(db, k)
     audit(db, "auth.login", user)
     _set_cookies(resp, db, user)
@@ -129,18 +127,18 @@ def login(body: LoginIn, resp: Response, db: DB):
 @router.post("/refresh", response_model=UserOut)
 def refresh(resp: Response, db: DB, refresh_token: str | None = Cookie(default=None)):
     if not refresh_token:
-        raise HTTPException(401, "Session expirée")
+        raise HTTPException(401, T("Session expirée"))
     rt = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == hash_token(refresh_token)))
     if not rt:
-        raise HTTPException(401, "Session expirée")
+        raise HTTPException(401, T("Session expirée"))
     if rt.revoked:  # réutilisation d'un jeton déjà tourné : on suspecte un vol -> tout révoquer
         for t in db.scalars(select(RefreshToken).where(RefreshToken.user_id == rt.user_id)):
             t.revoked = True
         db.commit()
-        raise HTTPException(401, "Session expirée")
+        raise HTTPException(401, T("Session expirée"))
     exp = rt.expires_at if rt.expires_at.tzinfo else rt.expires_at.replace(tzinfo=timezone.utc)
     if exp < datetime.now(timezone.utc):
-        raise HTTPException(401, "Session expirée")
+        raise HTTPException(401, T("Session expirée"))
     rt.revoked = True
     user = db.get(User, rt.user_id)
     _set_cookies(resp, db, user)
@@ -169,14 +167,18 @@ def me(user: CurrentUser):
 
 class ProfileIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    full_name: str = Field(max_length=200)
+    full_name: str | None = Field(None, max_length=200)
+    locale: Literal["fr", "en"] | None = None
 
 
 @router.patch("/me", response_model=UserOut)
 def update_me(body: ProfileIn, user: CurrentUser, db: DB):
-    user.full_name = body.full_name.strip()
+    if body.full_name is not None:
+        user.full_name = body.full_name.strip()
+    if body.locale is not None:
+        user.locale = body.locale
     db.commit()
-    return user
+    return me(user)
 
 
 class PasswordChangeIn(BaseModel):
@@ -188,7 +190,7 @@ class PasswordChangeIn(BaseModel):
 @router.post("/change-password", status_code=204)
 def change_password(body: PasswordChangeIn, user: CurrentUser, db: DB, resp: Response):
     if not verify_password(user.password_hash, body.current_password):
-        raise HTTPException(403, "Mot de passe actuel incorrect")
+        raise HTTPException(403, T("Mot de passe actuel incorrect"))
     user.password_hash = hash_password(body.new_password)
     for t in db.scalars(select(RefreshToken).where(RefreshToken.user_id == user.id)):
         t.revoked = True  # déconnecte les autres appareils
@@ -213,8 +215,9 @@ def forgot_password(body: ForgotIn, db: DB):
                                   expires_at=datetime.now(timezone.utc) + timedelta(hours=1)))
         audit(db, "auth.reset_requested", user)
         db.commit()
-        send_reset_email(user.email, raw)
-    return {"message": "Si un compte existe, un e-mail de réinitialisation a été envoyé."}  # réponse identique
+        with using_lang(user.locale):
+            send_reset_email(user.email, raw)
+    return {"message": T("Si un compte existe, un e-mail de réinitialisation a été envoyé.")}  # réponse identique
 
 
 @router.post("/reset-password")
@@ -223,7 +226,7 @@ def reset_password(body: ResetIn, db: DB):
     if t:
         exp = t.expires_at if t.expires_at.tzinfo else t.expires_at.replace(tzinfo=timezone.utc)
     if not t or t.used or exp < datetime.now(timezone.utc):
-        raise HTTPException(400, "Lien invalide ou expiré")
+        raise HTTPException(400, T("Lien invalide ou expiré"))
     user = db.get(User, t.user_id)
     user.password_hash = hash_password(body.new_password)
     t.used = True
@@ -233,7 +236,7 @@ def reset_password(body: ResetIn, db: DB):
         rt.revoked = True
     audit(db, "auth.password_reset", user)
     db.commit()
-    return {"message": "Mot de passe mis à jour"}
+    return {"message": T("Mot de passe mis à jour")}
 
 
 class VerifyIn(BaseModel):
@@ -247,7 +250,7 @@ def verify_email(body: VerifyIn, db: DB):
     t = db.scalar(select(EmailVerificationToken).where(EmailVerificationToken.token_hash == hash_token(body.token)))
     exp = None if not t else (t.expires_at if t.expires_at.tzinfo else t.expires_at.replace(tzinfo=timezone.utc))
     if not t or exp < datetime.now(timezone.utc):
-        raise HTTPException(400, "Lien invalide ou expiré. Connectez-vous pour recevoir un nouveau lien.")
+        raise HTTPException(400, T("Lien invalide ou expiré. Connectez-vous pour recevoir un nouveau lien."))
     user = db.get(User, t.user_id)
     if not user.email_verified_at:
         user.email_verified_at = datetime.now(timezone.utc)
@@ -260,23 +263,22 @@ def verify_email(body: VerifyIn, db: DB):
 @router.post("/resend-verification")
 def resend_verification(user: CurrentUser, db: DB):
     if user.email_verified_at:
-        return {"message": "Votre adresse est déjà confirmée."}
+        return {"message": T("Votre adresse est déjà confirmée.")}
     k = throttle.key("verify", user.email)
-    throttle.ensure_not_locked(db, k, "Plusieurs e-mails ont déjà été envoyés. Réessayez dans {minutes} min "
-                                      "et pensez à regarder dans les courriers indésirables.")
+    throttle.ensure_not_locked(db, k, T("Plusieurs e-mails ont déjà été envoyés. Réessayez dans {minutes} min et pensez à regarder dans les courriers indésirables."))
     throttle.hit(db, k, 3, timedelta(hours=1), timedelta(hours=1))
     sent = send_verification_email(db, user)
     db.commit()
     if not sent:
-        raise HTTPException(503, "L'e-mail n'a pas pu être envoyé pour le moment. Réessayez dans quelques minutes.")
-    return {"message": f"Un nouveau lien a été envoyé à {user.email}."}
+        raise HTTPException(503, T("L'e-mail n'a pas pu être envoyé pour le moment. Réessayez dans quelques minutes."))
+    return {"message": TF("Un nouveau lien a été envoyé à {0}.", user.email)}
 
 
 @router.post("/delete-account", status_code=204)
 def delete_account(body: LoginIn, user: CurrentUser, db: DB, resp: Response):
     """Suppression effective de l'organisation : fichiers, jeux de données, analyses, utilisateurs."""
     if body.email.lower() != user.email or not verify_password(user.password_hash, body.password):
-        raise HTTPException(403, "Confirmation invalide")
+        raise HTTPException(403, T("Confirmation invalide"))
     if user.role != "owner":
         # Un membre invité supprime uniquement son compte : les données appartiennent à l'espace
         from .team import remove_user

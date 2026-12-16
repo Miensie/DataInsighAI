@@ -8,6 +8,7 @@ import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
 from datainsight_engine import descriptive, doe, forecasting, hypothesis as H, machine_learning, multivariate, quality, regression
+from datainsight_engine.i18n import T, TF
 
 
 class _P(BaseModel):
@@ -96,13 +97,13 @@ class RegularizedParams(_P):
 
 def _lilliefors(df, p: NormalityParams):
     if p.column not in df.columns:
-        raise H.AnalysisInputError(f"Colonne introuvable : {p.column}")
+        raise H.AnalysisInputError(TF("Colonne introuvable : {0}", p.column))
     return H.normality_lilliefors(df[p.column], p.alpha)
 
 
 def _normality(df, p: NormalityParams):
     if p.column not in df.columns:
-        raise H.AnalysisInputError(f"Colonne introuvable : {p.column}")
+        raise H.AnalysisInputError(TF("Colonne introuvable : {0}", p.column))
     return H.normality_shapiro(df[p.column], p.alpha)
 
 

@@ -5,30 +5,29 @@ import csv
 import io
 
 from .doc import ReportDoc, Table, _flat, fmt
+from datainsight_engine.i18n import T, TF, kv, lang, sep
 
 NIGHT, ELECTRIC = "#0B1F4B", "#2F6BFF"
-GENERAL_METHOD = ("Tous les calculs ont été réalisés par le moteur scientifique de DataEasy (Python : NumPy, "
-                  "pandas, SciPy, statsmodels, scikit-learn) à partir du fichier d'origine, sur lequel ont été rejouées "
-                  "les transformations listées. Les paramètres de chaque analyse sont indiqués ci-dessous.")
+GENERAL_METHOD = ("Tous les calculs ont été réalisés par le moteur scientifique de DataEasy (Python : NumPy, pandas, SciPy, statsmodels, scikit-learn) à partir du fichier d'origine, sur lequel ont été rejouées les transformations listées. Les paramètres de chaque analyse sont indiqués ci-dessous.")
 
 
 def _conclusion(doc: ReportDoc) -> list[str]:
     if doc.conclusion.strip():
         return [doc.conclusion.strip()]
-    lines = [f"{a.title} : {a.decision}." for a in doc.analyses if a.decision]
-    return (["Synthèse des décisions statistiques (conclusion rédigée automatiquement à partir des résultats) :"] + lines
-            if lines else ["Aucune conclusion n'a été rédigée."])
+    lines = [kv(a.title, a.decision) + "." for a in doc.analyses if a.decision]
+    return ([T("Synthèse des décisions statistiques (conclusion rédigée automatiquement à partir des résultats) :")] + lines
+            if lines else [T("Aucune conclusion n'a été rédigée.")])
 
 
 def _limits(doc: ReportDoc) -> list[str]:
     out = list(doc.general_limits)
     for a in doc.analyses:
-        out += [f"{a.title} : {x}" for x in a.limits]
+        out += [kv(a.title, x) for x in a.limits]
     return out
 
 
 def _params(p: dict) -> str:
-    return " ; ".join(f"{k} = {fmt(v)}" for k, v in p.items()) or "paramètres par défaut"
+    return sep().join(f"{k} = {fmt(v)}" for k, v in p.items()) or T("paramètres par défaut")
 
 
 # ------------------------------------------------------------------------------------------------- PDF
@@ -82,7 +81,7 @@ def render_pdf(doc: ReportDoc) -> bytes:
         out = [P(t.title, small)] if t.title else []
         out.append(tb)
         if len(t.rows) > 200:
-            out.append(P(f"… {len(t.rows) - 200} lignes non affichées (voir l'export Excel).", small))
+            out.append(P(TF("… {0} lignes non affichées (voir l'export Excel).", len(t.rows) - 200), small))
         return out + [Spacer(1, 6)]
 
     def image(png: bytes, width=13 * cm):
@@ -96,7 +95,7 @@ def render_pdf(doc: ReportDoc) -> bytes:
         c.setFont(font, 7.5)
         c.setFillColor(colors.HexColor("#5B6577"))
         c.drawString(2 * cm, 1.2 * cm, f"{doc.organization} - {doc.title}")
-        c.drawRightString(A4[0] - 2 * cm, 1.2 * cm, f"Page {d.page}")
+        c.drawRightString(A4[0] - 2 * cm, 1.2 * cm, TF("Page {0}", d.page))
         c.setStrokeColor(colors.HexColor(ELECTRIC))
         c.setLineWidth(1.2)
         c.line(2 * cm, A4[1] - 1.3 * cm, 4.5 * cm, A4[1] - 1.3 * cm)
@@ -107,34 +106,34 @@ def render_pdf(doc: ReportDoc) -> bytes:
         s += [image(doc.logo_png, 3.5 * cm), Spacer(1, 18)]
     s += [Spacer(1, 40), Paragraph(escape(doc.title), ParagraphStyle("t", parent=h1, fontSize=24, leading=29)),
           P(doc.organization, h2), Spacer(1, 8),
-          P(f"Projet : {doc.project}"), P(f"Auteur : {doc.author}"), P(f"Date : {doc.date.strftime('%d/%m/%Y')}"),
-          P(f"Analyses incluses : {len(doc.analyses)}"), PageBreak()]
-    s.append(P("1. Présentation des données", h1))
+          P(TF("Projet : {0}", doc.project)), P(TF("Auteur : {0}", doc.author)), P(TF("Date : {0}", doc.date.strftime('%d/%m/%Y' if lang() == 'fr' else '%Y-%m-%d'))),
+          P(TF("Analyses incluses : {0}", len(doc.analyses))), PageBreak()]
+    s.append(P(T("1. Présentation des données"), h1))
     for d in doc.datasets:
         s += [P(f"{d.name} ({d.filename}) - {d.n_rows} lignes, {d.n_cols} variables", h2)]
-        s += [P("Transformations appliquées : " + ("; ".join(d.transformations) if d.transformations else "aucune"), small)]
+        s += [P(T("Transformations appliquées : ") + ("; ".join(d.transformations) if d.transformations else "aucune"), small)]
         s += table(d.columns)
-    s += [P("2. Objectif de l'étude", h1), P(doc.objective.strip() or "Objectif non renseigné.")]
-    s += [P("3. Méthodologie", h1), P(GENERAL_METHOD)]
+    s += [P(T("2. Objectif de l'étude"), h1), P(doc.objective.strip() or T("Objectif non renseigné."))]
+    s += [P(T("3. Méthodologie"), h1), P(T(GENERAL_METHOD))]
     for a in doc.analyses:
-        s += [P(a.title, h2), P(f"Paramètres : {_params(a.params)}", small)]
-        s += [P("Conditions d'application : " + "; ".join(a.conditions), small)] if a.conditions else []
-        s += [P(f"Exécutée le {a.created_at} · moteur {a.engine_version} · identifiant {a.id}", small)]
-    s += [P("4. Résultats, tableaux et graphiques", h1)]
+        s += [P(a.title, h2), P(TF("Paramètres : {0}", _params(a.params)), small)]
+        s += [P(T("Conditions d'application : ") + "; ".join(a.conditions), small)] if a.conditions else []
+        s += [P(TF("Exécutée le {0} · moteur {1} · identifiant {2}", a.created_at, a.engine_version, a.id), small)]
+    s += [P(T("4. Résultats, tableaux et graphiques"), h1)]
     for a in doc.analyses:
         s.append(P(a.title, h2))
         s += [P(h) for h in a.hypotheses]
         for t in a.tables:
             s += table(t)
         if a.decision:
-            s.append(P(f"Décision : {a.decision}", ParagraphStyle("d", parent=base, fontName=bold)))
+            s.append(P(TF("Décision : {0}", a.decision), ParagraphStyle("d", parent=base, fontName=bold)))
         for f in a.figures:
             s.append(KeepTogether([image(f.png), P(f.caption, small), Spacer(1, 6)]))
-    s += [P("5. Interprétations", h1)]
+    s += [P(T("5. Interprétations"), h1)]
     inter = [a for a in doc.analyses if a.interpretation]
-    s += [P(f"{a.title} : {a.interpretation}") for a in inter] or [P("Aucune interprétation automatique disponible.")]
+    s += [P(kv(a.title, a.interpretation)) for a in inter] or [P(T("Aucune interprétation automatique disponible."))]
     s += [P("6. Conclusion", h1)] + [P(x) for x in _conclusion(doc)]
-    s += [P("7. Limites de l'analyse", h1)] + [P(f"• {x}") for x in _limits(doc)]
+    s += [P(T("7. Limites de l'analyse"), h1)] + [P(f"• {x}") for x in _limits(doc)]
     buf = io.BytesIO()
     SimpleDocTemplate(buf, pagesize=A4, leftMargin=2 * cm, rightMargin=2 * cm, topMargin=2 * cm, bottomMargin=2 * cm,
                       title=doc.title, author=doc.author).build(s, onFirstPage=footer, onLaterPages=footer)
@@ -169,24 +168,24 @@ def render_docx(doc: ReportDoc) -> bytes:
         d.add_picture(io.BytesIO(doc.logo_png), width=Cm(3.5))
     d.add_heading(doc.title, 0)
     d.add_paragraph(doc.organization).runs[0].bold = True
-    d.add_paragraph(f"Projet : {doc.project}\nAuteur : {doc.author}\nDate : {doc.date.strftime('%d/%m/%Y')}")
+    d.add_paragraph("\n".join([TF("Projet : {0}", doc.project), TF("Auteur : {0}", doc.author), TF("Date : {0}", doc.date.strftime('%d/%m/%Y' if lang() == 'fr' else '%Y-%m-%d'))]))
     d.add_page_break()
-    d.add_heading("1. Présentation des données", 1)
+    d.add_heading(T("1. Présentation des données"), 1)
     for ds in doc.datasets:
         d.add_heading(f"{ds.name} ({ds.filename}) - {ds.n_rows} lignes, {ds.n_cols} variables", 2)
-        d.add_paragraph("Transformations appliquées : " + ("; ".join(ds.transformations) or "aucune"))
+        d.add_paragraph(T("Transformations appliquées : ") + ("; ".join(ds.transformations) or "aucune"))
         table(ds.columns)
-    d.add_heading("2. Objectif de l'étude", 1)
-    d.add_paragraph(doc.objective.strip() or "Objectif non renseigné.")
-    d.add_heading("3. Méthodologie", 1)
-    d.add_paragraph(GENERAL_METHOD)
+    d.add_heading(T("2. Objectif de l'étude"), 1)
+    d.add_paragraph(doc.objective.strip() or T("Objectif non renseigné."))
+    d.add_heading(T("3. Méthodologie"), 1)
+    d.add_paragraph(T(GENERAL_METHOD))
     for a in doc.analyses:
         d.add_heading(a.title, 2)
-        d.add_paragraph(f"Paramètres : {_params(a.params)}")
+        d.add_paragraph(TF("Paramètres : {0}", _params(a.params)))
         if a.conditions:
-            d.add_paragraph("Conditions d'application : " + "; ".join(a.conditions))
-        d.add_paragraph(f"Exécutée le {a.created_at} · moteur {a.engine_version} · identifiant {a.id}")
-    d.add_heading("4. Résultats, tableaux et graphiques", 1)
+            d.add_paragraph(T("Conditions d'application : ") + "; ".join(a.conditions))
+        d.add_paragraph(TF("Exécutée le {0} · moteur {1} · identifiant {2}", a.created_at, a.engine_version, a.id))
+    d.add_heading(T("4. Résultats, tableaux et graphiques"), 1)
     for a in doc.analyses:
         d.add_heading(a.title, 2)
         for h in a.hypotheses:
@@ -194,20 +193,20 @@ def render_docx(doc: ReportDoc) -> bytes:
         for t in a.tables:
             table(t)
         if a.decision:
-            d.add_paragraph().add_run(f"Décision : {a.decision}").bold = True
+            d.add_paragraph().add_run(TF("Décision : {0}", a.decision)).bold = True
         for f in a.figures:
             d.add_picture(io.BytesIO(f.png), width=Cm(15))
             d.add_paragraph(f.caption).runs[0].italic = True
-    d.add_heading("5. Interprétations", 1)
+    d.add_heading(T("5. Interprétations"), 1)
     inter = [a for a in doc.analyses if a.interpretation]
     for a in inter:
-        d.add_paragraph(f"{a.title} : {a.interpretation}")
+        d.add_paragraph(kv(a.title, a.interpretation))
     if not inter:
-        d.add_paragraph("Aucune interprétation automatique disponible.")
+        d.add_paragraph(T("Aucune interprétation automatique disponible."))
     d.add_heading("6. Conclusion", 1)
     for x in _conclusion(doc):
         d.add_paragraph(x)
-    d.add_heading("7. Limites de l'analyse", 1)
+    d.add_heading(T("7. Limites de l'analyse"), 1)
     for x in _limits(doc):
         d.add_paragraph(x, style="List Bullet")
     buf = io.BytesIO()
@@ -238,24 +237,24 @@ def render_xlsx(doc: ReportDoc) -> bytes:
         return row + 2
 
     ws = wb.active
-    ws.title = "Synthèse"
+    ws.title = T("Synthèse")
     ws["A1"] = doc.title
     ws["A1"].font = Font(bold=True, size=16, color="0B1F4B")
-    info = [("Organisation", doc.organization), ("Projet", doc.project), ("Auteur", doc.author),
-            ("Date", doc.date.strftime("%d/%m/%Y")), ("Objectif", doc.objective or "Non renseigné")]
+    info = [(T("Organisation"), doc.organization), (T("Projet"), doc.project), (T("Auteur"), doc.author),
+            (T("Date"), doc.date.strftime("%d/%m/%Y")), (T("Objectif"), doc.objective or T("Non renseigné"))]
     for i, (k, v) in enumerate(info, 3):
         ws.cell(i, 1, k).font = Font(bold=True)
         ws.cell(i, 2, v)
     row = len(info) + 4
-    ws.cell(row, 1, "Analyses").font = Font(bold=True, size=12)
-    row = put_table(ws, row + 1, Table(["Feuille", "Analyse", "Décision", "Interprétation"],
+    ws.cell(row, 1, T("Analyses")).font = Font(bold=True, size=12)
+    row = put_table(ws, row + 1, Table([T("Feuille"), T("Analyse"), T("Décision"), T("Interprétation")],
                                        [[f"A{i}", a.title, a.decision, a.interpretation] for i, a in enumerate(doc.analyses, 1)]))
-    ws.cell(row, 1, "Conclusion").font = Font(bold=True, size=12)
+    ws.cell(row, 1, T("Conclusion")).font = Font(bold=True, size=12)
     for x in _conclusion(doc):
         row += 1
         ws.cell(row, 1, x)
     row += 2
-    ws.cell(row, 1, "Limites").font = Font(bold=True, size=12)
+    ws.cell(row, 1, T("Limites")).font = Font(bold=True, size=12)
     for x in _limits(doc):
         row += 1
         ws.cell(row, 1, x)
@@ -263,13 +262,13 @@ def render_xlsx(doc: ReportDoc) -> bytes:
     ws.column_dimensions["C"].width, ws.column_dimensions["D"].width = 22, 80
 
     for ds in doc.datasets:
-        w = wb.create_sheet(("Données " + ds.name)[:31].replace("/", "-").replace("\\", "-").replace("*", "").replace("?", "").replace(":", "").replace("[", "").replace("]", ""))
+        w = wb.create_sheet((T("Données ") + ds.name)[:31].replace("/", "-").replace("\\", "-").replace("*", "").replace("?", "").replace(":", "").replace("[", "").replace("]", ""))
         put_table(w, 1, ds.columns)
     for i, a in enumerate(doc.analyses, 1):
         w = wb.create_sheet(f"A{i}")
         w["A1"] = a.title
         w["A1"].font = Font(bold=True, size=13, color="0B1F4B")
-        w["A2"] = f"Paramètres : {_params(a.params)}"
+        w["A2"] = TF("Paramètres : {0}", _params(a.params))
         r = 4
         for h in a.hypotheses:
             w.cell(r, 1, h)
@@ -278,7 +277,7 @@ def render_xlsx(doc: ReportDoc) -> bytes:
         for t in a.tables:
             r = put_table(w, r, t)
         if a.decision:
-            w.cell(r, 1, f"Décision : {a.decision}").font = Font(bold=True)
+            w.cell(r, 1, TF("Décision : {0}", a.decision)).font = Font(bold=True)
             r += 2
         for f in a.figures:
             img = XLImage(io.BytesIO(f.png))

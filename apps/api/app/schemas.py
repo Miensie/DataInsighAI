@@ -34,6 +34,7 @@ class UserOut(BaseModel):
     organization_id: str
     is_admin: bool = False
     email_verified: bool = True
+    locale: str = "fr"
 
 
 class ProjectIn(BaseModel):

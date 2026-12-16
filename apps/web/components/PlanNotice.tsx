@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { tr } from "@/lib/i18n";
 
 /** Encadré « fonction réservée à une offre supérieure », identique sur toutes les pages. */
 export default function PlanNotice({ children }: { children: ReactNode }) {
@@ -11,7 +12,7 @@ export default function PlanNotice({ children }: { children: ReactNode }) {
         </span>
         <span>{children}</span>
       </p>
-      <Link href="/billing" className="btn btn-primary rounded-full px-4">Voir les offres</Link>
+      <Link href="/billing" className="btn btn-primary rounded-full px-4">{tr("Voir les offres")}</Link>
     </div>
   );
 }

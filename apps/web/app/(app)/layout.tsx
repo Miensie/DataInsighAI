@@ -5,6 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Logo from "@/components/Logo";
 import { ASSISTANT_ENABLED } from "@/lib/features";
 import { api, post, type User } from "@/lib/api";
+import { currentLocale, storedLocale, switchLocale, tr, type Locale } from "@/lib/i18n";
 
 /* Icônes au trait (24 × 24), dessinées pour l'application */
 const I = {
@@ -23,17 +24,17 @@ const I = {
 };
 
 const NAV: { href: string; label: string; icon: keyof typeof I }[] = [
-  { href: "/dashboard", label: "Tableau de bord", icon: "dashboard" },
-  { href: "/projects", label: "Projets et données", icon: "projects" },
-  { href: "/statistical-analysis", label: "Analyser", icon: "stats" },
-  { href: "/forecasting", label: "Prévisions", icon: "forecast" },
-  { href: "/quality", label: "Outils qualité", icon: "quality" },
-  { href: "/machine-learning", label: "Machine Learning", icon: "ml" },
-  { href: "/visualizations", label: "Visualisations", icon: "viz" },
-  ...(ASSISTANT_ENABLED ? [{ href: "/ai-assistant", label: "Assistant IA", icon: "ai" as const }] : []),
-  { href: "/reports", label: "Rapports", icon: "reports" },
-  { href: "/billing", label: "Offre et paiement", icon: "billing" },
-  { href: "/settings", label: "Paramètres", icon: "settings" },
+  { href: "/dashboard", label: tr("Tableau de bord"), icon: "dashboard" },
+  { href: "/projects", label: tr("Projets et données"), icon: "projects" },
+  { href: "/statistical-analysis", label: tr("Analyser"), icon: "stats" },
+  { href: "/forecasting", label: tr("Prévisions"), icon: "forecast" },
+  { href: "/quality", label: tr("Outils qualité"), icon: "quality" },
+  { href: "/machine-learning", label: tr("Machine Learning"), icon: "ml" },
+  { href: "/visualizations", label: tr("Visualisations"), icon: "viz" },
+  ...(ASSISTANT_ENABLED ? [{ href: "/ai-assistant", label: tr("Assistant IA"), icon: "ai" as const }] : []),
+  { href: "/reports", label: tr("Rapports"), icon: "reports" },
+  { href: "/billing", label: tr("Offre et paiement"), icon: "billing" },
+  { href: "/settings", label: tr("Paramètres"), icon: "settings" },
 ];
 
 function Icon({ d }: { d: string }) {
@@ -50,7 +51,7 @@ function VerifyBanner({ email }: { email: string }) {
   async function resend() {
     setBusy(true);
     try { setMsg((await post<{ message: string }>("/auth/resend-verification")).message); }
-    catch (e) { setMsg(e instanceof Error ? e.message : "Envoi impossible"); }
+    catch (e) { setMsg(e instanceof Error ? e.message : tr("Envoi impossible")); }
     finally { setBusy(false); }
   }
   return (
@@ -59,10 +60,9 @@ function VerifyBanner({ email }: { email: string }) {
         <span aria-hidden="true" className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-electric text-white">
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 6h18v12H3z M3.5 6.5l8.5 6 8.5-6" /></svg>
         </span>
-        <span><b className="text-night">Confirmez votre adresse e-mail.</b> Ouvrez le lien envoyé à {email} pour activer votre espace
-          (pensez aux courriers indésirables).{msg && <span className="block text-electric">{msg}</span>}</span>
+        <span><b className="text-night">{tr("Confirmez votre adresse e-mail.")}</b> {tr("Ouvrez le lien envoyé à")} {email} {tr("pour activer votre espace (pensez aux courriers indésirables).")}{msg && <span className="block text-electric">{msg}</span>}</span>
       </p>
-      <button type="button" onClick={resend} disabled={busy} className="btn btn-primary rounded-full px-4">{busy ? "Envoi…" : "Renvoyer le lien"}</button>
+      <button type="button" onClick={resend} disabled={busy} className="btn btn-primary rounded-full px-4">{busy ? tr("Envoi…") : tr("Renvoyer le lien")}</button>
     </div>
   );
 }
@@ -76,8 +76,24 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [marker, setMarker] = useState<{ top: number; height: number } | null>(null);
 
   useEffect(() => {
-    api<User>("/auth/me").then(setUser).catch(() => router.replace("/login"));
+    api<User>("/auth/me").then((u) => {
+      // Langue : le choix fait dans ce navigateur l'emporte ; sinon celle enregistrée sur le compte
+      const saved = storedLocale();
+      if (saved && u.locale && saved !== u.locale) {
+        api("/auth/me", { method: "PATCH", body: JSON.stringify({ locale: saved }) }).catch(() => {});
+      } else if (!saved && u.locale && u.locale !== currentLocale()) {
+        switchLocale(u.locale);
+        return;
+      }
+      setUser(u);
+    }).catch(() => router.replace("/login"));
   }, [router]);
+
+  async function changeLocale(l: Locale) {
+    if (l === currentLocale()) return;
+    await api("/auth/me", { method: "PATCH", body: JSON.stringify({ locale: l }) }).catch(() => {});
+    switchLocale(l);
+  }
   useEffect(() => { setOpen(false); }, [path]);
 
   // Repère actif qui glisse d'une entrée à l'autre (répond à la navigation)
@@ -90,18 +106,18 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   if (!user) {
     return (
       <div className="grid min-h-screen place-items-center bg-surface">
-        <span className="compute-bars" aria-label="Chargement"><span /><span /><span /></span>
+        <span className="compute-bars" aria-label={tr("Chargement")} suppressHydrationWarning><span /><span /><span /></span>
       </div>
     );
   }
-  const nav = user.is_admin ? [...NAV, { href: "/admin", label: "Suivi administrateur", icon: "admin" as const }] : NAV;
+  const nav = user.is_admin ? [...NAV, { href: "/admin", label: tr("Suivi administrateur"), icon: "admin" as const }] : NAV;
   const initials = (user.full_name || user.email).split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((s) => s[0]?.toUpperCase()).join("");
 
   const sidebar = (
     <aside className="flex h-full w-64 flex-col border-r border-gray-100 bg-white px-4 py-5 text-sm text-gray-600">
       <Link href="/dashboard" className="mb-8 px-2"><Logo tone="dark" /></Link>
-      <p className="mb-2 px-3 text-xs font-semibold text-gray-400">Espace de travail</p>
-      <nav ref={navRef} className="relative space-y-0.5" aria-label="Navigation principale">
+      <p className="mb-2 px-3 text-xs font-semibold text-gray-400">{tr("Espace de travail")}</p>
+      <nav ref={navRef} className="relative space-y-0.5" aria-label={tr("Navigation principale")}>
         {marker && (
           <span aria-hidden="true" className="absolute left-0 right-0 rounded-xl bg-gradient-to-r from-electric to-[#5b8cff] shadow-[0_10px_24px_-12px_rgba(47,107,255,.9)] transition-[transform,height] duration-300 ease-[cubic-bezier(.25,1,.5,1)]"
                 style={{ transform: `translateY(${marker.top}px)`, height: marker.height, top: 0 }} />
@@ -116,12 +132,23 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           );
         })}
       </nav>
-      <div className="mt-auto flex items-center gap-3 rounded-2xl bg-surface px-3 py-3">
+      <div className="mt-auto mb-3 flex items-center justify-between px-3 text-xs">
+        <span className="text-gray-400">{tr("Langue")}</span>
+        <div className="flex rounded-full bg-surface p-0.5" role="group" aria-label={tr("Langue")}>
+          {(["fr", "en"] as const).map((l) => (
+            <button key={l} type="button" onClick={() => changeLocale(l)} aria-pressed={currentLocale() === l}
+                    className={`rounded-full px-3 py-1 font-semibold transition-colors ${currentLocale() === l ? "bg-white text-night shadow-sm" : "text-gray-500 hover:text-electric"}`}>
+              {l.toUpperCase()}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex items-center gap-3 rounded-2xl bg-surface px-3 py-3">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-electric to-[#5b8cff] text-xs font-bold text-white">{initials}</span>
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold text-night">{user.full_name || "Mon compte"}</p>
+          <p className="truncate font-semibold text-night">{user.full_name || tr("Mon compte")}</p>
           <button className="text-xs text-gray-500 underline-offset-2 hover:text-electric hover:underline"
-                  onClick={async () => { await post("/auth/logout"); router.push("/"); }}>Se déconnecter</button>
+                  onClick={async () => { await post("/auth/logout"); router.push("/"); }}>{tr("Se déconnecter")}</button>
         </div>
       </div>
     </aside>
@@ -133,7 +160,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-gray-100 bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
         <Link href="/dashboard"><Logo tone="dark" /></Link>
         <button className="rounded-lg p-2 text-night hover:bg-gray-100" aria-expanded={open} aria-controls="mobile-nav"
-                onClick={() => setOpen((o) => !o)} aria-label={open ? "Fermer le menu" : "Ouvrir le menu"}>
+                onClick={() => setOpen((o) => !o)} aria-label={open ? tr("Fermer le menu") : tr("Ouvrir le menu")}>
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
             {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
           </svg>
@@ -141,7 +168,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
       </header>
       {open && (
         <div className="fixed inset-0 z-40 lg:hidden" id="mobile-nav">
-          <button className="absolute inset-0 bg-night/50" aria-label="Fermer le menu" onClick={() => setOpen(false)} />
+          <button className="absolute inset-0 bg-night/50" aria-label={tr("Fermer le menu")} onClick={() => setOpen(false)} />
           <div className="anim-fade relative h-full w-64">{sidebar}</div>
         </div>
       )}

@@ -14,6 +14,7 @@ from typing import Any
 import httpx
 
 from ..config import get_settings
+from datainsight_engine.i18n import T, TF
 
 PAID_STATUSES = {"completed", "settled"}  # « completed » : paiement réussi ; « settled » : fonds reversés au marchand
 
@@ -41,11 +42,11 @@ def offers() -> list[Offer]:
     try:
         items = json.loads(raw)
     except json.JSONDecodeError as e:
-        raise ChariowError(f"CHARIOW_OFFERS n'est pas un JSON valide : {e}") from e
+        raise ChariowError(TF("CHARIOW_OFFERS n'est pas un JSON valide : {0}", e)) from e
     out = []
     for it in items:
         if it.get("plan") not in ("STARTER", "PROFESSIONAL", "BUSINESS") or int(it.get("days", 0)) <= 0 or not it.get("product_id"):
-            raise ChariowError(f"Pass mal configuré dans CHARIOW_OFFERS : {it!r}")
+            raise ChariowError(TF("Pass mal configuré dans CHARIOW_OFFERS : {0!r}", it))
         out.append(Offer(str(it["id"]), it["plan"], int(it["days"]), str(it["product_id"]),
                          str(it.get("label") or it["id"]), str(it.get("price") or ""),
                          str(it.get("price_note") or ""), str(it.get("price_note_en") or "")))
@@ -68,7 +69,7 @@ class ChariowClient:
     def __init__(self, transport: httpx.BaseTransport | None = None):
         s = get_settings()
         if not s.chariow_api_key:
-            raise ChariowError("Clé API Chariow absente.")
+            raise ChariowError(T("Clé API Chariow absente."))
         self._http = httpx.Client(base_url=s.chariow_api_base.rstrip("/"), timeout=20.0, transport=transport,
                                   headers={"Authorization": f"Bearer {s.chariow_api_key}", "Accept": "application/json"})
 
@@ -76,13 +77,13 @@ class ChariowClient:
         try:
             r = self._http.request(method, path, **kw)
         except httpx.HTTPError as e:
-            raise ChariowError(f"Chariow injoignable ({type(e).__name__})") from e
+            raise ChariowError(TF("Chariow injoignable ({0})", type(e).__name__)) from e
         if r.status_code >= 400:
             try:
                 detail = r.json().get("message")
             except (ValueError, AttributeError):
                 detail = None
-            raise ChariowError(detail or f"Erreur Chariow {r.status_code}", r.status_code)
+            raise ChariowError(detail or TF("Erreur Chariow {0}", r.status_code), r.status_code)
         return _unwrap(r.json())
 
     def create_checkout(self, body: dict) -> dict:

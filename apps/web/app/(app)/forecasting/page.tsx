@@ -8,6 +8,7 @@ import PageHeader from "@/components/PageHeader";
 import PlanNotice from "@/components/PlanNotice";
 import Icon from "@/components/Icons";
 import ShareButton from "@/components/ShareButton";
+import { tr, trf } from "@/lib/i18n";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const DATE_HINT = /date|jour|mois|semaine|p[ée]riode|ann[ée]e|trimestre|day|month|week|year|time/i;
@@ -39,7 +40,7 @@ export default function ForecastingPage() {
       const candidates = p.columns.filter((c) => c.kind !== "numeric" && c.kind !== "boolean");
       setDate((candidates.find((c) => c.kind === "datetime" || DATE_HINT.test(c.name)) ?? candidates[0])?.name ?? "");
       setValue(p.columns.find((c) => c.kind === "numeric" && !c.is_constant)?.name ?? "");
-    }).catch((e) => setError(e instanceof Error ? e.message : "Erreur de chargement"));
+    }).catch((e) => setError(e instanceof Error ? e.message : tr("Erreur de chargement")));
   }, [ds]);
 
   async function run(e: React.FormEvent) {
@@ -50,7 +51,7 @@ export default function ForecastingPage() {
       const a = await post<{ id: string; result: any }>(`/datasets/${ds.id}/analyses`, {
         kind: "forecast", params: { date, value, horizon, freq, aggregation } });
       setResult(a.result); setResultId(a.id);
-    } catch (err) { setError(err instanceof Error ? err.message : "Prévision impossible"); }
+    } catch (err) { setError(err instanceof Error ? err.message : tr("Prévision impossible")); }
     finally { setBusy(false); }
   }
 
@@ -58,47 +59,46 @@ export default function ForecastingPage() {
   const numCols = columns.filter((c) => c.kind === "numeric" && !c.is_constant);
   return (
     <div className="space-y-6">
-      <PageHeader icon="forecast" title="Prévisions"
-        lede={<>Prévoyez les prochains jours, mois ou trimestres à partir de votre historique : ventes, commandes,
-          production, consommation… DataEasy repère la tendance et les saisons, et indique la marge d&apos;incertitude.</>} />
+      <PageHeader icon="forecast" title={tr("Prévisions")}
+        lede={<>{tr("Prévoyez les prochains jours, mois ou trimestres à partir de votre historique : ventes, commandes, production, consommation… DataEasy repère la tendance et les saisons, et indique la marge d'incertitude.")}</>} />
       {allowed === false && (
-        <PlanNotice>Les prévisions sont incluses à partir de l&apos;offre Professional.</PlanNotice>
+        <PlanNotice>{tr("Les prévisions sont incluses à partir de l'offre Professional.")}</PlanNotice>
       )}
       <DatasetPicker onChange={setDs} />
       {ds && columns.length > 0 && (
         <form onSubmit={run} className="card grid gap-4 md:grid-cols-3">
-          <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Colonne de dates</span>
+          <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">{tr("Colonne de dates")}</span>
             <select className="input" required value={date} onChange={(e) => setDate(e.target.value)}>
-              <option value="">Choisir…</option>{dateCols.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+              <option value="">{tr("Choisir…")}</option>{dateCols.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
             </select></label>
-          <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Valeur à prévoir</span>
+          <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">{tr("Valeur à prévoir")}</span>
             <select className="input" required value={value} onChange={(e) => setValue(e.target.value)}>
-              <option value="">Choisir…</option>{numCols.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+              <option value="">{tr("Choisir…")}</option>{numCols.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
             </select></label>
-          <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Combien de périodes à prévoir</span>
+          <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">{tr("Combien de périodes à prévoir")}</span>
             <input className="input" type="number" min={1} max={60} value={horizon} onChange={(e) => setHorizon(Number(e.target.value) || 1)} /></label>
-          <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Regrouper par</span>
+          <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">{tr("Regrouper par")}</span>
             <select className="input" value={freq} onChange={(e) => setFreq(e.target.value)}>
-              <option value="auto">Automatique (selon l&apos;écart entre les dates)</option><option value="D">Jour</option><option value="W">Semaine</option>
-              <option value="M">Mois</option><option value="Q">Trimestre</option><option value="Y">Année</option>
+              <option value="auto">{tr("Automatique (selon l'écart entre les dates)")}</option><option value="D">{tr("Jour")}</option><option value="W">{tr("Semaine")}</option>
+              <option value="M">{tr("Mois")}</option><option value="Q">{tr("Trimestre")}</option><option value="Y">{tr("Année")}</option>
             </select></label>
-          <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Valeur par période</span>
+          <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">{tr("Valeur par période")}</span>
             <select className="input" value={aggregation} onChange={(e) => setAggregation(e.target.value)}>
-              <option value="sum">Somme (ventes, quantités, commandes)</option><option value="mean">Moyenne (prix, températures, taux)</option>
+              <option value="sum">{tr("Somme (ventes, quantités, commandes)")}</option><option value="mean">{tr("Moyenne (prix, températures, taux)")}</option>
             </select></label>
           <div className="flex items-end">
-            <button className="btn btn-primary w-full rounded-full py-2.5" disabled={busy || allowed === false}>{busy ? "Calcul en cours…" : "Lancer la prévision"}</button>
+            <button className="btn btn-primary w-full rounded-full py-2.5" disabled={busy || allowed === false}>{busy ? tr("Calcul en cours…") : tr("Lancer la prévision")}</button>
           </div>
-          {dateCols.length === 0 && <p className="text-sm text-gray-500 md:col-span-3">Ce fichier ne contient pas de colonne de texte ou de dates : ajoutez une colonne de dates pour prévoir.</p>}
+          {dateCols.length === 0 && <p className="text-sm text-gray-500 md:col-span-3">{tr("Ce fichier ne contient pas de colonne de texte ou de dates : ajoutez une colonne de dates pour prévoir.")}</p>}
           {error && <p role="alert" className="text-sm text-alerte md:col-span-3">{error}</p>}
         </form>
       )}
       {result && (
         <section className="card anim-fade space-y-5 p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-xl font-extrabold text-night">Prévision de « {result.value} »</h2>
-            <span className="flex flex-wrap gap-2">{resultId && <ShareButton targetType="analysis" targetId={resultId} label={`Prévision de « ${result.value} »`} />}
-            <Link href="/reports" className="btn btn-ghost rounded-full"><Icon name="file" className="h-4 w-4" />Ajouter à un rapport</Link></span>
+            <h2 className="text-xl font-extrabold text-night">{trf("Prévision de « {0} »", result.value)}</h2>
+            <span className="flex flex-wrap gap-2">{resultId && <ShareButton targetType="analysis" targetId={resultId} label={trf("Prévision de « {0} »", result.value)} />}
+            <Link href="/reports" className="btn btn-ghost rounded-full"><Icon name="file" className="h-4 w-4" />{tr("Ajouter à un rapport")}</Link></span>
           </div>
           <ForecastView r={result} />
         </section>

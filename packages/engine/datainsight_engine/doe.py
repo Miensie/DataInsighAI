@@ -16,6 +16,7 @@ import pandas as pd
 from scipy import stats
 
 from .hypothesis import AnalysisInputError
+from datainsight_engine.i18n import T, TF, decimal_text
 
 
 # ------------------------------------------------------------------------------------------- génération
@@ -23,12 +24,12 @@ def full_factorial(factors: list[dict], replicates: int = 1, center_points: int 
     """Plan factoriel complet 2^k. factors : [{"name", "low", "high"}]. Ordre d'essai aléatoire (randomisation)."""
     k = len(factors)
     if not 2 <= k <= 7:
-        raise AnalysisInputError("Un plan 2^k demande entre 2 et 7 facteurs.")
+        raise AnalysisInputError(T("Un plan 2^k demande entre 2 et 7 facteurs."))
     names = [str(f["name"]).strip() for f in factors]
     if len(set(names)) != k or any(not n for n in names):
-        raise AnalysisInputError("Chaque facteur doit avoir un nom unique.")
+        raise AnalysisInputError(T("Chaque facteur doit avoir un nom unique."))
     if not 1 <= replicates <= 10 or not 0 <= center_points <= 10:
-        raise AnalysisInputError("Répétitions : 1 à 10 ; points au centre : 0 à 10.")
+        raise AnalysisInputError(T("Répétitions : 1 à 10 ; points au centre : 0 à 10."))
     rows = []
     for rep in range(replicates):
         for std, combo in enumerate(itertools.product((-1, 1), repeat=k), start=1):
@@ -37,7 +38,7 @@ def full_factorial(factors: list[dict], replicates: int = 1, center_points: int 
                          **{n: (f["high"] if c > 0 else f["low"]) for n, f, c in zip(names, factors, combo)}})
     numeric = all(isinstance(f["low"], (int, float)) and isinstance(f["high"], (int, float)) for f in factors)
     if center_points and not numeric:
-        raise AnalysisInputError("Les points au centre demandent des facteurs numériques.")
+        raise AnalysisInputError(T("Les points au centre demandent des facteurs numériques."))
     for c in range(center_points):
         rows.append({"standard_order": 2 ** k + c + 1, "replicate": 0,
                      **{n: (f["low"] + f["high"]) / 2 for n, f in zip(names, factors)}})
@@ -52,7 +53,7 @@ def full_factorial(factors: list[dict], replicates: int = 1, center_points: int 
 def _code(s: pd.Series, name: str) -> tuple[np.ndarray, Any, Any]:
     levels = sorted(s.dropna().unique(), key=lambda v: (not isinstance(v, (int, float, np.number)), v))
     if len(levels) != 2:
-        raise AnalysisInputError(f"« {name} » doit avoir exactement 2 niveaux (il en a {len(levels)}).")
+        raise AnalysisInputError(TF("« {0} » doit avoir exactement 2 niveaux (il en a {1}).", name, len(levels)))
     low, high = levels
     return np.where(s == high, 1.0, -1.0), low, high
 
@@ -70,12 +71,12 @@ def lenth(effects: np.ndarray, alpha: float = 0.05) -> tuple[float, float]:
 def analyze_factorial(df: pd.DataFrame, factors: list[str], response: str, alpha: float = 0.05,
                       max_order: int = 3) -> dict[str, Any]:
     if not 2 <= len(factors) <= 7:
-        raise AnalysisInputError("Indiquez entre 2 et 7 facteurs.")
+        raise AnalysisInputError(T("Indiquez entre 2 et 7 facteurs."))
     for c in [*factors, response]:
         if c not in df.columns:
-            raise AnalysisInputError(f"Colonne introuvable : {c}")
+            raise AnalysisInputError(TF("Colonne introuvable : {0}", c))
     if not pd.api.types.is_numeric_dtype(df[response]):
-        raise AnalysisInputError(f"« {response} » doit contenir des nombres.")
+        raise AnalysisInputError(TF("« {0} » doit contenir des nombres.", response))
     d = df[[*factors, response]].dropna()
     # points au centre éventuels (valeur intermédiaire numérique) : écartés de l'estimation des effets, utilisés pour la courbure
     is_corner = pd.Series(True, index=d.index)
@@ -96,7 +97,7 @@ def analyze_factorial(df: pd.DataFrame, factors: list[str], response: str, alpha
         max_order = len(factors)
 
     # termes : effets principaux puis interactions, ajoutés seulement s'ils ne sont pas confondus avec les précédents
-    cols, names, dropped = [np.ones(n)], ["Moyenne"], []
+    cols, names, dropped = [np.ones(n)], [T("Moyenne")], []
     for order in range(1, min(max_order, len(factors)) + 1):
         for combo in itertools.combinations(factors, order):
             col = np.prod([coded[f] for f in combo], axis=0)
@@ -106,7 +107,7 @@ def analyze_factorial(df: pd.DataFrame, factors: list[str], response: str, alpha
             elif order > 1:
                 dropped.append(" × ".join(combo))
             else:
-                raise AnalysisInputError(f"L'effet de « {combo[0]} » ne peut pas être estimé : plan incomplet.")
+                raise AnalysisInputError(TF("L'effet de « {0} » ne peut pas être estimé : plan incomplet.", combo[0]))
     X = np.column_stack(cols)
     beta, *_ = np.linalg.lstsq(X, y, rcond=None)
     fitted = X @ beta
@@ -120,14 +121,14 @@ def analyze_factorial(df: pd.DataFrame, factors: list[str], response: str, alpha
         se = np.sqrt(np.diag(sigma2 * np.linalg.inv(X.T @ X)))[1:]
         tvals = beta[1:] / se
         pvals = 2 * stats.t.sf(np.abs(tvals), dof)
-        method = f"le test t des coefficients ({dof} degrés de liberté résiduels)"
+        method = TF("le test t des coefficients ({0} degrés de liberté résiduels)", dof)
         for nm, e, c, t, p in zip(names[1:], effects, beta[1:], tvals, pvals):
             rows.append({"term": nm, "effect": float(e), "coefficient": float(c), "t": float(t), "p_value": float(p),
                          "significant": bool(p < alpha)})
         margin = None
     else:
         pse, margin = lenth(effects, alpha)
-        method = "la méthode de Lenth (plan sans répétition)"
+        method = T("la méthode de Lenth (plan sans répétition)")
         for nm, e, c in zip(names[1:], effects, beta[1:]):
             rows.append({"term": nm, "effect": float(e), "coefficient": float(c), "t": float(e / pse) if pse else None,
                          "p_value": None, "significant": bool(abs(e) > margin)})
@@ -158,20 +159,18 @@ def analyze_factorial(df: pd.DataFrame, factors: list[str], response: str, alpha
 
     sig = [r for r in rows if r["significant"]]
     best = {f: (levels[f]["high"] if next(r["effect"] for r in rows if r["term"] == f) > 0 else levels[f]["low"]) for f in factors}
-    interp = (f"{len(sig)} effet(s) significatif(s) sur {len(rows)}, selon {method}"
-              + (" : " + ", ".join(f"{r['term']} ({'+' if r['effect'] > 0 else ''}{r['effect']:.3g})".replace(".", ",") for r in sig[:6]) if sig else "")
-              + ". Pour augmenter la réponse, d'après les effets principaux : "
-              + ", ".join(f"{f} au niveau {v}" for f, v in best.items()) + ".")
+    interp = (TF("{0} effet(s) significatif(s) sur {1}, selon {2}", len(sig), len(rows), method)
+              + (T(" : ") + ", ".join(decimal_text(f"{r['term']} ({'+' if r['effect'] > 0 else ''}{r['effect']:.3g})") for r in sig[:6]) if sig else "")
+              + T(". Pour augmenter la réponse, d'après les effets principaux : ")
+              + ", ".join(TF("{0} au niveau {1}", f, v) for f, v in best.items()) + ".")
     warnings = []
     if dropped:
-        warnings.append("Effets confondus (plan fractionnaire ou incomplet), non estimés : " + ", ".join(dropped[:8])
+        warnings.append(T("Effets confondus (plan fractionnaire ou incomplet), non estimés : ") + ", ".join(dropped[:8])
                         + ("…" if len(dropped) > 8 else "") + ".")
     if any(" × " in r["term"] and r["significant"] for r in rows):
-        warnings.append("Une interaction est significative : le meilleur niveau d'un facteur dépend de l'autre. Lisez le graphique "
-                        "d'interaction avant de conclure.")
+        warnings.append(T("Une interaction est significative : le meilleur niveau d'un facteur dépend de l'autre. Lisez le graphique d'interaction avant de conclure."))
     if curvature and curvature.get("p_value") is not None and curvature["p_value"] < alpha:
-        warnings.append("Courbure significative aux points au centre : le modèle linéaire ne suffit pas, un plan pour surface de "
-                        "réponse serait utile.")
+        warnings.append(T("Courbure significative aux points au centre : le modèle linéaire ne suffit pas, un plan pour surface de réponse serait utile."))
     return {
         "factors": factors, "response": response, "levels": levels, "n_runs": n, "alpha": alpha, "method": method,
         "residual_df": dof, "replicated": replicated, "r2": (1 - rss / tss) if tss > 0 and dof > 0 else None, "mean": float(beta[0]),

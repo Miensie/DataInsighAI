@@ -8,27 +8,28 @@ import numpy as np
 import pandas as pd
 
 from .hypothesis import AnalysisInputError
+from datainsight_engine.i18n import T, TF
 
 MAX_GROUPS = 20
 
 
 def _col(df: pd.DataFrame, name: str) -> pd.Series:
     if name not in df.columns:
-        raise AnalysisInputError(f"Colonne introuvable : {name}")
+        raise AnalysisInputError(TF("Colonne introuvable : {0}", name))
     return df[name]
 
 
 def _numeric(df: pd.DataFrame, name: str) -> pd.Series:
     s = _col(df, name)
     if not pd.api.types.is_numeric_dtype(s) or pd.api.types.is_bool_dtype(s):
-        raise AnalysisInputError(f"La variable « {name} » doit être numérique.")
+        raise AnalysisInputError(TF("La variable « {0} » doit être numérique.", name))
     return s.astype(float)
 
 
 def histogram(df: pd.DataFrame, column: str, bins: int | None = None, max_bins: int = 100) -> dict[str, Any]:
     x = _numeric(df, column).dropna().to_numpy()
     if len(x) == 0:
-        raise AnalysisInputError(f"« {column} » ne contient aucune valeur.")
+        raise AnalysisInputError(TF("« {0} » ne contient aucune valeur.", column))
     if bins is not None:
         edges = np.histogram_bin_edges(x, bins=bins)
     else:
@@ -66,15 +67,15 @@ def boxplot(df: pd.DataFrame, value: str, group: str | None = None) -> dict[str,
     if group is None:
         x = v.dropna().to_numpy()
         if len(x) == 0:
-            raise AnalysisInputError(f"« {value} » ne contient aucune valeur.")
+            raise AnalysisInputError(TF("« {0} » ne contient aucune valeur.", value))
         return {"value": value, "group": None, "boxes": [{"label": value, **_box_stats(x)}]}
     g = _col(df, group)
     sub = pd.DataFrame({"v": v, "g": g}).dropna()
     if sub["g"].nunique() > MAX_GROUPS:
-        raise AnalysisInputError(f"Trop de groupes dans « {group} » ({sub['g'].nunique()} > {MAX_GROUPS}).")
+        raise AnalysisInputError(TF("Trop de groupes dans « {0} » ({1} > {2}).", group, sub['g'].nunique(), MAX_GROUPS))
     boxes = [{"label": str(k), **_box_stats(d["v"].to_numpy())} for k, d in sub.groupby("g", observed=True)]
     if not boxes:
-        raise AnalysisInputError("Aucune donnée exploitable.")
+        raise AnalysisInputError(T("Aucune donnée exploitable."))
     return {"value": value, "group": group, "boxes": boxes}
 
 
@@ -85,9 +86,9 @@ def scatter(df: pd.DataFrame, x: str, y: str, color: str | None = None, max_poin
     sub = pd.DataFrame(cols).dropna()
     n = len(sub)
     if n == 0:
-        raise AnalysisInputError("Aucune paire (x, y) complète.")
+        raise AnalysisInputError(T("Aucune paire (x, y) complète."))
     if color and sub["c"].nunique() > MAX_GROUPS:
-        raise AnalysisInputError(f"Trop de groupes dans « {color} ».")
+        raise AnalysisInputError(TF("Trop de groupes dans « {0} ».", color))
     r = None
     if n >= 3 and sub["x"].std() > 0 and sub["y"].std() > 0:
         r = float(sub["x"].corr(sub["y"]))
@@ -103,7 +104,7 @@ def line(df: pd.DataFrame, x: str, y: str, max_points: int = 2000) -> dict[str, 
     xs = _col(df, x)
     sub = pd.DataFrame({"x": xs if pd.api.types.is_numeric_dtype(xs) else xs.astype(str), "y": _numeric(df, y)}).dropna()
     if sub.empty:
-        raise AnalysisInputError("Aucune paire (x, y) complète.")
+        raise AnalysisInputError(T("Aucune paire (x, y) complète."))
     agg = sub.groupby("x", sort=True)["y"].mean()
     aggregated = bool(len(agg) < len(sub))
     if len(agg) > max_points:
@@ -121,12 +122,12 @@ def violin(df: pd.DataFrame, value: str, group: str | None = None, grid_size: in
     else:
         sub = pd.DataFrame({"v": v, "g": _col(df, group)}).dropna()
         if sub["g"].nunique() > MAX_GROUPS:
-            raise AnalysisInputError(f"Trop de groupes dans « {group} » ({sub['g'].nunique()} > {MAX_GROUPS}).")
+            raise AnalysisInputError(TF("Trop de groupes dans « {0} » ({1} > {2}).", group, sub['g'].nunique(), MAX_GROUPS))
         parts = [(str(k), d["v"].to_numpy()) for k, d in sub.groupby("g", observed=True)]
     out = []
     for label, x in parts:
         if len(x) < 3 or np.ptp(x) == 0:
-            out.append({"label": label, "n": int(len(x)), "density": [], "note": "Densité non estimable (n < 3 ou valeurs constantes)."})
+            out.append({"label": label, "n": int(len(x)), "density": [], "note": T("Densité non estimable (n < 3 ou valeurs constantes).")})
             continue
         kde = gaussian_kde(x)
         pad = 3 * float(np.sqrt(kde.covariance[0, 0]))  # 3 largeurs de bande : la densité retombe vers 0 aux extrémités
@@ -142,7 +143,7 @@ def pca(df: pd.DataFrame, columns: list[str] | None = None, max_points: int = 30
     """ACP sur variables centrées-réduites (décomposition en valeurs singulières). Lignes incomplètes exclues."""
     cols = columns or [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c]) and not pd.api.types.is_bool_dtype(df[c])]
     if len(cols) < 2:
-        raise AnalysisInputError("L'ACP nécessite au moins 2 variables numériques.")
+        raise AnalysisInputError(T("L'ACP nécessite au moins 2 variables numériques."))
     data = pd.DataFrame({c: _numeric(df, c) for c in cols})
     if color:
         data["__c"] = _col(df, color)
@@ -150,10 +151,10 @@ def pca(df: pd.DataFrame, columns: list[str] | None = None, max_points: int = 30
     X = data[cols].to_numpy(dtype=float)
     n = len(X)
     if n < 3:
-        raise AnalysisInputError("Trop peu d'observations complètes pour une ACP (n < 3).")
+        raise AnalysisInputError(T("Trop peu d'observations complètes pour une ACP (n < 3)."))
     sd = X.std(axis=0, ddof=1)
     if np.any(sd == 0):
-        raise AnalysisInputError("Variable constante : retirez-la de l'ACP.")
+        raise AnalysisInputError(T("Variable constante : retirez-la de l'ACP."))
     Z = (X - X.mean(axis=0)) / sd
     U, S, Vt = np.linalg.svd(Z, full_matrices=False)
     eig = S ** 2 / (n - 1)

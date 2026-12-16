@@ -10,6 +10,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 from scipy import stats
+from datainsight_engine.i18n import T, TF
 
 
 def describe_numeric(s: pd.Series, confidence: float = 0.95) -> dict[str, Any]:
@@ -52,7 +53,7 @@ def describe_dataframe(df: pd.DataFrame, columns: list[str] | None = None, confi
 
 def correlation_matrix(df: pd.DataFrame, columns: list[str] | None = None, method: str = "pearson") -> dict[str, Any]:
     if method not in {"pearson", "spearman", "kendall"}:
-        raise ValueError("Méthode de corrélation inconnue")
+        raise ValueError(T("Méthode de corrélation inconnue"))
     cols = columns or [c for c in df.columns if pd.api.types.is_numeric_dtype(df[c])]
     corr = df[cols].corr(method=method)  # exclusion par paires des manquants
     return {"method": method, "columns": cols, "matrix": corr.replace({np.nan: None}).values.tolist()}

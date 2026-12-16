@@ -17,6 +17,7 @@ from ..deps import DB, CurrentUser, audit, get_org, get_owned
 from ..models import Analysis, Dataset, Project, Report, User
 from .analyses import _run
 from .reports import ReportIn, make_report
+from datainsight_engine.i18n import T, TF
 
 router = APIRouter(tags=["replay"])
 
@@ -38,7 +39,7 @@ def _pair(db, user, target_id: str, source_id: str) -> tuple[Dataset, Dataset]:
     ds = get_owned(db, Dataset, target_id, user.organization_id)
     src = get_owned(db, Dataset, source_id, user.organization_id)
     if src.id == ds.id or src.project_id != ds.project_id:
-        raise HTTPException(422, "Choisissez un autre fichier du même projet.")
+        raise HTTPException(422, T("Choisissez un autre fichier du même projet."))
     return ds, src
 
 
@@ -90,7 +91,7 @@ def _replay(db, user_id: str, dataset_id: str, body: ReplayIn, progress) -> dict
     # 1. Préparation : reprise des étapes seulement si le nouveau fichier n'en a pas encore
     if body.copy_steps and src.transform_steps:
         if ds.transform_steps:
-            out["steps"]["skipped"] = "Le nouveau fichier a déjà sa propre préparation : elle a été conservée."
+            out["steps"]["skipped"] = T("Le nouveau fichier a déjà sa propre préparation : elle a été conservée.")
         else:
             ds.transform_steps = list(src.transform_steps)
             try:
@@ -98,7 +99,7 @@ def _replay(db, user_id: str, dataset_id: str, body: ReplayIn, progress) -> dict
             except (TransformError, ValueError, KeyError) as e:
                 ds.transform_steps = []
                 db.commit()
-                out["steps"]["error"] = f"La préparation ne s'applique pas à ce fichier : {e}"
+                out["steps"]["error"] = TF("La préparation ne s'applique pas à ce fichier : {0}", e)
                 return out
             db.commit()
             out["steps"]["copied"] = len(src.transform_steps)
@@ -134,7 +135,7 @@ def _replay(db, user_id: str, dataset_id: str, body: ReplayIn, progress) -> dict
                 ids.append(i)  # analyse d'un autre fichier : reprise telle quelle
         if missing:
             out["reports"].append({"source_id": r.id, "title": r.title,
-                                   "error": f"{len(missing)} analyse(s) du rapport n'ont pas été refaites."})
+                                   "error": TF("{0} analyse(s) du rapport n'ont pas été refaites.", len(missing))})
             continue
         opts = r.options or {}
         title = f"{r.title} | {ds.name}"[:200]
@@ -157,7 +158,7 @@ def _replay(db, user_id: str, dataset_id: str, body: ReplayIn, progress) -> dict
 def start_replay(dataset_id: str, body: ReplayIn, user: CurrentUser, db: DB):
     _pair(db, user, dataset_id, body.source_id)  # vérifie l'accès tout de suite
     if not body.analysis_ids and not body.report_ids and not body.copy_steps:
-        raise HTTPException(422, "Choisissez au moins une analyse, un rapport ou la préparation à reprendre.")
+        raise HTTPException(422, T("Choisissez au moins une analyse, un rapport ou la préparation à reprendre."))
     uid = user.id
     job_id = jobs.start("replay", user.organization_id, lambda s, progress: _replay(s, uid, dataset_id, body, progress))
     return {"job_id": job_id, "status": "pending"}

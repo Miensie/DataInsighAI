@@ -15,6 +15,7 @@ from scipy import stats
 from scipy.special import gammaln
 
 from .hypothesis import AnalysisInputError
+from datainsight_engine.i18n import T, TF
 
 D2 = {2: 1.128, 3: 1.693, 4: 2.059, 5: 2.326, 6: 2.534, 7: 2.704, 8: 2.847, 9: 2.970, 10: 3.078}
 D3 = {2: 0.853, 3: 0.888, 4: 0.880, 5: 0.864, 6: 0.848, 7: 0.833, 8: 0.820, 9: 0.808, 10: 0.797}
@@ -33,7 +34,9 @@ NELSON = {
 
 def _fr(x: float, spec: str = ".2f") -> str:
     """Nombre au format français (virgule décimale) pour les phrases d'interprétation."""
-    return format(x, spec).replace(".", ",")
+    from .i18n import lang
+    out = format(x, spec)
+    return out if lang() == "en" else out.replace(".", ",")
 
 
 def c4(n: int) -> float:
@@ -46,9 +49,9 @@ def _f(x) -> float | None:
 
 def _num(df: pd.DataFrame, col: str) -> pd.Series:
     if col not in df.columns:
-        raise AnalysisInputError(f"Colonne introuvable : {col}")
+        raise AnalysisInputError(TF("Colonne introuvable : {0}", col))
     if not pd.api.types.is_numeric_dtype(df[col]):
-        raise AnalysisInputError(f"« {col} » doit contenir des nombres.")
+        raise AnalysisInputError(TF("« {0} » doit contenir des nombres.", col))
     return df[col]
 
 
@@ -106,50 +109,49 @@ def control_chart(df: pd.DataFrame, value: str, chart: str = "auto", subgroup: s
     if chart == "imr":
         x = _num(df, value).dropna().to_numpy(dtype=float)
         if len(x) < 8:
-            raise AnalysisInputError("Il faut au moins 8 valeurs pour une carte de contrôle.")
+            raise AnalysisInputError(T("Il faut au moins 8 valeurs pour une carte de contrôle."))
         mr = np.abs(np.diff(x))
         mrbar, center = float(mr.mean()), float(x.mean())
         sigma = mrbar / D2[2]
         labels = list(range(1, len(x) + 1))
         cl, sg = np.full(len(x), center), np.full(len(x), sigma)
         main = _points(labels, x, cl, cl + 3 * sigma, cl - 3 * sigma)
-        secondary = {"name": "Étendue mobile (MR)", "points": _points(
+        secondary = {"name": T("Étendue mobile (MR)"), "points": _points(
             labels[1:], mr, np.full(len(mr), mrbar), np.full(len(mr), 3.267 * mrbar), np.zeros(len(mr)))}
-        name = "Carte des valeurs individuelles et étendues mobiles (I-MR)"
+        name = T("Carte des valeurs individuelles et étendues mobiles (I-MR)")
 
     elif chart in ("xbar_r", "xbar_s"):
         if not subgroup or subgroup not in df.columns:
-            raise AnalysisInputError("Indiquez la colonne qui définit les sous-groupes (lot, heure, échantillon…).")
+            raise AnalysisInputError(T("Indiquez la colonne qui définit les sous-groupes (lot, heure, échantillon…)."))
         v = _num(df, value)
         g = df[[subgroup]].assign(_v=v).dropna()
         groups = list(g.groupby(subgroup, sort=False)["_v"])
         groups = [(k, s.to_numpy(dtype=float)) for k, s in groups if len(s) >= 2]
         if len(groups) < 5:
-            raise AnalysisInputError("Il faut au moins 5 sous-groupes d'au moins 2 valeurs.")
+            raise AnalysisInputError(T("Il faut au moins 5 sous-groupes d'au moins 2 valeurs."))
         labels = [k for k, _ in groups]
         n_i = np.array([len(s) for _, s in groups])
         means = np.array([s.mean() for _, s in groups])
         center = float(np.sum(means * n_i) / n_i.sum())
         if chart == "xbar_r":
             if n_i.min() != n_i.max() or n_i.max() > 10:
-                raise AnalysisInputError("La carte X-barre / R demande des sous-groupes de même taille (2 à 10) : "
-                                         "utilisez la carte X-barre / S.")
+                raise AnalysisInputError(T("La carte X-barre / R demande des sous-groupes de même taille (2 à 10) : utilisez la carte X-barre / S."))
             n = int(n_i[0])
             r = np.array([s.max() - s.min() for _, s in groups])
             rbar = float(r.mean())
             sigma = rbar / D2[n]
             d3, d4 = max(0.0, 1 - 3 * D3[n] / D2[n]), 1 + 3 * D3[n] / D2[n]
-            secondary = {"name": "Étendue (R)", "points": _points(labels, r, np.full(len(r), rbar), np.full(len(r), d4 * rbar),
+            secondary = {"name": T("Étendue (R)"), "points": _points(labels, r, np.full(len(r), rbar), np.full(len(r), d4 * rbar),
                                                                    np.full(len(r), d3 * rbar), n_i)}
-            name = "Carte des moyennes et des étendues (X-barre / R)"
+            name = T("Carte des moyennes et des étendues (X-barre / R)")
         else:
             s = np.array([sv.std(ddof=1) for _, sv in groups])
             c4s = np.array([c4(int(k)) for k in n_i])
             sigma = float(np.mean(s / c4s))
             k = np.sqrt(1 - c4s ** 2)
-            secondary = {"name": "Écart-type (S)", "points": _points(labels, s, c4s * sigma, (c4s + 3 * k) * sigma,
+            secondary = {"name": T("Écart-type (S)"), "points": _points(labels, s, c4s * sigma, (c4s + 3 * k) * sigma,
                                                                       np.maximum(0, c4s - 3 * k) * sigma, n_i)}
-            name = "Carte des moyennes et des écarts-types (X-barre / S)"
+            name = T("Carte des moyennes et des écarts-types (X-barre / S)")
         x = means
         sg = sigma / np.sqrt(n_i)
         cl = np.full(len(x), center)
@@ -159,58 +161,56 @@ def control_chart(df: pd.DataFrame, value: str, chart: str = "auto", subgroup: s
         cnt = _num(df, value)
         if chart in ("p", "np", "u"):
             if not size or size not in df.columns:
-                raise AnalysisInputError("Indiquez la colonne de taille d'échantillon (nombre contrôlé ou nombre d'unités).")
+                raise AnalysisInputError(T("Indiquez la colonne de taille d'échantillon (nombre contrôlé ou nombre d'unités)."))
             d = pd.DataFrame({"c": cnt, "n": _num(df, size)}).dropna()
             d = d[d["n"] > 0]
         else:
             d = pd.DataFrame({"c": cnt}).dropna()
             d["n"] = 1.0
         if len(d) < 8:
-            raise AnalysisInputError("Il faut au moins 8 échantillons pour une carte de contrôle.")
+            raise AnalysisInputError(T("Il faut au moins 8 échantillons pour une carte de contrôle."))
         if (d["c"] < 0).any() or (chart in ("p", "np") and (d["c"] > d["n"]).any()):
-            raise AnalysisInputError("Comptes négatifs ou supérieurs à la taille de l'échantillon.")
+            raise AnalysisInputError(T("Comptes négatifs ou supérieurs à la taille de l'échantillon."))
         c, n = d["c"].to_numpy(float), d["n"].to_numpy(float)
         labels = list(range(1, len(c) + 1))
         if chart in ("p", "np"):
             pbar = float(c.sum() / n.sum())
             if chart == "p":
                 x, cl, sg = c / n, np.full(len(c), pbar), np.sqrt(pbar * (1 - pbar) / n)
-                name = "Carte de la proportion de défectueux (p)"
+                name = T("Carte de la proportion de défectueux (p)")
             else:
                 if n.min() != n.max():
-                    raise AnalysisInputError("La carte np demande des échantillons de même taille : utilisez la carte p.")
+                    raise AnalysisInputError(T("La carte np demande des échantillons de même taille : utilisez la carte p."))
                 x, cl, sg = c, np.full(len(c), n[0] * pbar), np.full(len(c), math.sqrt(n[0] * pbar * (1 - pbar)))
-                name = "Carte du nombre de défectueux (np)"
+                name = T("Carte du nombre de défectueux (np)")
             sigma = math.sqrt(pbar * (1 - pbar))
         else:
             ubar = float(c.sum() / n.sum())
             if chart == "u":
                 x, cl, sg = c / n, np.full(len(c), ubar), np.sqrt(ubar / n)
-                name = "Carte du nombre de défauts par unité (u)"
+                name = T("Carte du nombre de défauts par unité (u)")
             else:
                 x, cl, sg = c, np.full(len(c), ubar), np.full(len(c), math.sqrt(ubar))
-                name = "Carte du nombre de défauts (c)"
+                name = T("Carte du nombre de défauts (c)")
             sigma = math.sqrt(ubar)
         center = float(cl[0])
         main = _points(labels, x, cl, cl + 3 * sg, np.maximum(0, cl - 3 * sg), n if chart in ("p", "u") else None)
-        warnings.append("Pour les cartes aux attributs, les règles 2 à 8 sont indicatives (distribution non normale).")
+        warnings.append(T("Pour les cartes aux attributs, les règles 2 à 8 sont indicatives (distribution non normale)."))
     else:
-        raise AnalysisInputError(f"Carte inconnue : {chart}")
+        raise AnalysisInputError(TF("Carte inconnue : {0}", chart))
 
     signals = nelson_rules(np.asarray(x, float), np.asarray(cl, float), np.asarray(sg, float))
     for i, p in enumerate(main):
         p["rules"] = [k for k, idx in signals.items() if i in idx]
     out_of_limits = len(signals.get(1, []))
     in_control = not signals
-    interp = ("Procédé sous contrôle statistique : aucune des 8 règles de Nelson n'est déclenchée. La variation observée "
-              "s'explique par des causes communes." if in_control else
-              f"Procédé hors contrôle statistique : {len(signals)} règle(s) de Nelson déclenchée(s), dont "
-              f"{out_of_limits} point(s) hors limites. Recherchez des causes spéciales aux points signalés.")
+    interp = (T("Procédé sous contrôle statistique : aucune des 8 règles de Nelson n'est déclenchée. La variation observée s'explique par des causes communes.") if in_control else
+              TF("Procédé hors contrôle statistique : {0} règle(s) de Nelson déclenchée(s), dont {1} point(s) hors limites. Recherchez des causes spéciales aux points signalés.", len(signals), out_of_limits))
     return {
         "chart": chart, "chart_name": name, "value": value, "subgroup": subgroup, "size": size,
         "n_points": len(main), "center": _f(center), "sigma": _f(sigma),
         "points": main, "secondary": secondary,
-        "signals": [{"rule": k, "description": NELSON[k], "points": [main[i]["label"] for i in idx]} for k, idx in signals.items()],
+        "signals": [{"rule": k, "description": T(NELSON[k]), "points": [main[i]["label"] for i in idx]} for k, idx in signals.items()],
         "in_control": in_control, "out_of_limits": out_of_limits,
         "warnings": warnings, "interpretation": interp,
     }
@@ -221,28 +221,28 @@ def capability(df: pd.DataFrame, value: str, lsl: float | None = None, usl: floa
                target: float | None = None, subgroup: str | None = None) -> dict[str, Any]:
     """Capabilité court terme (Cp, Cpk : σ intra) et long terme (Pp, Ppk : σ global), PPM observés et attendus."""
     if lsl is None and usl is None:
-        raise AnalysisInputError("Indiquez au moins une limite de spécification (inférieure ou supérieure).")
+        raise AnalysisInputError(T("Indiquez au moins une limite de spécification (inférieure ou supérieure)."))
     if lsl is not None and usl is not None and lsl >= usl:
-        raise AnalysisInputError("La limite inférieure doit être plus petite que la limite supérieure.")
+        raise AnalysisInputError(T("La limite inférieure doit être plus petite que la limite supérieure."))
     x = _num(df, value).dropna().to_numpy(float)
     if len(x) < 10:
-        raise AnalysisInputError("Il faut au moins 10 mesures pour une étude de capabilité.")
+        raise AnalysisInputError(T("Il faut au moins 10 mesures pour une étude de capabilité."))
     mu, s_overall = float(x.mean()), float(x.std(ddof=1))
     if subgroup:
         if subgroup not in df.columns:
-            raise AnalysisInputError(f"Colonne introuvable : {subgroup}")
+            raise AnalysisInputError(TF("Colonne introuvable : {0}", subgroup))
         g = df[[subgroup]].assign(_v=df[value]).dropna()
         sd = [(len(s), s.std(ddof=1)) for _, s in g.groupby(subgroup)["_v"] if len(s) >= 2]
         if not sd:
-            raise AnalysisInputError("Les sous-groupes doivent contenir au moins 2 mesures.")
+            raise AnalysisInputError(T("Les sous-groupes doivent contenir au moins 2 mesures."))
         dof = sum(n - 1 for n, _ in sd)
         s_within = math.sqrt(sum((n - 1) * s ** 2 for n, s in sd) / dof)  # écart-type intra regroupé
-        within_method = "écart-type regroupé des sous-groupes"
+        within_method = T("écart-type regroupé des sous-groupes")
     else:
         s_within = float(np.mean(np.abs(np.diff(x)))) / D2[2]
-        within_method = "étendue mobile moyenne / 1,128"
+        within_method = T("étendue mobile moyenne / 1,128")
     if s_overall == 0 or s_within == 0:
-        raise AnalysisInputError("Dispersion nulle : capabilité non calculable.")
+        raise AnalysisInputError(T("Dispersion nulle : capabilité non calculable."))
 
     def idx(sigma: float) -> tuple[float | None, float]:
         both = (usl - lsl) / (6 * sigma) if lsl is not None and usl is not None else None
@@ -261,14 +261,13 @@ def capability(df: pd.DataFrame, value: str, lsl: float | None = None, usl: floa
     exp_above = stats.norm.sf((usl - mu) / s_overall) if usl is not None else 0.0
     sh = stats.shapiro(x[:5000])
     counts, edges = np.histogram(x, bins=min(30, max(8, int(math.sqrt(len(x))))))
-    verdict = ("capable (Cpk ≥ 1,33)" if cpk >= 1.33 else "tout juste capable (1 ≤ Cpk < 1,33)" if cpk >= 1
-               else "non capable (Cpk < 1)")
+    verdict = ("capable (Cpk ≥ 1,33)" if cpk >= 1.33 else T("tout juste capable (1 ≤ Cpk < 1,33)") if cpk >= 1
+               else T("non capable (Cpk < 1)"))
     warnings = []
     if sh.pvalue < 0.05:
-        warnings.append(f"Les mesures ne suivent pas une loi normale (Shapiro-Wilk, p = {_fr(sh.pvalue, '.2g')}) : les indices et les "
-                        "PPM attendus sont approximatifs.")
+        warnings.append(TF("Les mesures ne suivent pas une loi normale (Shapiro-Wilk, p = {0}) : les indices et les PPM attendus sont approximatifs.", _fr(sh.pvalue, '.2g')))
     if ppk < cpk * 0.8:
-        warnings.append("Ppk nettement plus faible que Cpk : le procédé dérive dans le temps (instabilité entre sous-groupes).")
+        warnings.append(T("Ppk nettement plus faible que Cpk : le procédé dérive dans le temps (instabilité entre sous-groupes)."))
     return {
         "value": value, "n": len(x), "lsl": lsl, "usl": usl, "target": target, "mean": mu,
         "sigma_within": s_within, "sigma_overall": s_overall, "within_method": within_method,
@@ -280,8 +279,7 @@ def capability(df: pd.DataFrame, value: str, lsl: float | None = None, usl: floa
         "normality": {"test": "Shapiro-Wilk", "p_value": float(sh.pvalue), "ok": bool(sh.pvalue >= 0.05)},
         "histogram": {"edges": edges.tolist(), "counts": counts.tolist()},
         "warnings": warnings,
-        "interpretation": f"Procédé {verdict} : Cpk = {_fr(cpk)}, Ppk = {_fr(ppk)}. Niveau sigma court terme ≈ {_fr(3 * cpk)} "
-                          f"(3 × Cpk). {below + above} mesure(s) hors spécification sur {len(x)}.",
+        "interpretation": TF("Procédé {0} : Cpk = {1}, Ppk = {2}. Niveau sigma court terme ≈ {3} (3 × Cpk). {4} mesure(s) hors spécification sur {5}.", verdict, _fr(cpk), _fr(ppk), _fr(3 * cpk), below + above, len(x)),
     }
 
 
@@ -289,18 +287,18 @@ def capability(df: pd.DataFrame, value: str, lsl: float | None = None, usl: floa
 def pareto(df: pd.DataFrame, category: str, weight: str | None = None, threshold: float = 0.8) -> dict[str, Any]:
     """Classement décroissant des catégories (en nombre de lignes, ou en somme d'une colonne : coût, durée…)."""
     if category not in df.columns:
-        raise AnalysisInputError(f"Colonne introuvable : {category}")
+        raise AnalysisInputError(TF("Colonne introuvable : {0}", category))
     if weight:
         w = _num(df, weight)
         d = pd.DataFrame({"c": df[category], "w": w}).dropna()
         if (d["w"] < 0).any():
-            raise AnalysisInputError(f"« {weight} » contient des valeurs négatives.")
+            raise AnalysisInputError(TF("« {0} » contient des valeurs négatives.", weight))
         totals = d.groupby("c")["w"].sum().sort_values(ascending=False)
     else:
         totals = df[category].dropna().value_counts()
     totals = totals[totals > 0]
     if len(totals) < 2:
-        raise AnalysisInputError("Il faut au moins deux catégories pour un Pareto.")
+        raise AnalysisInputError(T("Il faut au moins deux catégories pour un Pareto."))
     total = float(totals.sum())
     share = totals / total
     cum = share.cumsum()
@@ -310,8 +308,7 @@ def pareto(df: pd.DataFrame, category: str, weight: str | None = None, threshold
     return {
         "category": category, "weight": weight, "total": total, "n_categories": len(items), "threshold": threshold,
         "items": items, "n_vital": n_vital,
-        "interpretation": f"{n_vital} catégorie(s) sur {len(items)} représentent {_fr(100 * float(cum.iloc[n_vital - 1]), '.1f')} % "
-                          f"du total : ce sont les priorités d'action.",
+        "interpretation": TF("{0} catégorie(s) sur {1} représentent {2} % du total : ce sont les priorités d'action.", n_vital, len(items), _fr(100 * float(cum.iloc[n_vital - 1]), '.1f')),
     }
 
 
@@ -324,16 +321,15 @@ def gage_rr(df: pd.DataFrame, part: str, operator: str, value: str, tolerance: f
     nombre de catégories distinctes (ndc) ≥ 5."""
     for c in (part, operator):
         if c not in df.columns:
-            raise AnalysisInputError(f"Colonne introuvable : {c}")
+            raise AnalysisInputError(TF("Colonne introuvable : {0}", c))
     y = _num(df, value)
     d = pd.DataFrame({"P": df[part].astype(str), "O": df[operator].astype(str), "y": y}).dropna()
     counts = d.groupby(["P", "O"]).size()
     p, o = d["P"].nunique(), d["O"].nunique()
     if p < 2 or o < 2:
-        raise AnalysisInputError("Il faut au moins 2 pièces et 2 opérateurs.")
+        raise AnalysisInputError(T("Il faut au moins 2 pièces et 2 opérateurs."))
     if len(counts) != p * o or counts.nunique() != 1 or counts.iloc[0] < 2:
-        raise AnalysisInputError("Plan non équilibré : chaque opérateur doit mesurer chaque pièce le même nombre de fois "
-                                 "(au moins 2 répétitions).")
+        raise AnalysisInputError(T("Plan non équilibré : chaque opérateur doit mesurer chaque pièce le même nombre de fois (au moins 2 répétitions)."))
     r = int(counts.iloc[0])
     gm = d["y"].mean()
     mp, mo, mpo = d.groupby("P")["y"].mean(), d.groupby("O")["y"].mean(), d.groupby(["P", "O"])["y"].mean()
@@ -353,27 +349,27 @@ def gage_rr(df: pd.DataFrame, part: str, operator: str, value: str, tolerance: f
         v_po = max(0.0, (ms_po - ms_e) / r)
         v_o = max(0.0, (ms_o - ms_po) / (p * r))
         v_p = max(0.0, (ms_p - ms_po) / (o * r))
-        anova_rows = [("Pièces", df_p, ss_p, ms_p, ms_p / err, stats.f.sf(ms_p / err, df_p, df_err)),
-                      ("Opérateurs", df_o, ss_o, ms_o, ms_o / err, stats.f.sf(ms_o / err, df_o, df_err)),
-                      ("Pièces × opérateurs", df_po, ss_po, ms_po, f_po, p_po),
-                      ("Répétabilité", df_e, ss_e, ms_e, None, None)]
+        anova_rows = [(T("Pièces"), df_p, ss_p, ms_p, ms_p / err, stats.f.sf(ms_p / err, df_p, df_err)),
+                      (T("Opérateurs"), df_o, ss_o, ms_o, ms_o / err, stats.f.sf(ms_o / err, df_o, df_err)),
+                      (T("Pièces × opérateurs"), df_po, ss_po, ms_po, f_po, p_po),
+                      (T("Répétabilité"), df_e, ss_e, ms_e, None, None)]
     else:
         df_err = df_po + df_e
         ms_pool = (ss_po + ss_e) / df_err
         v_rep, v_po = ms_pool, 0.0
         v_o = max(0.0, (ms_o - ms_pool) / (p * r))
         v_p = max(0.0, (ms_p - ms_pool) / (o * r))
-        anova_rows = [("Pièces", df_p, ss_p, ms_p, ms_p / ms_pool, stats.f.sf(ms_p / ms_pool, df_p, df_err)),
-                      ("Opérateurs", df_o, ss_o, ms_o, ms_o / ms_pool, stats.f.sf(ms_o / ms_pool, df_o, df_err)),
-                      ("Répétabilité (interaction regroupée)", df_err, ss_po + ss_e, ms_pool, None, None)]
+        anova_rows = [(T("Pièces"), df_p, ss_p, ms_p, ms_p / ms_pool, stats.f.sf(ms_p / ms_pool, df_p, df_err)),
+                      (T("Opérateurs"), df_o, ss_o, ms_o, ms_o / ms_pool, stats.f.sf(ms_o / ms_pool, df_o, df_err)),
+                      (T("Répétabilité (interaction regroupée)"), df_err, ss_po + ss_e, ms_pool, None, None)]
     v_repro = v_o + v_po
     v_grr = v_rep + v_repro
     v_tot = v_grr + v_p
     if v_tot <= 0:
-        raise AnalysisInputError("Variation totale nulle : étude impossible.")
-    comps = [("Répétabilité (équipement)", v_rep), ("Reproductibilité (opérateurs)", v_repro), ("  dont opérateurs", v_o),
-             ("  dont interaction pièces × opérateurs", v_po), ("R&R total du système de mesure", v_grr),
-             ("Variation entre pièces", v_p), ("Variation totale", v_tot)]
+        raise AnalysisInputError(T("Variation totale nulle : étude impossible."))
+    comps = [(T("Répétabilité (équipement)"), v_rep), (T("Reproductibilité (opérateurs)"), v_repro), (T("  dont opérateurs"), v_o),
+             (T("  dont interaction pièces × opérateurs"), v_po), (T("R&R total du système de mesure"), v_grr),
+             (T("Variation entre pièces"), v_p), (T("Variation totale"), v_tot)]
     table = []
     for name, v in comps:
         sd = math.sqrt(v)
@@ -384,16 +380,16 @@ def gage_rr(df: pd.DataFrame, part: str, operator: str, value: str, tolerance: f
     ndc = int(math.floor(1.41 * math.sqrt(v_p / v_grr))) if v_grr > 0 else None
     tol_pct = 100 * 6 * math.sqrt(v_grr) / tolerance if tolerance else None
     ref = tol_pct if tol_pct is not None else grr_pct
-    verdict = ("acceptable" if ref < 10 else "acceptable sous conditions (coût, importance de la mesure)" if ref <= 30
-               else "inacceptable : le système de mesure doit être amélioré")
-    interp = (f"%R&R = {_fr(grr_pct, '.1f')} % de la variation totale" +
-              (f" et {_fr(tol_pct, '.1f')} % de la tolérance" if tol_pct is not None else "") +
-              f" : système de mesure {verdict}. Nombre de catégories distinctes = {ndc}"
-              + (" (≥ 5 : le système distingue bien les pièces)." if ndc is not None and ndc >= 5 else " (< 5 : le système distingue mal les pièces)."))
+    verdict = ("acceptable" if ref < 10 else T("acceptable sous conditions (coût, importance de la mesure)") if ref <= 30
+               else T("inacceptable : le système de mesure doit être amélioré"))
+    interp = (TF("%R&R = {0} % de la variation totale", _fr(grr_pct, '.1f')) +
+              (TF(" et {0} % de la tolérance", _fr(tol_pct, '.1f')) if tol_pct is not None else "") +
+              TF(" : système de mesure {0}. Nombre de catégories distinctes = {1}", verdict, ndc)
+              + (T(" (≥ 5 : le système distingue bien les pièces).") if ndc is not None and ndc >= 5 else T(" (< 5 : le système distingue mal les pièces).")))
     if v_rep >= v_repro:
-        interp += " La répétabilité domine : agir d'abord sur l'instrument (entretien, résolution, fixation de la pièce)."
+        interp += T(" La répétabilité domine : agir d'abord sur l'instrument (entretien, résolution, fixation de la pièce).")
     else:
-        interp += " La reproductibilité domine : agir d'abord sur la méthode et la formation des opérateurs."
+        interp += T(" La reproductibilité domine : agir d'abord sur la méthode et la formation des opérateurs.")
     return {
         "part": part, "operator": operator, "value": value, "tolerance": tolerance,
         "n_parts": p, "n_operators": o, "n_replicates": r, "interaction_kept": with_interaction, "interaction_p_value": p_po,

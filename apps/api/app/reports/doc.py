@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any
 
 from .labels import KIND_LABELS, METHOD_NOTES, label
+from datainsight_engine.i18n import T, TF, kv, lang
 
 SKIP_KEYS = {"history", "part_operator_means", "histogram", "points", "secondary", "residuals", "interpretation", "h0", "h1", "conditions", "decision", "test", "model", "warnings",
              "assumptions", "matrix", "columns", "notes", "scores", "projection", "dendrogram", "predictions"}
@@ -73,7 +74,7 @@ def fmt(v: Any, decimal_comma: bool = True) -> str:
     if v is None:
         return "-"
     if isinstance(v, bool):
-        return "oui" if v else "non"
+        return T("oui") if v else T("non")
     if isinstance(v, int):
         return f"{v:,}".replace(",", " ")
     if isinstance(v, float):
@@ -85,7 +86,7 @@ def fmt(v: Any, decimal_comma: bool = True) -> str:
             s = f"{v:.4g}"
         else:
             s = f"{v:.4f}".rstrip("0").rstrip(".") if abs(v) < 1000 else f"{v:.2f}"
-        return s.replace(".", ",") if decimal_comma else s
+        return s.replace(".", ",") if decimal_comma and lang() != "en" else s
     if isinstance(v, list):
         return ", ".join(fmt(x, decimal_comma) for x in v[:6]) + ("…" if len(v) > 6 else "")
     return str(v)
@@ -110,15 +111,15 @@ def result_tables(kind: str, r: dict) -> list[Table]:
     if kind == "correlation" and "matrix" in r:
         cols = r.get("columns", [])
         tables.append(Table([""] + cols, [[c] + row for c, row in zip(cols, r["matrix"])],
-                            f"Matrice de corrélation ({r.get('method', '')})"))
+                            TF("Matrice de corrélation ({0})", r.get('method', ''))))
         return tables
     if kind == "descriptive":
         stats = ["n", "n_missing", "mean", "median", "std", "min", "q1", "q3", "max", "cv", "skewness", "kurtosis_excess"]
         cols = [c for c, st in r.items() if isinstance(st, dict)]
         rows = [[label(k)] + [r[c].get(k) for c in cols] for k in stats]
-        rows += [[f"IC {b} de la moyenne"] + [(r[c].get("ci_mean") or {}).get(key) for c in cols]
+        rows += [[TF("IC {0} de la moyenne", b)] + [(r[c].get("ci_mean") or {}).get(key) for c in cols]
                  for b, key in (("bas", "lower"), ("haut", "upper"))]
-        tables.append(Table(["Statistique"] + cols, rows, "Statistiques descriptives"))
+        tables.append(Table([T("Statistique")] + cols, rows, T("Statistiques descriptives")))
         return tables
     def _is_table(v):
         return isinstance(v, dict) and bool(v) and all(isinstance(x, dict) for x in v.values())
@@ -126,7 +127,7 @@ def result_tables(kind: str, r: dict) -> list[Table]:
                                                 if k not in SKIP_KEYS and not _is_table(v)}).items()
                if not isinstance(v, (list, dict)) and not (isinstance(v, str) and len(v) > 200)]
     if scalars:
-        tables.append(Table(["Indicateur", "Valeur"], [[k, v] for k, v in scalars], "Indicateurs"))
+        tables.append(Table([T("Indicateur"), T("Valeur")], [[k, v] for k, v in scalars], T("Indicateurs")))
     for k, v in r.items():
         if k in SKIP_KEYS:
             continue
@@ -149,31 +150,31 @@ def _assumption_limits(r: dict) -> list[str]:
     if isinstance(a, dict):
         for name, v in a.items():
             if isinstance(v, dict) and v.get("ok") is False:
-                out.append(f"Condition non vérifiée : {label(name)}.")
+                out.append(TF("Condition non vérifiée : {0}.", label(name)))
             elif isinstance(v, dict):
                 bad = [g for g, x in v.items() if isinstance(x, dict) and x.get("ok") is False]
                 if bad:
-                    out.append(f"Condition non vérifiée ({label(name)}) pour : {', '.join(map(str, bad))}.")
+                    out.append(TF("Condition non vérifiée ({0}) pour : {1}.", label(name), ', '.join(map(str, bad))))
     for w in r.get("warnings", []) or []:
         if isinstance(w, str):
             out.append(w)
     if r.get("n_dropped_missing"):
-        out.append(f"{r['n_dropped_missing']} observation(s) exclue(s) pour valeurs manquantes.")
+        out.append(TF("{0} observation(s) exclue(s) pour valeurs manquantes.", r['n_dropped_missing']))
     return out
 
 
 def analysis_section(a, figures: list[Figure]) -> AnalysisSection:
     r = a.result or {}
-    hyp = [f"{h.upper()} : {r[h]}" for h in ("h0", "h1") if r.get(h)]
+    hyp = [kv(h.upper(), r[h]) for h in ("h0", "h1") if r.get(h)]
     limits = _assumption_limits(r)
     if a.kind in ("correlation", "linear_regression", "polynomial_regression", "regularized_regression",
                   "logistic_regression"):
-        limits.append("Une association statistique ne démontre pas une relation de cause à effet.")
+        limits.append(T("Une association statistique ne démontre pas une relation de cause à effet."))
     if a.kind.startswith("ml_"):
-        limits.append("Performances mesurées sur un échantillon de test : à confirmer sur de nouvelles données.")
-    note = METHOD_NOTES.get(a.kind)
+        limits.append(T("Performances mesurées sur un échantillon de test : à confirmer sur de nouvelles données."))
+    note = T(METHOD_NOTES[a.kind]) if a.kind in METHOD_NOTES else None
     return AnalysisSection(
-        id=a.id, kind=a.kind, title=r.get("test") or r.get("model") or KIND_LABELS.get(a.kind, a.kind),
+        id=a.id, kind=a.kind, title=r.get("test") or r.get("model") or T(KIND_LABELS.get(a.kind, a.kind)),
         params=a.params or {}, hypotheses=hyp,
         conditions=[c for c in (r.get("conditions") or []) if isinstance(c, str)] + ([note] if note else []),
         tables=result_tables(a.kind, r), figures=figures, decision=r.get("decision") or "",

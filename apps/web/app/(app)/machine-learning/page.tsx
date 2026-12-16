@@ -6,6 +6,7 @@ import ModelsPanel from "@/components/ModelsPanel";
 import PageHeader from "@/components/PageHeader";
 import PlanNotice from "@/components/PlanNotice";
 import Chips from "@/components/Chips";
+import { tr, trf } from "@/lib/i18n";
 
 type Profile = { columns: ColumnProfile[] };
 type CVMetric = { mean: number; std: number };
@@ -69,15 +70,15 @@ export default function MachineLearningPage() {
       });
       setResult(r.result);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Erreur pendant l'entraînement");
+      setError(e instanceof Error ? e.message : tr("Erreur pendant l'entraînement"));
     } finally {
       setBusy(false);
     }
   }
 
   const algorithms = task === "ml_regression"
-    ? [["compare", "Comparer les 3 modèles"], ["linear", "Régression linéaire"], ["random_forest", "Random Forest"], ["decision_tree", "Arbre de décision"]]
-    : [["compare", "Comparer les 3 modèles"], ["logistic", "Régression logistique"], ["random_forest", "Random Forest"], ["decision_tree", "Arbre de décision"]];
+    ? [["compare", tr("Comparer les 3 modèles")], ["linear", tr("Régression linéaire")], ["random_forest", tr("Random Forest")], ["decision_tree", tr("Arbre de décision")]]
+    : [["compare", tr("Comparer les 3 modèles")], ["logistic", tr("Régression logistique")], ["random_forest", tr("Random Forest")], ["decision_tree", tr("Arbre de décision")]];
   const modelResults = result
     ? result.algorithm === "compare" ? result.models ?? [] : [result as ModelResult]
     : [];
@@ -88,60 +89,53 @@ export default function MachineLearningPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon="brain" title="Machine Learning supervisé"
-        lede="Entraînez et comparez des modèles de régression ou de classification sur vos données, puis utilisez le meilleur pour prédire sur un nouveau fichier." />
+      <PageHeader icon="brain" title={tr("Machine Learning supervisé")}
+        lede={tr("Entraînez et comparez des modèles de régression ou de classification sur vos données, puis utilisez le meilleur pour prédire sur un nouveau fichier.")} />
       {mlAllowed === false && (
-        <PlanNotice>Le Machine Learning et les prédictions sont disponibles à partir de l&apos;offre Professional.</PlanNotice>
+        <PlanNotice>{tr("Le Machine Learning et les prédictions sont disponibles à partir de l'offre Professional.")}</PlanNotice>
       )}
       <section className="card grid gap-4 md:grid-cols-2">
-        <label className="text-sm">Projet
-          <select className="input" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-            <option value="">Choisir…</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+        <label className="text-sm">{tr("Projet")}<select className="input" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+            <option value="">{tr("Choisir…")}</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </label>
-        <label className="text-sm">Jeu de données
-          <select className="input" value={datasetId} onChange={(e) => setDatasetId(e.target.value)} disabled={!projectId}>
-            <option value="">Choisir…</option>{datasets.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        <label className="text-sm">{tr("Jeu de données")}<select className="input" value={datasetId} onChange={(e) => setDatasetId(e.target.value)} disabled={!projectId}>
+            <option value="">{tr("Choisir…")}</option>{datasets.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </label>
-        <label className="text-sm">Type de modèle
-          <select className="input" value={task} onChange={(e) => setTask(e.target.value as typeof task)}>
-            <option value="ml_regression">Régression</option>
-            <option value="ml_classification">Classification</option>
+        <label className="text-sm">{tr("Type de modèle")}<select className="input" value={task} onChange={(e) => setTask(e.target.value as typeof task)}>
+            <option value="ml_regression">{tr("Régression")}</option>
+            <option value="ml_classification">{tr("Classification")}</option>
           </select>
         </label>
-        <label className="text-sm">Algorithme
-          <select className="input" value={algorithm} onChange={(e) => setAlgorithm(e.target.value)}>
+        <label className="text-sm">{tr("Algorithme")}<select className="input" value={algorithm} onChange={(e) => setAlgorithm(e.target.value)}>
             {algorithms.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </label>
-        <label className="text-sm">Plis de validation croisée
-          <select className="input" value={cvFolds} onChange={(e) => setCvFolds(Number(e.target.value))}>
-            {[3, 5, 10].map((folds) => <option key={folds} value={folds}>{folds} plis</option>)}
+        <label className="text-sm">{tr("Plis de validation croisée")}<select className="input" value={cvFolds} onChange={(e) => setCvFolds(Number(e.target.value))}>
+            {[3, 5, 10].map((folds) => <option key={folds} value={folds}>{folds}{tr(" plis")}</option>)}
           </select>
         </label>
-        <label className="text-sm">Variable cible
-          <select className="input" value={target} onChange={(e) => setTarget(e.target.value)}>
-            <option value="">Choisir…</option>{columns.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+        <label className="text-sm">{tr("Variable cible")}<select className="input" value={target} onChange={(e) => setTarget(e.target.value)}>
+            <option value="">{tr("Choisir…")}</option>{columns.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
           </select>
         </label>
-        <div className="text-sm md:col-span-2">Variables explicatives
-          <Chips label="Variables explicatives" options={columns.filter((c) => c.name !== target).map((c) => c.name)} value={features} onChange={setFeatures} />
+        <div className="text-sm md:col-span-2">{tr("Variables explicatives")}<Chips label={tr("Variables explicatives")} options={columns.filter((c) => c.name !== target).map((c) => c.name)} value={features} onChange={setFeatures} />
         </div>
         <button className="btn btn-primary rounded-full py-2.5 md:col-span-2" disabled={!datasetId || !target || features.length === 0 || busy || mlAllowed === false}
-                onClick={train}>{busy ? "Entraînement…" : "Entraîner le modèle"}</button>
+                onClick={train}>{busy ? tr("Entraînement…") : tr("Entraîner le modèle")}</button>
       </section>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       {result && (
         <section className="card space-y-4">
-          <h2 className="font-medium">{result.algorithm === "compare" ? "Comparaison des modèles" : `Résultats - ${result.algorithm}`}</h2>
-          <p className="text-sm text-gray-500">{result.n_train} lignes d&apos;entraînement · {result.n_test} lignes de test</p>
-          <p className="text-xs text-gray-500">Les métriques de test utilisent le même jeu tenu à l&apos;écart. La validation croisée est calculée sur les données d&apos;entraînement ; aucun modèle n&apos;est sélectionné automatiquement.</p>
+          <h2 className="font-medium">{result.algorithm === "compare" ? tr("Comparaison des modèles") : trf("Résultats - {0}", result.algorithm)}</h2>
+          <p className="text-sm text-gray-500">{result.n_train} {tr("lignes d'entraînement ·")} {result.n_test} {tr("lignes de test")}</p>
+          <p className="text-xs text-gray-500">{tr("Les métriques de test utilisent le même jeu tenu à l'écart. La validation croisée est calculée sur les données d'entraînement ; aucun modèle n'est sélectionné automatiquement.")}</p>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
               <thead><tr className="border-b text-gray-500">
-                <th className="py-2 pr-4">Modèle</th>
-                {metricNames.map((name) => <th key={`test-${name}`} className="px-2 py-2">Test · {name}</th>)}
+                <th className="py-2 pr-4">{tr("Modèle")}</th>
+                {metricNames.map((name) => <th key={`test-${name}`} className="px-2 py-2">{tr("Test · ")}{name}</th>)}
                 {cvMetricNames.map((name) => <th key={`cv-${name}`} className="px-2 py-2">CV · {name}</th>)}
               </tr></thead>
               <tbody>{modelResults.map((model) => (
@@ -160,7 +154,7 @@ export default function MachineLearningPage() {
           </div>
           {result.algorithm !== "compare" && result.feature_importance && result.feature_importance.length > 0 && (
             <div>
-              <h3 className="mb-2 text-sm font-medium">Importance des variables</h3>
+              <h3 className="mb-2 text-sm font-medium">{tr("Importance des variables")}</h3>
               <div className="space-y-2">
                 {result.feature_importance.slice(0, 15).map((item) => (
                   <div key={item.name} className="grid grid-cols-[180px_1fr] items-center gap-3 text-sm">

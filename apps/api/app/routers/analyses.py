@@ -17,6 +17,7 @@ from ..models import Analysis, Dataset, Project
 from ..plans import limits_for
 from ..quotas import analyses_this_month, check_analysis_allowed
 from ..schemas import AnalysisIn, AnalysisOut
+from datainsight_engine.i18n import T, TF
 
 router = APIRouter(tags=["analyses"])
 log = logging.getLogger("datainsight.analyses")
@@ -33,7 +34,7 @@ def _run(db, user, ds: Dataset, kind: str, raw_params: dict) -> Analysis:
     from ..services import load_dataframe
     org = get_org(db, user)
     if kind not in REGISTRY:
-        raise HTTPException(404, f"Analyse inconnue : {kind}")
+        raise HTTPException(404, TF("Analyse inconnue : {0}", kind))
     check_analysis_allowed(db, org, kind)  # quotas et droits vérifiés côté serveur
     model, fn = REGISTRY[kind]
     try:
@@ -44,10 +45,10 @@ def _run(db, user, ds: Dataset, kind: str, raw_params: dict) -> Analysis:
         df = load_dataframe(ds)
         result = fn(df, params)
     except (AnalysisInputError, TransformError, ValueError, np.linalg.LinAlgError) as e:
-        raise HTTPException(422, f"Calcul impossible : {e}")
+        raise HTTPException(422, TF("Calcul impossible : {0}", e))
     except Exception:
         log.exception("Erreur inattendue pendant l'analyse %s", kind)
-        raise HTTPException(500, "Erreur interne pendant le calcul")
+        raise HTTPException(500, T("Erreur interne pendant le calcul"))
     a = Analysis(organization_id=org.id, project_id=ds.project_id, dataset_id=ds.id, kind=kind,
                  params=params.model_dump(), result=to_jsonable(result),
                  transform_steps_snapshot=ds.transform_steps, engine_version=ENGINE_VERSION, created_by=user.id)
@@ -75,7 +76,7 @@ def auto_analysis(dataset_id: str, user: CurrentUser, db: DB):
     try:
         df = load_dataframe(ds)
     except (TransformError, ValueError) as e:
-        raise HTTPException(422, f"Lecture du fichier impossible : {e}")
+        raise HTTPException(422, TF("Lecture du fichier impossible : {0}", e))
     return A.run(db, user, org, ds, df)
 
 
@@ -98,8 +99,7 @@ def doe_design(body: DesignIn, user: CurrentUser, db: DB):
     from ..plans import limits_for, lowest_plan_for
     org = get_org(db, user)
     if "doe_factorial" not in limits_for(org.plan).kinds:
-        raise HTTPException(403, {"code": "plan_required", "message": f"Les plans d'expériences sont inclus à partir de l'offre "
-                                                                       f"{lowest_plan_for('doe_factorial')}."})
+        raise HTTPException(403, {"code": "plan_required", "message": TF("Les plans d'expériences sont inclus à partir de l'offre {0}.", lowest_plan_for('doe_factorial'))})
     try:
         return doe.full_factorial([f.model_dump() for f in body.factors], body.replicates, body.center_points)
     except AnalysisInputError as e:
@@ -122,11 +122,11 @@ def run_usage_template(dataset_id: str, template_id: str, body: dict, user: Curr
     org = get_org(db, user)
     roles = body.get("roles") if isinstance(body, dict) else None
     if not isinstance(roles, dict):
-        raise HTTPException(422, "Corps attendu : {\"roles\": {...}}")
+        raise HTTPException(422, T("Corps attendu : {\"roles\": {...}}"))
     try:
         df = load_dataframe(ds)
     except (TransformError, ValueError) as e:
-        raise HTTPException(422, f"Lecture du fichier impossible : {e}")
+        raise HTTPException(422, TF("Lecture du fichier impossible : {0}", e))
     return U.run(db, user, org, ds, df, template_id, roles)
 
 
@@ -194,7 +194,7 @@ def activity(user: CurrentUser, db: DB, limit: int = 15):
     rows = db.scalars(select(AuditLog).where(AuditLog.organization_id == user.organization_id,
                                              AuditLog.event.in_(list(ACTIVITY_LABELS)))
                       .order_by(AuditLog.created_at.desc()).limit(min(max(limit, 1), 50))).all()
-    return [{"event": r.event, "label": ACTIVITY_LABELS[r.event], "kind": (r.detail or {}).get("kind"),
+    return [{"event": r.event, "label": T(ACTIVITY_LABELS[r.event]), "kind": (r.detail or {}).get("kind"),
              "format": (r.detail or {}).get("format"), "created_at": r.created_at.isoformat()} for r in rows]
 
 

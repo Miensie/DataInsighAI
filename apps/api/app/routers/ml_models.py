@@ -23,6 +23,7 @@ from sqlalchemy import select
 
 from datainsight_engine import __version__ as ENGINE_VERSION
 from datainsight_engine.hypothesis import AnalysisInputError
+from datainsight_engine.i18n import T, TF
 from datainsight_engine.prediction import dump_model, fit_final, fit_model, load_model, predict
 from datainsight_engine.transforms import TransformError
 
@@ -148,11 +149,11 @@ def _run_job(job_id: str, user_id: str, dataset_id: str, body: TrainIn) -> None:
         update = {"status": "done", "model": model}
     except HTTPException as e:
         db.rollback()
-        detail = e.detail if isinstance(e.detail, str) else (e.detail or {}).get("message", "Entraînement impossible")
+        detail = e.detail if isinstance(e.detail, str) else (e.detail or {}).get("message", T("Entraînement impossible"))
         update = {"status": "error", "error": detail, "code": e.status_code}
     except (AnalysisInputError, TransformError, ValueError, np.linalg.LinAlgError) as e:
         db.rollback()
-        update = {"status": "error", "error": f"Entraînement impossible : {e}", "code": 422}
+        update = {"status": "error", "error": TF("Entraînement impossible : {0}", e), "code": 422}
     except Exception:
         db.rollback()
         log.exception("Erreur inattendue pendant l'entraînement")
@@ -181,7 +182,13 @@ def train_model(dataset_id: str, body: TrainIn, user: CurrentUser, db: DB):
             raise HTTPException(409, "Un modèle est déjà en cours d'entraînement dans cet espace. Patientez quelques instants.")
         job_id = str(uuid.uuid4())
         _JOBS[job_id] = {"org": org.id, "status": "pending", "created": now}
-    threading.Thread(target=_run_job, args=(job_id, user.id, dataset_id, body), daemon=True).start()
+    from datainsight_engine.i18n import lang, using_lang
+    job_lang = lang()
+
+    def run():
+        with using_lang(job_lang):
+            _run_job(job_id, user.id, dataset_id, body)
+    threading.Thread(target=run, daemon=True).start()
     return {"job_id": job_id, "status": "pending"}
 
 
@@ -190,7 +197,7 @@ def model_job(job_id: str, user: CurrentUser):
     with _JOBS_LOCK:
         job = _JOBS.get(job_id)
         if not job or job["org"] != user.organization_id:
-            raise HTTPException(404, "Tâche introuvable (elle a peut-être expiré, ou le serveur a redémarré).")
+            raise HTTPException(404, T("Tâche introuvable (elle a peut-être expiré, ou le serveur a redémarré)."))
         out = {k: v for k, v in job.items() if k in ("status", "model", "error", "code")}
     out["elapsed_seconds"] = round((job.get("finished") or time.time()) - job["created"])
     return out
@@ -237,7 +244,7 @@ def _load_verified(m: TrainedModel):
         data = p.read_bytes()
     if not hmac.compare_digest(_sign(data), m.signature):
         log.error("Signature invalide pour le modèle %s : chargement refusé", m.id)
-        raise HTTPException(409, "Le fichier du modèle a été modifié ou la clé du serveur a changé : ré-entraînez le modèle.")
+        raise HTTPException(409, T("Le fichier du modèle a été modifié ou la clé du serveur a changé : ré-entraînez le modèle."))
     try:
         return load_model(data)
     except Exception:  # ex. mise à jour de scikit-learn incompatible avec un ancien fichier
@@ -252,13 +259,13 @@ def _predict(db, user, model_id: str, dataset_id: str):
     kind = "ml_regression" if m.task == "regression" else "ml_classification"
     if kind not in limits_for(org.plan).kinds:
         raise HTTPException(403, {"code": "feature_not_in_plan",
-                                  "message": f"Les prédictions ne sont pas incluses dans l'offre {org.plan}."})
+                                  "message": TF("Les prédictions ne sont pas incluses dans l'offre {0}.", org.plan)})
     model = _load_verified(m)
     try:
         df = load_dataframe(ds)
         out, info = predict(model, df, m.task, m.features, m.feature_schema)
     except (AnalysisInputError, TransformError, ValueError) as e:
-        raise HTTPException(422, f"Prédiction impossible : {e}")
+        raise HTTPException(422, TF("Prédiction impossible : {0}", e))
     except Exception:
         log.exception("Erreur inattendue pendant la prédiction")
         raise HTTPException(500, "Erreur interne pendant la prédiction")

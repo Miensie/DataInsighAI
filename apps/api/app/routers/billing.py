@@ -19,6 +19,7 @@ from ..deps import DB, CurrentUser, audit, get_org
 from ..models import Organization, Payment, PulseDelivery
 from ..payments import chariow as C
 from .. import reminders
+from datainsight_engine.i18n import T, TF
 
 log = logging.getLogger("datainsight.billing")
 router = APIRouter(prefix="/billing", tags=["billing"])
@@ -31,7 +32,7 @@ def _aware(d: datetime | None) -> datetime | None:
 def _offer(offer_id: str) -> C.Offer:
     o = next((o for o in C.offers() if o.id == offer_id), None)
     if o is None:
-        raise HTTPException(422, "Pass inconnu.")
+        raise HTTPException(422, T("Pass inconnu."))
     return o
 
 
@@ -71,9 +72,9 @@ class CheckoutIn(BaseModel):
 @router.post("/checkout")
 def create_checkout(body: CheckoutIn, request: Request, user: CurrentUser, db: DB):
     if user.role != "owner":
-        raise HTTPException(403, "Seul le propriétaire de l'espace peut acheter un pass.")
+        raise HTTPException(403, T("Seul le propriétaire de l'espace peut acheter un pass."))
     if not C.configured():
-        raise HTTPException(503, "Le paiement en ligne n'est pas configuré.")
+        raise HTTPException(503, T("Le paiement en ligne n'est pas configuré."))
     offer = _offer(body.offer_id)
     org = get_org(db, user)
     pay = Payment(organization_id=org.id, offer_id=offer.id, plan=offer.plan, days=offer.days, created_by=user.id)
@@ -93,21 +94,20 @@ def create_checkout(body: CheckoutIn, request: Request, user: CurrentUser, db: D
     except C.ChariowError as e:
         db.rollback()
         log.warning("Chariow checkout: %s", e)
-        raise HTTPException(502, f"Paiement indisponible : {e}") from e
+        raise HTTPException(502, TF("Paiement indisponible : {0}", e)) from e
     step = data.get("step")
     purchase = data.get("purchase") or {}
     pay.sale_id = purchase.get("id")
     pay.status = purchase.get("status") or step or "initiated"
     if step == "already_purchased":
         db.rollback()
-        raise HTTPException(409, "Chariow indique que ce pass a déjà été acheté avec cet e-mail. "
-                                 "Vérifiez dans Chariow que le rachat (renouvellement) est autorisé pour ce produit.")
+        raise HTTPException(409, T("Chariow indique que ce pass a déjà été acheté avec cet e-mail. Vérifiez dans Chariow que le rachat (renouvellement) est autorisé pour ce produit."))
     audit(db, "billing.checkout_started", user, offer=offer.id)
     db.commit()
     if step == "payment":
         url = (data.get("payment") or {}).get("checkout_url")
         if not url:
-            raise HTTPException(502, "Chariow n'a pas renvoyé de page de paiement.")
+            raise HTTPException(502, T("Chariow n'a pas renvoyé de page de paiement."))
         return {"checkout_url": url, "payment_id": pay.id}
     # « completed » : produit gratuit ou réduction à 100 % ; l'activation passe quand même par la vérification de la vente
     return {"checkout_url": None, "payment_id": pay.id}
@@ -150,7 +150,7 @@ def _apply_sale(db, pay: Payment, sale: dict) -> None:
     offer = next((o for o in C.offers() if o.id == pay.offer_id), None)
     product_id = (sale.get("product") or {}).get("id")
     if offer is None or (product_id and product_id != offer.product_id):
-        raise RuntimeError(f"Vente {pay.sale_id} : produit {product_id!r} inattendu pour le pass {pay.offer_id!r}")
+        raise RuntimeError(TF("Vente {0} : produit {1!r} inattendu pour le pass {2!r}", pay.sale_id, product_id, pay.offer_id))
     org = db.get(Organization, pay.organization_id)
     now = datetime.now(timezone.utc)
     current_end = _aware(org.plan_expires_at)
@@ -175,7 +175,7 @@ def payment_status(payment_id: str, user: CurrentUser, db: DB):
     """Page de retour : relit la vente chez Chariow (le paramètre d'URL n'autorise rien à lui seul)."""
     pay = db.scalar(select(Payment).where(Payment.id == payment_id, Payment.organization_id == user.organization_id))
     if pay is None:
-        raise HTTPException(404, "Paiement introuvable.")
+        raise HTTPException(404, T("Paiement introuvable."))
     if pay.applied_at is None and pay.sale_id:
         try:
             _refresh(db, pay)
@@ -204,9 +204,9 @@ def run_reminders(db: DB, x_cron_secret: str | None = Header(default=None)):
     Envoie les rappels de fin de pass (J-7, J-1, échéance) et repasse en FREE les pass échus."""
     secret = get_settings().cron_secret
     if not secret:
-        raise HTTPException(503, "Tâche planifiée non configurée (CRON_SECRET).")
+        raise HTTPException(503, T("Tâche planifiée non configurée (CRON_SECRET)."))
     if not x_cron_secret or not hmac.compare_digest(x_cron_secret, secret):
-        raise HTTPException(401, "Secret invalide.")
+        raise HTTPException(401, T("Secret invalide."))
     return reminders.run(db)
 
 
@@ -215,15 +215,15 @@ def run_reminders(db: DB, x_cron_secret: str | None = Header(default=None)):
 async def chariow_pulse(request: Request, db: DB):
     s = get_settings()
     if not s.chariow_pulse_secret:
-        raise HTTPException(503, "Pulse Chariow non configuré.")
+        raise HTTPException(503, T("Pulse Chariow non configuré."))
     raw = await request.body()
     if not C.verify_pulse(raw, request.headers.get("x-chariow-signature"), s.chariow_pulse_secret):
-        raise HTTPException(401, "Signature invalide.")
+        raise HTTPException(401, T("Signature invalide."))
     delivery = request.headers.get("x-pulse-delivery-id")
     payload = json.loads(raw)
     event = payload.get("event") or request.headers.get("x-pulse-event") or ""
     if not delivery:
-        raise HTTPException(400, "En-tête x-pulse-delivery-id manquant.")
+        raise HTTPException(400, T("En-tête x-pulse-delivery-id manquant."))
     db.add(PulseDelivery(id=delivery, event=event))
     try:
         db.flush()
@@ -250,5 +250,5 @@ async def chariow_pulse(request: Request, db: DB):
     except Exception:
         db.rollback()
         log.exception("Échec du traitement du Pulse %s", event)
-        raise HTTPException(500, "Erreur de traitement")  # Chariow réessaie (5 tentatives au total)
+        raise HTTPException(500, T("Erreur de traitement"))  # Chariow réessaie (5 tentatives au total)
     return {"received": True}

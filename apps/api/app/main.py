@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import get_settings
 from .db import Base, engine
 from .routers import admin, analyses, replay, shares, assistant, auth, billing, charts, datasets, ml_models, organization, projects, reports, team
+from datainsight_engine.i18n import T, TF
 
 
 @asynccontextmanager
@@ -18,11 +19,27 @@ async def lifespan(app: FastAPI):
     if not provider_status()["configured"]:  # message destiné à l'administrateur (journaux), jamais aux utilisateurs
         import logging
         logging.getLogger("datainsight").warning(
-            "Assistant IA désactivé : définir AI_PROVIDER, AI_MODEL et la clé du fournisseur (ex. GEMINI_API_KEY).")
+            T("Assistant IA désactivé : définir AI_PROVIDER, AI_MODEL et la clé du fournisseur (ex. GEMINI_API_KEY)."))
     yield
 
 
 app = FastAPI(title="DataEasy API", version="0.1.0", lifespan=lifespan)
+
+
+class LangMiddleware:
+    """Langue des textes renvoyés (messages, interprétations, rapports) : en-tête X-Lang envoyé par l'application."""
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http":
+            from datainsight_engine.i18n import set_lang
+            headers = dict(scope.get("headers") or [])
+            set_lang((headers.get(b"x-lang") or b"fr").decode("latin-1"))
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(LangMiddleware)
 _s = get_settings()
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in _s.allowed_origins.split(",") if o.strip()],
                    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])

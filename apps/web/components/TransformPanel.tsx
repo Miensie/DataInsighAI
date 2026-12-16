@@ -3,6 +3,7 @@ import { useState } from "react";
 import Chips from "@/components/Chips";
 import Icon, { type IconName } from "@/components/Icons";
 import { api, post, type ColumnProfile, type Step } from "@/lib/api";
+import { tr, trf } from "@/lib/i18n";
 
 type Field =
   | { key: string; label: string; type: "col" | "numcol" | "multi" | "multinum"; optional?: boolean }
@@ -11,27 +12,27 @@ type Field =
 
 const BIN = ["add", "sub", "mul", "div"];
 const OPS: Record<string, { label: string; icon: IconName; d: string; fields: Field[] }> = {
-  drop_duplicates: { label: "Supprimer les doublons", icon: "copy", d: "Retire les lignes identiques en gardant la première.", fields: [] },
-  drop_missing: { label: "Supprimer les lignes avec valeurs manquantes", icon: "eraser", d: "Retire les lignes où une valeur manque dans les variables choisies.", fields: [{ key: "columns", label: "Variables concernées (vide = toutes)", type: "multi", optional: true }] },
-  fill_missing: { label: "Remplacer les valeurs manquantes", icon: "fill", d: "Complète les cases vides par la moyenne, la médiane, la valeur la plus fréquente ou une valeur fixe.", fields: [
-    { key: "column", label: "Variable", type: "col" },
-    { key: "strategy", label: "Méthode", type: "select", options: [["mean", "Moyenne"], ["median", "Médiane"], ["mode", "Mode"], ["constant", "Valeur constante"]] },
-    { key: "value", label: "Valeur (si constante)", type: "text", optional: true }] },
-  standardize: { label: "Standardiser (centrer-réduire)", icon: "scale", d: "Met les variables sur une même échelle : moyenne 0 et écart-type 1.", fields: [{ key: "columns", label: "Variables numériques", type: "multinum" }] },
-  minmax: { label: "Normaliser (min-max, 0 à 1)", icon: "scale", d: "Ramène chaque variable entre 0 et 1.", fields: [{ key: "columns", label: "Variables numériques", type: "multinum" }] },
-  cast: { label: "Convertir le type", icon: "type", d: "Change le type d'une variable, par exemple du texte vers un nombre ou une date.", fields: [
-    { key: "column", label: "Variable", type: "col" },
-    { key: "to", label: "Nouveau type", type: "select", options: [["numeric", "Numérique"], ["category", "Catégorie"], ["datetime", "Date"]] }] },
-  rename: { label: "Renommer une variable", icon: "pen", d: "Donne un nom plus clair à une variable.", fields: [{ key: "column", label: "Variable", type: "col" }, { key: "new_name", label: "Nouveau nom", type: "text" }] },
-  filter_range: { label: "Filtrer par plage de valeurs", icon: "filter", d: "Garde seulement les lignes dont la valeur est dans la plage indiquée.", fields: [
-    { key: "column", label: "Variable numérique", type: "numcol" },
+  drop_duplicates: { label: tr("Supprimer les doublons"), icon: "copy", d: tr("Retire les lignes identiques en gardant la première."), fields: [] },
+  drop_missing: { label: tr("Supprimer les lignes avec valeurs manquantes"), icon: "eraser", d: tr("Retire les lignes où une valeur manque dans les variables choisies."), fields: [{ key: "columns", label: tr("Variables concernées (vide = toutes)"), type: "multi", optional: true }] },
+  fill_missing: { label: tr("Remplacer les valeurs manquantes"), icon: "fill", d: tr("Complète les cases vides par la moyenne, la médiane, la valeur la plus fréquente ou une valeur fixe."), fields: [
+    { key: "column", label: tr("Variable"), type: "col" },
+    { key: "strategy", label: tr("Méthode"), type: "select", options: [["mean", tr("Moyenne")], ["median", tr("Médiane")], ["mode", tr("Mode")], ["constant", tr("Valeur constante")]] },
+    { key: "value", label: tr("Valeur (si constante)"), type: "text", optional: true }] },
+  standardize: { label: tr("Standardiser (centrer-réduire)"), icon: "scale", d: tr("Met les variables sur une même échelle : moyenne 0 et écart-type 1."), fields: [{ key: "columns", label: tr("Variables numériques"), type: "multinum" }] },
+  minmax: { label: tr("Normaliser (min-max, 0 à 1)"), icon: "scale", d: tr("Ramène chaque variable entre 0 et 1."), fields: [{ key: "columns", label: tr("Variables numériques"), type: "multinum" }] },
+  cast: { label: tr("Convertir le type"), icon: "type", d: tr("Change le type d'une variable, par exemple du texte vers un nombre ou une date."), fields: [
+    { key: "column", label: tr("Variable"), type: "col" },
+    { key: "to", label: tr("Nouveau type"), type: "select", options: [["numeric", tr("Numérique")], ["category", tr("Catégorie")], ["datetime", tr("Date")]] }] },
+  rename: { label: tr("Renommer une variable"), icon: "pen", d: tr("Donne un nom plus clair à une variable."), fields: [{ key: "column", label: tr("Variable"), type: "col" }, { key: "new_name", label: tr("Nouveau nom"), type: "text" }] },
+  filter_range: { label: tr("Filtrer par plage de valeurs"), icon: "filter", d: tr("Garde seulement les lignes dont la valeur est dans la plage indiquée."), fields: [
+    { key: "column", label: tr("Variable numérique"), type: "numcol" },
     { key: "min", label: "Minimum (optionnel)", type: "number", optional: true },
     { key: "max", label: "Maximum (optionnel)", type: "number", optional: true }] },
-  derive: { label: "Créer une variable calculée", icon: "calc", d: "Crée une nouvelle variable à partir d'un calcul sur les autres.", fields: [
-    { key: "name", label: "Nom de la nouvelle variable", type: "text" },
-    { key: "func", label: "Opération", type: "select", options: [["add", "a + b"], ["sub", "a − b"], ["mul", "a × b"], ["div", "a ÷ b"], ["log", "ln(a)"], ["log10", "log10(a)"], ["sqrt", "√a"], ["square", "a²"], ["abs", "|a|"]] },
-    { key: "a", label: "Variable a", type: "numcol" },
-    { key: "b", label: "b : variable ou nombre (pour + − × ÷)", type: "text", optional: true }] },
+  derive: { label: tr("Créer une variable calculée"), icon: "calc", d: tr("Crée une nouvelle variable à partir d'un calcul sur les autres."), fields: [
+    { key: "name", label: tr("Nom de la nouvelle variable"), type: "text" },
+    { key: "func", label: tr("Opération"), type: "select", options: [["add", "a + b"], ["sub", "a − b"], ["mul", "a × b"], ["div", "a ÷ b"], ["log", "ln(a)"], ["log10", "log10(a)"], ["sqrt", "√a"], ["square", "a²"], ["abs", "|a|"]] },
+    { key: "a", label: tr("Variable a"), type: "numcol" },
+    { key: "b", label: tr("b : variable ou nombre (pour + − × ÷)"), type: "text", optional: true }] },
 };
 
 /** Description lisible d'une étape, avec les libellés des champs (ex. « Remplacer les valeurs manquantes : Variable remise ; Méthode Médiane »). */
@@ -71,17 +72,17 @@ export default function TransformPanel({ datasetId, columns, steps, onChange }: 
     for (const f of spec.fields) {
       const v = vals[f.key] ?? (f.type === "select" ? f.options[0][0] : undefined); // valeur affichée par défaut
       const empty = v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
-      if (empty) { if (!("optional" in f && f.optional)) return `Champ requis : ${f.label}`; continue; }
+      if (empty) { if (!("optional" in f && f.optional)) return trf("Champ requis : {0}", f.label); continue; }
       p[f.key] = f.type === "number" ? Number(v) : v;
     }
     if (op === "fill_missing") {
       if (!p.strategy) p.strategy = "mean";
-      if (p.strategy === "constant") { if (p.value === undefined) return "Valeur requise"; p.value = Number.isNaN(Number(p.value)) ? p.value : Number(p.value); } else delete p.value;
+      if (p.strategy === "constant") { if (p.value === undefined) return tr("Valeur requise"); p.value = Number.isNaN(Number(p.value)) ? p.value : Number(p.value); } else delete p.value;
     }
     if (op === "rename") return { op, params: { mapping: { [p.column as string]: p.new_name } } };
     if (op === "derive") {
       if (BIN.includes(p.func as string)) {
-        if (p.b === undefined) return "b est requis pour cette opération";
+        if (p.b === undefined) return tr("b est requis pour cette opération");
         const asNum = Number(p.b);
         p.b = all.includes(p.b as string) ? p.b : Number.isNaN(asNum) ? p.b : asNum;
       } else delete p.b;
@@ -94,13 +95,13 @@ export default function TransformPanel({ datasetId, columns, steps, onChange }: 
     if (typeof s === "string") { setError(s); return; }
     setError(null); setBusy(true);
     try { await post(`/datasets/${datasetId}/transforms`, { steps: [s] }); setVals({}); onChange(); }
-    catch (e) { setError(e instanceof Error ? e.message : "Erreur"); }
+    catch (e) { setError(e instanceof Error ? e.message : tr("Erreur")); }
     finally { setBusy(false); }
   }
   async function undo() {
     setError(null);
     try { await api(`/datasets/${datasetId}/transforms/last`, { method: "DELETE" }); onChange(); }
-    catch (e) { setError(e instanceof Error ? e.message : "Erreur"); }
+    catch (e) { setError(e instanceof Error ? e.message : tr("Erreur")); }
   }
 
   return (
@@ -109,12 +110,12 @@ export default function TransformPanel({ datasetId, columns, steps, onChange }: 
         <div className="flex items-center gap-3">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-signal/10 text-signal"><Icon name="wand" className="h-5 w-5" /></span>
           <div>
-            <h2 className="font-bold text-night">Préparation des données</h2>
-            <p className="text-sm text-gray-500">Le fichier d&apos;origine n&apos;est jamais modifié : chaque étape est enregistrée et peut être annulée.</p>
+            <h2 className="font-bold text-night">{tr("Préparation des données")}</h2>
+            <p className="text-sm text-gray-500">{tr("Le fichier d'origine n'est jamais modifié : chaque étape est enregistrée et peut être annulée.")}</p>
           </div>
         </div>
         {steps.length > 0 && (
-          <button type="button" className="btn btn-ghost rounded-full" onClick={undo}><Icon name="undo" className="h-4 w-4" />Annuler la dernière étape</button>
+          <button type="button" className="btn btn-ghost rounded-full" onClick={undo}><Icon name="undo" className="h-4 w-4" />{tr("Annuler la dernière étape")}</button>
         )}
       </div>
 
@@ -130,8 +131,8 @@ export default function TransformPanel({ datasetId, columns, steps, onChange }: 
       )}
 
       <div>
-        <p className="mb-2 text-sm font-semibold text-gray-700">Ajouter une étape</p>
-        <div role="radiogroup" aria-label="Type d'étape" className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
+        <p className="mb-2 text-sm font-semibold text-gray-700">{tr("Ajouter une étape")}</p>
+        <div role="radiogroup" aria-label={tr("Type d'étape")} className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
           {Object.entries(OPS).map(([k, v]) => {
             const on = k === op;
             return (
@@ -154,7 +155,7 @@ export default function TransformPanel({ datasetId, columns, steps, onChange }: 
                 <span className="mb-1.5 block font-medium text-gray-700" id={`f-${f.key}`}>{f.label}</span>
                 {(f.type === "col" || f.type === "numcol") && (
                   <select aria-labelledby={`f-${f.key}`} className="input rounded-xl" value={get(f.key)} onChange={(e) => set(f.key, e.target.value)}>
-                    <option value="" disabled>Choisir…</option>
+                    <option value="" disabled>{tr("Choisir…")}</option>
                     {(f.type === "col" ? all : numeric).map((c) => <option key={c}>{c}</option>)}
                   </select>)}
                 {(f.type === "multi" || f.type === "multinum") && (
@@ -171,7 +172,7 @@ export default function TransformPanel({ datasetId, columns, steps, onChange }: 
         )}
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <button type="button" className="btn btn-primary rounded-full px-5" onClick={add} disabled={busy}>
-            <Icon name="check" className="h-4 w-4" />{busy ? "Application…" : "Appliquer l'étape"}
+            <Icon name="check" className="h-4 w-4" />{busy ? tr("Application…") : tr("Appliquer l'étape")}
           </button>
           {error && <p role="alert" className="text-sm text-alerte">{error}</p>}
         </div>

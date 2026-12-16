@@ -15,6 +15,7 @@ from ..plans import limits_for
 from ..reports.doc import DatasetSection, ReportDoc, Table, analysis_section
 from ..reports.render import RENDERERS
 from ..storage import get_storage
+from datainsight_engine.i18n import T, TF
 
 router = APIRouter(tags=["reports"])
 
@@ -63,8 +64,8 @@ def build_doc(db, user, org, project: Project, analyses: list[Analysis], body: R
         ds_sections.append(DatasetSection(
             ds.name, ds.original_filename, int(df.shape[0]), int(df.shape[1]),
             [_describe_step(s) for s in ds.transform_steps or []],
-            Table(["Variable", "Type", "Manquants (%)", "Valeurs uniques"],
-                  [[c["name"], c["kind"], c["pct_missing"], c["n_unique"]] for c in prof["columns"]], "Variables")))
+            Table([T("Variable"), T("Type"), "Manquants (%)", T("Valeurs uniques")],
+                  [[c["name"], c["kind"], c["pct_missing"], c["n_unique"]] for c in prof["columns"]], T("Variables"))))
     sections = []
     for a in analyses:
         df = frames.get(a.dataset_id)
@@ -72,10 +73,10 @@ def build_doc(db, user, org, project: Project, analyses: list[Analysis], body: R
         # on n'affiche pas de graphique construit à partir des données (seuls ceux issus du résultat restent).
         same_state = (a.transform_steps_snapshot or []) == (db.get(Dataset, a.dataset_id).transform_steps or [])
         sections.append(analysis_section(a, figures_for(a.kind, a.params or {}, a.result or {}, df if same_state else None)))
-    limits = ["Les résultats dépendent de la qualité et de la représentativité des données importées.",
-              "Les p-values ne mesurent pas l'importance pratique d'un effet : se référer aux tailles d'effet."]
+    limits = [T("Les résultats dépendent de la qualité et de la représentativité des données importées."),
+              T("Les p-values ne mesurent pas l'importance pratique d'un effet : se référer aux tailles d'effet.")]
     if len(analyses) > 1:
-        limits.append(f"{len(analyses)} analyses sont présentées : multiplier les tests augmente le risque de faux positifs.")
+        limits.append(TF("{0} analyses sont présentées : multiplier les tests augmente le risque de faux positifs.", len(analyses)))
     return ReportDoc(title=body.title, organization=org.name, project=project.name,
                      author=user.full_name or user.email, date=datetime.now(timezone.utc), objective=body.objective,
                      conclusion=body.conclusion, datasets=ds_sections, analyses=sections, logo_png=load_logo(org),
@@ -86,12 +87,12 @@ def make_report(db, user, org, project: Project, body: ReportIn) -> Report:
     """Génère, stocke et enregistre un rapport (utilisé aussi pour refaire un rapport sur le fichier suivant)."""
     if not limits_for(org.plan).can_export_reports:
         raise HTTPException(403, {"code": "feature_not_in_plan",
-                                  "message": f"L'export de rapports n'est pas inclus dans l'offre {org.plan}."})
+                                  "message": TF("L'export de rapports n'est pas inclus dans l'offre {0}.", org.plan)})
     ids = list(dict.fromkeys(body.analysis_ids))
     found = {a.id: a for a in db.scalars(select(Analysis).where(
         Analysis.id.in_(ids), Analysis.project_id == project.id, Analysis.organization_id == org.id))}
     if len(found) != len(ids):
-        raise HTTPException(404, "Une ou plusieurs analyses sont introuvables dans ce projet.")
+        raise HTTPException(404, T("Une ou plusieurs analyses sont introuvables dans ce projet."))
     analyses = [found[i] for i in ids]
     doc = build_doc(db, user, org, project, analyses, body)
     render, _ = RENDERERS[body.format]

@@ -5,11 +5,12 @@ import {
   Scatter, ScatterChart, Tooltip, XAxis, YAxis,
 } from "recharts";
 import type { ChartKind } from "@/lib/api";
+import { tr, trf, nf } from "@/lib/i18n";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const PALETTE = ["#2f6bff", "#0b1f4b", "#0e9f7a", "#c98200", "#8a5cf6", "#d23f4e", "#06a1c4", "#9aa6bc"];
 export type ChartOptions = { legend: boolean; xLabel: string; yLabel: string };
-const num = (v: number | null | undefined, d = 4) => (v == null ? "-" : Number(v.toPrecision(d)).toLocaleString("fr-FR", { maximumFractionDigits: 12, useGrouping: false }));
+const num = (v: number | null | undefined, d = 4) => (v == null ? "-" : Number(v.toPrecision(d)).toLocaleString(nf(), { maximumFractionDigits: 12, useGrouping: false }));
 
 function Histogram({ d }: { d: any }) {
   const data = d.bins.map((b: any) => ({ label: `${num(b.start, 3)} – ${num(b.end, 3)}`, Effectif: b.count }));
@@ -43,7 +44,7 @@ function Categories({ d }: { d: any }) {
 
 function Scatterplot({ d, o }: { d: any; o: ChartOptions }) {
   const groups: Record<string, any[]> = {};
-  for (const p of d.points) (groups[p.group ?? "Observations"] ??= []).push(p);
+  for (const p of d.points) (groups[p.group ?? tr("Observations")] ??= []).push(p);
   return (
     <ResponsiveContainer width="100%" height="100%">
       <ScatterChart margin={{ left: 8, bottom: 16 }}>
@@ -70,7 +71,7 @@ function Boxplot({ d }: { d: any }) {
   const step = (W - m.l - m.r) / d.boxes.length, bw = Math.min(60, step * 0.5);
   const ticks = Array.from({ length: 5 }, (_, i) => lo + ((hi - lo) * i) / 4);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Boîtes à moustaches de ${d.value}`} className="h-full w-full">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={trf("Boîtes à moustaches de {0}", d.value)} className="h-full w-full">
       <rect width={W} height={H} fill="white" />
       {ticks.map((t) => (
         <g key={t}>
@@ -105,7 +106,7 @@ function Heatmap({ d }: { d: any }) {
   };
   return (
     <div className="h-full overflow-auto">
-      <table className="border-collapse text-xs" aria-label={`Matrice de corrélation (${d.method})`}>
+      <table className="border-collapse text-xs" aria-label={trf("Matrice de corrélation ({0})", d.method)}>
         <thead><tr><th />{d.columns.map((c: string) => <th key={c} className="px-2 pb-1 font-medium">{c}</th>)}</tr></thead>
         <tbody>
           {d.columns.map((r: string, i: number) => (
@@ -124,12 +125,12 @@ function Heatmap({ d }: { d: any }) {
 
 function PieView({ d, o }: { d: any; o: ChartOptions }) {
   const data = d.categories.map((c: any) => ({ name: c.label, value: c.count }));
-  if (d.other_count) data.push({ name: "Autres", value: d.other_count });
+  if (d.other_count) data.push({ name: tr("Autres"), value: d.other_count });
   return (
     <ResponsiveContainer width="100%" height="100%">
       <PieChart>
         <Pie data={data} dataKey="value" nameKey="name" innerRadius="45%" outerRadius="80%" paddingAngle={1} isAnimationActive={false}
-             label={({ percent }: any) => `${(percent * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %`}>
+             label={({ percent }: any) => `${(percent * 100).toLocaleString(nf(), { maximumFractionDigits: 1 })} %`}>
           {data.map((_: any, i: number) => <Cell key={i} fill={PALETTE[i % PALETTE.length]} />)}
         </Pie>
         <Tooltip />
@@ -159,14 +160,14 @@ function ViolinView({ d }: { d: any }) {
   const W = 640, H = 320, m = { l: 56, r: 16, t: 16, b: 40 };
   const vs = d.violins.filter((v: any) => v.density.length);
   const ys: number[] = vs.flatMap((v: any) => v.density.map((p: any) => p.y));
-  if (!ys.length) return <p className="text-sm text-gray-500">Densité non estimable pour ces données.</p>;
+  if (!ys.length) return <p className="text-sm text-gray-500">{tr("Densité non estimable pour ces données.")}</p>;
   const lo = Math.min(...ys), hi = Math.max(...ys);
   const maxD = Math.max(...vs.flatMap((v: any) => v.density.map((p: any) => p.d)));
   const y = (v: number) => m.t + (1 - (v - lo) / (hi - lo)) * (H - m.t - m.b);
   const step = (W - m.l - m.r) / d.violins.length, half = step * 0.4;
   const ticks = Array.from({ length: 5 }, (_, i) => lo + ((hi - lo) * i) / 4);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Diagrammes en violon de ${d.value}`} className="h-full w-full">
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={trf("Diagrammes en violon de {0}", d.value)} className="h-full w-full">
       <rect width={W} height={H} fill="white" />
       {ticks.map((t) => (
         <g key={t}><line x1={m.l} x2={W - m.r} y1={y(t)} y2={y(t)} stroke="#dfe5ef" />
@@ -174,7 +175,7 @@ function ViolinView({ d }: { d: any }) {
       ))}
       {d.violins.map((v: any, i: number) => {
         const cx = m.l + step * (i + 0.5), c = PALETTE[i % PALETTE.length];
-        if (!v.density.length) return <text key={v.label} x={cx} y={H / 2} textAnchor="middle" fontSize="11" fill="#6b778d">n insuffisant</text>;
+        if (!v.density.length) return <text key={v.label} x={cx} y={H / 2} textAnchor="middle" fontSize="11" fill="#6b778d">{tr("n insuffisant")}</text>;
         const right = v.density.map((p: any) => `${cx + (p.d / maxD) * half},${y(p.y)}`);
         const left = [...v.density].reverse().map((p: any) => `${cx - (p.d / maxD) * half},${y(p.y)}`);
         return (
@@ -192,8 +193,8 @@ function ViolinView({ d }: { d: any }) {
 
 function PCAView({ d, o }: { d: any; o: ChartOptions }) {
   const groups: Record<string, any[]> = {};
-  for (const p of d.scores) (groups[p.group ?? "Observations"] ??= []).push({ x: p.pc1, y: p.pc2 });
-  const pct = (i: number) => (d.explained_variance_ratio[i] * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 });
+  for (const p of d.scores) (groups[p.group ?? tr("Observations")] ??= []).push({ x: p.pc1, y: p.pc2 });
+  const pct = (i: number) => (d.explained_variance_ratio[i] * 100).toLocaleString(nf(), { maximumFractionDigits: 1 });
   return (
     <ResponsiveContainer width="100%" height="100%">
       <ScatterChart margin={{ left: 8, bottom: 16 }}>
@@ -270,19 +271,19 @@ export default function ChartView({ kind, data, title, options = DEFAULT_OPTIONS
         {kind === "heatmap" && <Heatmap d={data} />}
       </div>
       <p className="mt-2 text-xs text-gray-500">
-        {kind === "scatter" && `${data.n_shown} points affichés sur ${data.n_total}${data.pearson_r != null ? ` · r de Pearson = ${data.pearson_r.toFixed(3).replace(".", ",")} (corrélation ≠ causalité)` : ""}`}
-        {kind === "histogram" && `n = ${data.n} · moyenne ${num(data.mean)} · médiane ${num(data.median)}`}
-        {kind === "boxplot" && "Moustaches = valeurs dans 1,5 × IQR ; cercle plein = valeurs aberrantes ; cercle blanc = moyenne."}
-        {kind === "line" && `${data.n_total} observations${data.aggregated_mean ? " · moyenne de y pour chaque valeur de x" : ""}${data.points.length > 20 ? " · faites glisser la barre du bas pour zoomer" : ""}`}
-        {kind === "violin" && "Densité par noyau gaussien (règle de Scott) ; barre = quartiles, point blanc = médiane."}
-        {kind === "pca" && `ACP sur ${data.columns.length} variables centrées-réduites · n = ${data.n}${data.n_dropped ? ` (${data.n_dropped} lignes incomplètes exclues)` : ""} · variance expliquée CP1 + CP2 = ${((data.explained_variance_ratio[0] + data.explained_variance_ratio[1]) * 100).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} %`}
-        {kind === "pie" && `${data.n} observation(s)${data.other_count ? " · « Autres » regroupe les modalités non affichées" : ""}`}
-        {kind === "bar" && `${data.n_categories} modalité(s)${data.other_count ? ` · ${data.other_count} observation(s) dans les modalités non affichées` : ""}${data.n_missing ? ` · ${data.n_missing} manquant(s)` : ""}`}
+        {kind === "scatter" && trf("{0} points affichés sur {1}{2}", data.n_shown, data.n_total, data.pearson_r != null ? trf(" · r de Pearson = {0} (corrélation ≠ causalité)", data.pearson_r.toLocaleString(nf(), { maximumFractionDigits: 3 })) : "")}
+        {kind === "histogram" && trf("n = {0} · moyenne {1} · médiane {2}", data.n, num(data.mean), num(data.median))}
+        {kind === "boxplot" && tr("Moustaches = valeurs dans 1,5 × IQR ; cercle plein = valeurs aberrantes ; cercle blanc = moyenne.")}
+        {kind === "line" && `${data.n_total} observations${data.aggregated_mean ? tr(" · moyenne de y pour chaque valeur de x") : ""}${data.points.length > 20 ? tr(" · faites glisser la barre du bas pour zoomer") : ""}`}
+        {kind === "violin" && tr("Densité par noyau gaussien (règle de Scott) ; barre = quartiles, point blanc = médiane.")}
+        {kind === "pca" && trf("ACP sur {0} variables centrées-réduites · n = {1}{2} · variance expliquée CP1 + CP2 = {3} %", data.columns.length, data.n, data.n_dropped ? trf(" ({0} lignes incomplètes exclues)", data.n_dropped) : "", ((data.explained_variance_ratio[0] + data.explained_variance_ratio[1]) * 100).toLocaleString(nf(), { maximumFractionDigits: 1 }))}
+        {kind === "pie" && `${trf("{0} observation(s)", data.n)}${data.other_count ? tr(" · « Autres » regroupe les modalités non affichées") : ""}`}
+        {kind === "bar" && trf("{0} modalité(s){1}{2}", data.n_categories, data.other_count ? trf(" · {0} observation(s) dans les modalités non affichées", data.other_count) : "", data.n_missing ? ` · ${data.n_missing} manquant(s)` : "")}
       </p>
       {kind === "pca" && (
         <table className="mt-3 text-xs">
-          <caption className="mb-1 text-left text-gray-500">Corrélations variables–composantes</caption>
-          <thead><tr><th className="pr-4 text-left font-medium">Variable</th><th className="pr-4 text-right font-medium">CP1</th><th className="text-right font-medium">CP2</th></tr></thead>
+          <caption className="mb-1 text-left text-gray-500">{tr("Corrélations variables–composantes")}</caption>
+          <thead><tr><th className="pr-4 text-left font-medium">{tr("Variable")}</th><th className="pr-4 text-right font-medium">CP1</th><th className="text-right font-medium">CP2</th></tr></thead>
           <tbody>{data.loadings.map((l: any) => (
             <tr key={l.variable}><td className="pr-4">{l.variable}</td><td className="pr-4 text-right">{num(l.pc1, 3)}</td><td className="text-right">{num(l.pc2, 3)}</td></tr>
           ))}</tbody>

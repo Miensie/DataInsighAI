@@ -20,6 +20,7 @@ from ..deps import DB, CurrentUser, audit, get_owned
 from ..models import Analysis, Dataset, Organization, Project, Report, ShareLink
 from ..reports.render import RENDERERS
 from ..storage import get_storage
+from datainsight_engine.i18n import T, TF
 
 router = APIRouter(tags=["shares"])
 
@@ -96,10 +97,10 @@ GONE = "Ce lien de partage n'existe pas, a expiré ou a été désactivé par so
 def _resolve(db, token: str):
     s = db.scalar(select(ShareLink).where(ShareLink.token == token)) if 20 <= len(token) <= 64 else None
     if not s or s.revoked or (s.expires_at and _aware(s.expires_at) <= _now()):
-        raise HTTPException(404, GONE)
+        raise HTTPException(404, T(GONE))
     target = db.get(TARGETS[s.target_type], s.target_id)
     if not target or target.organization_id != s.organization_id:
-        raise HTTPException(404, GONE)
+        raise HTTPException(404, T(GONE))
     return s, target
 
 
@@ -126,13 +127,13 @@ def public_share(token: str, db: DB):
 def public_share_file(token: str, db: DB, download: bool = False):
     s, r = _resolve(db, token)
     if s.target_type != "report":
-        raise HTTPException(404, GONE)
+        raise HTTPException(404, T(GONE))
     with tempfile.TemporaryDirectory() as d:
         p = Path(d) / "r"
         try:
             get_storage().fetch(r.storage_key, p)
         except FileNotFoundError:
-            raise HTTPException(404, GONE)
+            raise HTTPException(404, T(GONE))
         data = p.read_bytes()
     safe = "".join(ch if ch.isalnum() or ch in " -_" else "_" for ch in r.title).strip() or "rapport"
     inline = r.format == "pdf" and not download

@@ -12,6 +12,7 @@ from ..deps import DB, CurrentUser, audit, get_org
 from ..models import User
 from ..storage import get_storage
 from .reports import load_logo
+from datainsight_engine.i18n import T, TF
 
 router = APIRouter(prefix="/organization", tags=["organization"])
 MAX_LOGO = 512 * 1024
@@ -19,7 +20,7 @@ MAX_LOGO = 512 * 1024
 
 def _owner(user):
     if user.role != "owner":
-        raise HTTPException(403, "Seul le propriétaire de l'espace peut modifier ces paramètres.")
+        raise HTTPException(403, T("Seul le propriétaire de l'espace peut modifier ces paramètres."))
 
 
 @router.get("")
@@ -50,16 +51,16 @@ def upload_logo(file: UploadFile, user: CurrentUser, db: DB):
     _owner(user)
     data = file.file.read(MAX_LOGO + 1)
     if len(data) > MAX_LOGO:
-        raise HTTPException(413, "Logo trop volumineux (512 Ko maximum).")
+        raise HTTPException(413, T("Logo trop volumineux (512 Ko maximum)."))
     from PIL import Image, UnidentifiedImageError
     try:
         img = Image.open(io.BytesIO(data))
         fmt = img.format
         img.verify()
     except (UnidentifiedImageError, OSError):
-        raise HTTPException(422, "Fichier image invalide.")
+        raise HTTPException(422, T("Fichier image invalide."))
     if fmt not in ("PNG", "JPEG"):
-        raise HTTPException(422, "Formats acceptés : PNG ou JPEG.")
+        raise HTTPException(422, T("Formats acceptés : PNG ou JPEG."))
     org = get_org(db, user)
     key = f"{org.id}/branding/logo"
     with tempfile.TemporaryDirectory() as d:
@@ -76,7 +77,7 @@ def upload_logo(file: UploadFile, user: CurrentUser, db: DB):
 def get_logo(user: CurrentUser, db: DB):
     data = load_logo(get_org(db, user))
     if not data:
-        raise HTTPException(404, "Aucun logo")
+        raise HTTPException(404, T("Aucun logo"))
     return Response(data, media_type="image/png" if data[:4] == b"\x89PNG" else "image/jpeg")
 
 

@@ -19,6 +19,7 @@ import numpy as np
 import pandas as pd
 
 from .hypothesis import AnalysisInputError
+from datainsight_engine.i18n import T, TF
 
 FREQS = {"D": ("D", "journalière", 7), "W": ("W-MON", "hebdomadaire", 52), "M": ("MS", "mensuelle", 12),
          "Q": ("QS", "trimestrielle", 4), "Y": ("YS", "annuelle", None)}
@@ -58,7 +59,7 @@ def detect_date_columns(df: pd.DataFrame, min_share: float = 0.9) -> list[str]:
 def _infer_freq(dates: pd.Series) -> str:
     gaps = dates.drop_duplicates().sort_values().diff().dropna().dt.days
     if gaps.empty:
-        raise AnalysisInputError("Une seule date distincte : impossible de construire une série.")
+        raise AnalysisInputError(T("Une seule date distincte : impossible de construire une série."))
     g = float(gaps.median())
     return "D" if g <= 1.5 else "W" if g <= 10 else "M" if g <= 45 else "Q" if g <= 120 else "Y"
 
@@ -68,27 +69,27 @@ def build_series(df: pd.DataFrame, date: str, value: str, freq: str = "auto",
     """Série régulière (une valeur par période). Les périodes sans donnée sont interpolées et signalées."""
     for c in (date, value):
         if c not in df.columns:
-            raise AnalysisInputError(f"Colonne introuvable : {c}")
+            raise AnalysisInputError(TF("Colonne introuvable : {0}", c))
     if not pd.api.types.is_numeric_dtype(df[value]):
-        raise AnalysisInputError(f"« {value} » doit contenir des nombres.")
+        raise AnalysisInputError(TF("« {0} » doit contenir des nombres.", value))
     d = parse_dates(df[date])
     data = pd.DataFrame({"d": d, "v": df[value]}).dropna()
     notes: list[str] = []
     dropped = len(df) - len(data)
     if dropped:
-        notes.append(f"{dropped} ligne(s) ignorée(s) (date illisible ou valeur manquante).")
+        notes.append(TF("{0} ligne(s) ignorée(s) (date illisible ou valeur manquante).", dropped))
     if data.empty:
-        raise AnalysisInputError("Aucune ligne avec une date et une valeur lisibles.")
+        raise AnalysisInputError(T("Aucune ligne avec une date et une valeur lisibles."))
     f = _infer_freq(data["d"]) if freq == "auto" else freq
     if f not in FREQS:
-        raise AnalysisInputError(f"Fréquence inconnue : {freq}")
+        raise AnalysisInputError(TF("Fréquence inconnue : {0}", freq))
     alias = FREQS[f][0]
     grouped = data.set_index("d")["v"].resample(alias)
     y = grouped.sum(min_count=1) if aggregation == "sum" else grouped.mean()
     missing = int(y.isna().sum())
     if missing:
         y = y.interpolate(limit_direction="both")
-        notes.append(f"{missing} période(s) sans donnée complétée(s) par interpolation.")
+        notes.append(TF("{0} période(s) sans donnée complétée(s) par interpolation.", missing))
     return y.astype(float), f, notes
 
 
@@ -106,8 +107,8 @@ def _candidates(n: int, season: int | None) -> list[tuple[str | None, bool, int 
 
 
 def _describe(trend: str | None, damped: bool, season: int | None) -> str:
-    t = "sans tendance" if trend is None else "tendance amortie" if damped else "tendance linéaire"
-    return t + (f" et saisonnalité de {season} périodes" if season else ", sans saisonnalité")
+    t = T("sans tendance") if trend is None else T("tendance amortie") if damped else T("tendance linéaire")
+    return t + (TF(" et saisonnalité de {0} périodes", season) if season else T(", sans saisonnalité"))
 
 
 def _iso(ts: pd.Timestamp) -> str:
@@ -119,10 +120,11 @@ def forecast(df: pd.DataFrame, date: str, value: str, horizon: int = 12, freq: s
     y, f, notes = build_series(df, date, value, freq, aggregation)
     n = len(y)
     if n < MIN_PERIODS:
-        raise AnalysisInputError(f"Série trop courte : {n} période(s), il en faut au moins {MIN_PERIODS}.")
+        raise AnalysisInputError(TF("Série trop courte : {0} période(s), il en faut au moins {1}.", n, MIN_PERIODS))
     alias, label, season = FREQS[f]
+    label = T(label)
     if horizon > n:
-        notes.append(f"Horizon ramené de {horizon} à {n} périodes : on ne prévoit pas plus loin que la durée observée.")
+        notes.append(TF("Horizon ramené de {0} à {1} périodes : on ne prévoit pas plus loin que la durée observée.", horizon, n))
         horizon = n
 
     fits = []
@@ -134,7 +136,7 @@ def forecast(df: pd.DataFrame, date: str, value: str, horizon: int = 12, freq: s
         except Exception:  # certaines combinaisons ne convergent pas sur des séries courtes
             continue
     if not fits:
-        raise AnalysisInputError("Aucun modèle de prévision n'a pu être ajusté sur cette série.")
+        raise AnalysisInputError(T("Aucun modèle de prévision n'a pu être ajusté sur cette série."))
     fits.sort(key=lambda t: t[0])
     _, trend, damped, s, best = fits[0]
 
@@ -142,9 +144,9 @@ def forecast(df: pd.DataFrame, date: str, value: str, horizon: int = 12, freq: s
     nonneg = bool((y >= 0).all())
     if nonneg and (frame["pi_lower"] < 0).any():
         frame["pi_lower"] = frame["pi_lower"].clip(lower=0)
-        notes.append("Bornes basses négatives ramenées à 0 (la série ne contient pas de valeurs négatives).")
+        notes.append(T("Bornes basses négatives ramenées à 0 (la série ne contient pas de valeurs négatives)."))
     if not s and season and n < 2 * season + 2:
-        notes.append(f"Saisonnalité non recherchée : il faut au moins deux cycles complets ({2 * season} périodes).")
+        notes.append(TF("Saisonnalité non recherchée : il faut au moins deux cycles complets ({0} périodes).", 2 * season))
 
     # Contrôle sur le passé
     backtest = None
@@ -166,17 +168,16 @@ def forecast(df: pd.DataFrame, date: str, value: str, horizon: int = 12, freq: s
     recent = float(y.iloc[-horizon:].mean())
     future = float(frame["mean"].mean())
     change = float(100 * (future / recent - 1)) if recent != 0 else None
-    agg_word = "somme" if aggregation == "sum" else "moyenne"
-    interp = (f"Prévision {label} de « {value} » ({agg_word} par période) sur {horizon} période(s) : "
-              f"moyenne prévue {future:.4g}, contre {recent:.4g} sur les {horizon} dernières périodes"
+    agg_word = T("somme") if aggregation == "sum" else T("moyenne")
+    interp = (TF("Prévision {0} de « {1} » ({2} par période) sur {3} période(s) : moyenne prévue {4:.4g}, contre {5:.4g} sur les {6} dernières périodes", label, value, agg_word, horizon, future, recent, horizon)
               + (f" ({change:+.1f} %)." if change is not None else ".")
-              + f" Modèle retenu : {_describe(trend, damped, s)} (critère AICc).")
+              + TF(" Modèle retenu : {0} (critère AICc).", _describe(trend, damped, s)))
     if backtest and backtest["improvement_percent"] is not None:
         if backtest["improvement_percent"] <= 0:
-            notes.append("Sur le passé récent, ce modèle ne fait pas mieux qu'une prévision naïve : prudence.")
+            notes.append(T("Sur le passé récent, ce modèle ne fait pas mieux qu'une prévision naïve : prudence."))
 
     return {
-        "method": "Lissage exponentiel (ETS)", "model": _describe(trend, damped, s),
+        "method": T("Lissage exponentiel (ETS)"), "model": _describe(trend, damped, s),
         "date": date, "value": value, "frequency": f, "frequency_label": label, "aggregation": aggregation,
         "n_periods": n, "horizon": horizon, "confidence": confidence, "season_length": s,
         "history": [{"date": _iso(i), "value": float(v)} for i, v in y.items()],

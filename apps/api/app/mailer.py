@@ -10,6 +10,7 @@ import logging
 import httpx
 
 from .config import get_settings
+from datainsight_engine.i18n import T, TF
 
 log = logging.getLogger("datainsight.mail")
 
@@ -44,7 +45,7 @@ def send(to: str, subject: str, text: str, html: str | None = None, idempotency_
         with httpx.Client(timeout=20, transport=transport_factory()) as c:
             r = c.post(f"{s.resend_api_base.rstrip('/')}/emails", json=body, headers=headers)
     except httpx.HTTPError as e:
-        raise MailError(f"Resend injoignable : {e}") from e
+        raise MailError(TF("Resend injoignable : {0}", e)) from e
     if r.status_code >= 400:
-        raise MailError(f"Resend a refusé l'envoi ({r.status_code}) : {r.text[:300]}")
+        raise MailError(TF("Resend a refusé l'envoi ({0}) : {1}", r.status_code, r.text[:300]))
     return True

@@ -3,9 +3,11 @@ export class ApiError extends Error {
     super(
       typeof detail === "string" ? detail
       : Array.isArray(detail) ? detail.map((e: { loc?: unknown[]; msg?: string }) => `${(e.loc ?? []).slice(1).join(".")} : ${e.msg}`).join(" ; ")
-      : (detail as { message?: string })?.message ?? `Erreur ${status}`);
+      : (detail as { message?: string })?.message ?? `${currentLocale() === "en" ? "Error" : "Erreur"} ${status}`);
   }
 }
+
+import { currentLocale } from "@/lib/i18n";
 
 const HEADERS = { "X-Requested-With": "DataInsight" }; // défense CSRF côté serveur
 
@@ -14,7 +16,7 @@ async function raw(path: string, init: RequestInit = {}) {
   return fetch(`/api${path}`, {
     ...init,
     credentials: "same-origin",
-    headers: { ...HEADERS, ...(isForm || !init.body ? {} : { "Content-Type": "application/json" }), ...init.headers },
+    headers: { ...HEADERS, "X-Lang": currentLocale(), ...(isForm || !init.body ? {} : { "Content-Type": "application/json" }), ...init.headers },
   });
 }
 
@@ -26,14 +28,14 @@ export async function api<T = unknown>(path: string, init: RequestInit = {}): Pr
   }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, data?.detail ?? "Erreur inconnue");
+  if (!res.ok) throw new ApiError(res.status, data?.detail ?? (currentLocale() === "en" ? "Unknown error" : "Erreur inconnue"));
   return data as T;
 }
 
 export const post = <T,>(path: string, body?: unknown) =>
   api<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
 
-export type User = { id: string; email: string; full_name: string; role: string; is_admin?: boolean; email_verified?: boolean };
+export type User = { id: string; email: string; full_name: string; role: string; is_admin?: boolean; email_verified?: boolean; locale?: "fr" | "en" };
 export type Project = { id: string; name: string; description: string; created_at: string };
 export type Dataset = { id: string; project_id: string; name: string; original_filename: string; n_rows: number; n_cols: number; size_bytes: number; transform_steps: unknown[] };
 export type ColumnProfile = {

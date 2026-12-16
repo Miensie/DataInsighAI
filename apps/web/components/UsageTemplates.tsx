@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api, post, type ColumnProfile } from "@/lib/api";
 import { FindingsView, type AutoResult } from "@/components/AutoAnalysis";
 import Icon, { type IconName } from "@/components/Icons";
+import { tr, trf } from "@/lib/i18n";
 
 type Role = { key: string; label: string; kind: "numeric" | "category" | "date" | "number"; required: boolean; multiple: boolean };
 type Template = { id: string; title: string; description: string; roles: Role[] };
@@ -43,7 +44,7 @@ export default function UsageTemplates({ datasetId, columns, onDone }: {
     try {
       setRes(await post<AutoResult>(`/datasets/${datasetId}/usage-templates/${tpl.id}`, { roles }));
       onDone?.();
-    } catch (err) { setError(err instanceof Error ? err.message : "Analyse impossible"); }
+    } catch (err) { setError(err instanceof Error ? err.message : tr("Analyse impossible")); }
     finally { setBusy(false); }
   }
 
@@ -51,11 +52,10 @@ export default function UsageTemplates({ datasetId, columns, onDone }: {
   return (
     <section className="space-y-4">
       <div>
-        <h2 className="text-lg font-bold text-night">Ou suivez un parcours guidé par métier</h2>
-        <p className="mt-1 text-sm text-gray-600">Choisissez votre métier, indiquez quelles colonnes jouent quel rôle : DataEasy enchaîne les analyses
-          utiles et rédige les conclusions avec votre vocabulaire.</p>
+        <h2 className="text-lg font-bold text-night">{tr("Ou suivez un parcours guidé par métier")}</h2>
+        <p className="mt-1 text-sm text-gray-600">{tr("Choisissez votre métier, indiquez quelles colonnes jouent quel rôle : DataEasy enchaîne les analyses utiles et rédige les conclusions avec votre vocabulaire.")}</p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" role="radiogroup" aria-label="Parcours guidés par métier">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" role="radiogroup" aria-label={tr("Parcours guidés par métier")}>
         {templates.map((t) => (
           <button key={t.id} type="button" role="radio" aria-checked={tpl?.id === t.id} onClick={() => choose(t)}
                   className={`lift rounded-2xl border p-4 text-left ${tpl?.id === t.id ? "border-electric bg-electric/[.05] ring-2 ring-electric/15" : "border-gray-100 bg-white"}`}>
@@ -68,7 +68,7 @@ export default function UsageTemplates({ datasetId, columns, onDone }: {
 
       {tpl && (
         <form onSubmit={run} className="card anim-fade space-y-4">
-          <h3 className="text-lg font-bold text-night">{tpl.title} : vos colonnes</h3>
+          <h3 className="text-lg font-bold text-night">{tpl.title} {tr(": vos colonnes")}</h3>
           <div className="grid gap-4 md:grid-cols-2">
             {tpl.roles.map((r) => {
               // une colonne ne joue qu'un seul rôle : on retire celles déjà choisies ailleurs
@@ -82,7 +82,7 @@ export default function UsageTemplates({ datasetId, columns, onDone }: {
               if (r.multiple) {
                 return (
                   <fieldset key={r.key} className="text-sm"><legend className="mb-1.5 font-medium text-gray-700">{r.label}{r.required ? "" : " (facultatif)"}</legend>
-                    {opts.length === 0 ? <p className="text-xs text-gray-500">Aucune colonne adaptée dans ce fichier.</p> : (
+                    {opts.length === 0 ? <p className="text-xs text-gray-500">{tr("Aucune colonne adaptée dans ce fichier.")}</p> : (
                       <div className="flex flex-wrap gap-2">
                         {opts.map((c) => {
                           const on = ((roles[r.key] as string[] | undefined) ?? []).includes(c);
@@ -96,12 +96,12 @@ export default function UsageTemplates({ datasetId, columns, onDone }: {
               }
               return <label key={r.key} className="text-sm">{label}
                 <select className="input" required={r.required} value={(roles[r.key] as string) ?? ""} onChange={(e) => set(r.key, e.target.value)}>
-                  <option value="">{r.required ? "Choisir…" : "Aucune"}</option>{opts.map((c) => <option key={c} value={c}>{c}</option>)}
+                  <option value="">{r.required ? tr("Choisir…") : tr("Aucune")}</option>{opts.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select></label>;
             })}
           </div>
           {error && <p role="alert" className="text-sm text-alerte">{error}</p>}
-          <button className="btn btn-primary rounded-full px-5" disabled={busy}>{busy ? "Analyse en cours…" : `Lancer l'analyse ${tpl.title.toLowerCase()}`}</button>
+          <button className="btn btn-primary rounded-full px-5" disabled={busy}>{busy ? tr("Analyse en cours…") : trf("Lancer l'analyse {0}", tpl.title.toLowerCase())}</button>
         </form>
       )}
 

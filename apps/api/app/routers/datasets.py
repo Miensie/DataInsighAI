@@ -19,6 +19,7 @@ from ..quotas import check_dataset_quota, max_file_bytes
 from ..schemas import DatasetOut, TransformIn
 from ..services import load_dataframe
 from ..storage import get_storage
+from datainsight_engine.i18n import T, TF
 
 router = APIRouter(tags=["datasets"])
 _MAGIC = {".xlsx": b"PK\x03\x04", ".parquet": b"PAR1"}
@@ -38,7 +39,7 @@ def upload_dataset(project_id: str, file: UploadFile, user: CurrentUser, db: DB)
     filename = _safe_name(file.filename or "")
     ext = Path(filename).suffix.lower()
     if ext not in ALLOWED_EXTENSIONS:
-        raise HTTPException(415, f"Format non pris en charge ({ext or 'sans extension'}). Formats : {sorted(ALLOWED_EXTENSIONS)}")
+        raise HTTPException(415, TF("Format non pris en charge ({0}). Formats : {1}", ext or T('sans extension'), sorted(ALLOWED_EXTENSIONS)))
 
     limit = max_file_bytes(org)
     with tempfile.TemporaryDirectory() as tmp:
@@ -48,21 +49,21 @@ def upload_dataset(project_id: str, file: UploadFile, user: CurrentUser, db: DB)
             while chunk := file.file.read(1024 * 1024):
                 size += len(chunk)
                 if size > limit:
-                    raise HTTPException(413, f"Fichier trop volumineux (maximum {limit // (1024 * 1024)} Mo pour l'offre {org.plan}).")
+                    raise HTTPException(413, TF("Fichier trop volumineux (maximum {0} Mo pour l'offre {1}).", limit // (1024 * 1024), org.plan))
                 out.write(chunk)
         if size == 0:
-            raise HTTPException(422, "Fichier vide")
+            raise HTTPException(422, T("Fichier vide"))
         magic = _MAGIC.get(ext)
         if magic and path.read_bytes()[:4] != magic:
-            raise HTTPException(422, "Le contenu du fichier ne correspond pas à son extension.")
+            raise HTTPException(422, T("Le contenu du fichier ne correspond pas à son extension."))
         try:
             df = normalize_column_names(read_table(path, get_settings().max_rows))
         except UnsupportedFormat as e:
             raise HTTPException(422, str(e))
         except Exception:
-            raise HTTPException(422, "Fichier illisible ou corrompu.")
+            raise HTTPException(422, T("Fichier illisible ou corrompu."))
         if df.shape[1] == 0 or df.shape[0] == 0:
-            raise HTTPException(422, "Le fichier ne contient aucune donnée exploitable.")
+            raise HTTPException(422, T("Le fichier ne contient aucune donnée exploitable."))
         profile = to_jsonable(profile_dataframe(df))
         key = f"{org.id}/{project.id}/{uuid.uuid4()}{ext}"
         get_storage().save(key, path)
@@ -117,7 +118,7 @@ def add_transforms(dataset_id: str, body: TransformIn, user: CurrentUser, db: DB
     except TransformError as e:
         raise HTTPException(422, str(e))
     except Exception:
-        raise HTTPException(422, "Transformation impossible sur ces données.")
+        raise HTTPException(422, T("Transformation impossible sur ces données."))
     ds.transform_steps = [*ds.transform_steps, *new_steps]
     audit(db, "dataset.transformed", user, dataset_id=ds.id, ops=[s["op"] for s in new_steps])
     db.commit()
@@ -129,7 +130,7 @@ def add_transforms(dataset_id: str, body: TransformIn, user: CurrentUser, db: DB
 def undo_last_transform(dataset_id: str, user: CurrentUser, db: DB):
     ds = get_owned(db, Dataset, dataset_id, user.organization_id)
     if not ds.transform_steps:
-        raise HTTPException(409, "Aucune transformation à annuler")
+        raise HTTPException(409, T("Aucune transformation à annuler"))
     ds.transform_steps = ds.transform_steps[:-1]
     audit(db, "dataset.transform_undone", user, dataset_id=ds.id)
     db.commit()

@@ -48,6 +48,8 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(String(255))
     full_name: Mapped[str] = mapped_column(String(200), default="")
     role: Mapped[str] = mapped_column(String(20), default="owner")
+    # Langue de l'interface et des e-mails ("fr" ou "en")
+    locale: Mapped[str] = mapped_column(String(5), default="fr", server_default="fr")
     # Adresse confirmée par le lien envoyé à l'inscription (None = pas encore confirmée)
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)

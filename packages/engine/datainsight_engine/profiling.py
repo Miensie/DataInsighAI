@@ -5,6 +5,7 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from datainsight_engine.i18n import T, TF
 
 
 def _kind(s: pd.Series) -> str:
@@ -55,11 +56,10 @@ def profile_dataframe(df: pd.DataFrame) -> dict[str, Any]:
                 share = float(as_num.notna().mean())
                 if 0.9 <= share < 1.0:
                     info["format_warning"] = (
-                        f"{round(100 * share, 1)} % des valeurs sont numériques : "
-                        "colonne probablement numérique avec quelques valeurs invalides."
+                        TF("{0} % des valeurs sont numériques : colonne probablement numérique avec quelques valeurs invalides.", round(100 * share, 1))
                     )
                 elif share == 1.0:
-                    info["format_warning"] = "Colonne numérique stockée comme texte."
+                    info["format_warning"] = T("Colonne numérique stockée comme texte.")
         columns.append(info)
 
     return {

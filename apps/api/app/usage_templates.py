@@ -20,6 +20,7 @@ from datainsight_engine.forecasting import parse_dates
 from .auto_analysis import (MAX_GROUPS, _finding, _Runner, association, compare, correlations, describe, forecast_finding,
                             num, package, pct, pval, q)
 from .models import Dataset, Organization, User
+from datainsight_engine.i18n import T, TF, kv, pc, sep
 
 # kind : "numeric" (une colonne de nombres), "category" (une colonne de groupes), "date" (une colonne de dates),
 #        "number" (une valeur saisie)
@@ -76,7 +77,8 @@ TEMPLATES: dict[str, dict] = {
 
 
 def public_list() -> list[dict]:
-    return [{"id": k, **v} for k, v in TEMPLATES.items()]
+    return [{"id": k, **v, "title": T(v["title"]), "description": T(v["description"]),
+             "roles": [{**role, "label": T(role["label"])} for role in v["roles"]]} for k, v in TEMPLATES.items()]
 
 
 # ------------------------------------------------------------------------------------------- validation
@@ -85,47 +87,46 @@ def _validate(tpl: dict, roles: dict[str, Any], df: pd.DataFrame, profile: dict)
     allowed = {r["key"] for r in tpl["roles"]}
     unknown = set(roles) - allowed
     if unknown:
-        raise HTTPException(422, f"Rôle(s) inconnu(s) : {', '.join(sorted(unknown))}")
+        raise HTTPException(422, TF("Rôle(s) inconnu(s) : {0}", ', '.join(sorted(unknown))))
     out: dict[str, Any] = {}
     for role in tpl["roles"]:
         key, val = role["key"], roles.get(role["key"])
         empty = val is None or val == "" or val == []
         if empty:
             if role["required"]:
-                raise HTTPException(422, f"Indiquez : {role['label']}.")
+                raise HTTPException(422, TF("Indiquez : {0}.", T(role['label'])))
             out[key] = [] if role["multiple"] else None
             continue
         if role["kind"] == "number":
             try:
                 out[key] = float(str(val).replace(",", "."))
             except ValueError:
-                raise HTTPException(422, f"{role['label']} : nombre attendu.")
+                raise HTTPException(422, TF("{0} : nombre attendu.", T(role['label'])))
             continue
         cols = val if isinstance(val, list) else [val]
         if not role["multiple"] and len(cols) != 1:
-            raise HTTPException(422, f"{role['label']} : une seule colonne.")
+            raise HTTPException(422, TF("{0} : une seule colonne.", T(role['label'])))
         for c in cols:
             if not isinstance(c, str) or c not in kinds:
-                raise HTTPException(422, f"Colonne introuvable : {c}")
+                raise HTTPException(422, TF("Colonne introuvable : {0}", c))
             info = kinds[c]
             if role["kind"] == "numeric" and info["kind"] != "numeric":
-                raise HTTPException(422, f"{q(c)} ne contient pas des nombres ({role['label']}).")
+                raise HTTPException(422, TF("{0} ne contient pas des nombres ({1}).", q(c), T(role['label'])))
             if role["kind"] == "date" and parse_dates(df[c].dropna()).notna().mean() < 0.9:
-                raise HTTPException(422, f"{q(c)} ne contient pas des dates lisibles (ex. 2026-12-15 ou 15/12/2026).")
+                raise HTTPException(422, TF("{0} ne contient pas des dates lisibles (ex. 2026-12-15 ou 15/12/2026).", q(c)))
             if role["kind"] == "category" and not (2 <= info["n_unique"] <= MAX_GROUPS):
-                raise HTTPException(422, f"{q(c)} a {info['n_unique']} valeurs différentes : il en faut entre 2 et "
-                                         f"{MAX_GROUPS} pour former des groupes ({role['label']}).")
+                raise HTTPException(422, TF("{0} a {1} valeurs différentes : il en faut entre 2 et {2} pour former des groupes ({3}).", q(c), info['n_unique'], MAX_GROUPS, T(role['label'])))
         out[key] = cols[:5] if role["multiple"] else cols[0]
     used = [c for r in tpl["roles"] if r["kind"] != "number" for c in
             (out[r["key"]] if isinstance(out[r["key"]], list) else [out[r["key"]]] if out[r["key"]] else [])]
     dup = {c for c in used if used.count(c) > 1}
     if dup:
-        raise HTTPException(422, f"Une colonne ne peut jouer qu'un seul rôle : {', '.join(q(c) for c in sorted(dup))}.")
+        raise HTTPException(422, TF("Une colonne ne peut jouer qu'un seul rôle : {0}.", ', '.join(q(c) for c in sorted(dup))))
     return out
 
 
 # ------------------------------------------------------------------------------------------- calculs métier
-def contribution(df: pd.DataFrame, value: str, cat: str, what: str = "du total") -> list[dict]:
+def contribution(df: pd.DataFrame, value: str, cat: str, what: str = T("du total")) -> list[dict]:
     """Part de chaque groupe dans la somme (ventes, coûts) et nombre de groupes qui font 80 % du total."""
     sub = df[[value, cat]].dropna()
     sums = sub.groupby(cat, observed=True)[value].sum().sort_values(ascending=False)
@@ -134,72 +135,67 @@ def contribution(df: pd.DataFrame, value: str, cat: str, what: str = "du total")
         return []
     shares = sums / total
     n80 = int((shares.cumsum() < 0.8).sum()) + 1
-    top = " ; ".join(f"{lvl} : {pct(100 * sh)} % ({num(sums[lvl])})" for lvl, sh in list(shares.items())[:4])
-    text = (f"Répartition {what} de {q(value)} selon {q(cat)} : {top}. "
-            f"{n80} sur {len(sums)} représentent 80 % {what}.")
+    top = sep().join(kv(lvl, f"{pc(pct(100 * sh))} ({num(sums[lvl])})") for lvl, sh in list(shares.items())[:4])
+    text = (TF("Répartition {0} de {1} selon {2} : {3}. {4} sur {5} représentent 80 % {6}.", what, q(value), q(cat), top, n80, len(sums), what))
     return [_finding(f"{value} par {cat}", text, None, "contribution", n80 < len(sums) / 2)]
 
 
 def pareto_finding(r: _Runner, cat: str) -> list[dict]:
-    got = r.run("pareto", {"category": cat}, f"Pareto de {cat}")
+    got = r.run("pareto", {"category": cat}, TF("Pareto de {0}", cat))
     if not got:
         return []
     aid, res = got
-    top = " ; ".join(f"{i['category']} : {pct(i['percent'])} % ({num(i['value'])})" for i in res["items"][:5])
+    top = sep().join(kv(i['category'], f"{pc(pct(i['percent']))} ({num(i['value'])})") for i in res["items"][:5])
     cum = res["items"][res["n_vital"] - 1]["cumulative_percent"]
-    text = (f"Pareto de {q(cat)} ({num(res['total'])} cas) : {res['n_vital']} type(s) sur {res['n_categories']} représentent "
-            f"{pct(cum)} % des cas. Les plus fréquents : {top}. Traiter ces premiers types en priorité réduit le plus les non-conformités.")
-    return [_finding(f"Pareto de {cat}", text, aid, "pareto", True)]
+    text = (TF("Pareto de {0} ({1} cas) : {2} type(s) sur {3} représentent {4} % des cas. Les plus fréquents : {5}. Traiter ces premiers types en priorité réduit le plus les non-conformités.", q(cat), num(res['total']), res['n_vital'], res['n_categories'], pct(cum), top))
+    return [_finding(TF("Pareto de {0}", cat), text, aid, "pareto", True)]
 
 
 def capability_finding(r: _Runner, value: str, lsl: float | None, usl: float | None, subgroup: str | None) -> list[dict]:
     if lsl is None and usl is None:
         return []
-    got = r.run("capability", {"value": value, "lsl": lsl, "usl": usl, "subgroup": subgroup}, f"Capabilité de {value}")
+    got = r.run("capability", {"value": value, "lsl": lsl, "usl": usl, "subgroup": subgroup}, TF("Capabilité de {0}", value))
     if not got:
         return []
     aid, res = got
     obs = res["observed"]
-    parts = [f"{obs['below'] + obs['above']} mesure(s) sur {res['n']} hors spécification"]
+    parts = [TF("{0} mesure(s) sur {1} hors spécification", obs['below'] + obs['above'], res['n'])]
     if res["cp"] is not None:
         parts.append(f"Cp = {num(res['cp'])}")
-    parts += [f"Cpk = {num(res['cpk'])}", f"Ppk = {num(res['ppk'])}", f"environ {num(res['expected_ppm']['total'])} PPM attendus"]
+    parts += [f"Cpk = {num(res['cpk'])}", f"Ppk = {num(res['ppk'])}", TF("environ {0} PPM attendus", num(res['expected_ppm']['total']))]
     cpk = res["cpk"]
-    verdict = ("procédé capable (Cpk ≥ 1,33)" if cpk >= 1.33 else "procédé tout juste capable (Cpk entre 1 et 1,33)" if cpk >= 1
-               else "procédé non capable (Cpk < 1) : une part notable de la production risque de sortir des limites")
-    text = (f"Capabilité de {q(value)} (moyenne {num(res['mean'])}) : " + " ; ".join(parts) + f". {verdict}."
-            + ("" if res["normality"]["ok"] else " Mesures non normales : indices approximatifs."))
-    return [_finding("Capabilité", text, aid, "capability", cpk < 1.33 or obs["below"] + obs["above"] > 0)]
+    verdict = (T("procédé capable (Cpk ≥ 1,33)") if cpk >= 1.33 else T("procédé tout juste capable (Cpk entre 1 et 1,33)") if cpk >= 1
+               else T("procédé non capable (Cpk < 1) : une part notable de la production risque de sortir des limites"))
+    text = (TF("Capabilité de {0} (moyenne {1}) : ", q(value), num(res['mean'])) + sep().join(parts) + f". {verdict}."
+            + ("" if res["normality"]["ok"] else T(" Mesures non normales : indices approximatifs.")))
+    return [_finding(T("Capabilité"), text, aid, "capability", cpk < 1.33 or obs["below"] + obs["above"] > 0)]
 
 
 def explain(r: _Runner, target: str, factors: list[str]) -> list[dict]:
     if not factors:
         return []
-    got = r.run("linear_regression", {"target": target, "features": factors}, f"Expliquer {target} par {', '.join(factors)}")
+    got = r.run("linear_regression", {"target": target, "features": factors}, TF("Expliquer {0} par {1}", target, ', '.join(factors)))
     if not got:
         return []
     aid, res = got
     coefs = [c for c in res["coefficients"] if c["term"] != "const"]
     sig = [c for c in coefs if c["p_value"] < 0.05]
-    effects = " ; ".join(f"{q(c['term'])} : {'+' if c['estimate'] > 0 else ''}{num(c['estimate'])} par unité ({pval(c['p_value'])})"
-                         for c in sig) or "aucun facteur n'a d'effet net significatif"
-    who = f"Ensemble, {', '.join(q(f) for f in factors)} expliquent" if len(factors) > 1 else f"{q(factors[0])} explique"
-    text = (f"{who} {pct(100 * res['r2'])} % des variations de {q(target)} "
-            f"(R², régression linéaire, {pval(res['f_p_value'])}). Effets nets, à autres facteurs constants : {effects}.")
-    return [_finding(f"Ce qui explique {target}", text, aid, "linear_regression", res["f_p_value"] < 0.05)]
+    effects = sep().join(kv(q(c['term']), TF("{0}{1} par unité ({2})", '+' if c['estimate'] > 0 else '', num(c['estimate']), pval(c['p_value'])))
+                         for c in sig) or T("aucun facteur n'a d'effet net significatif")
+    who = TF("Ensemble, {0} expliquent", ', '.join(q(f) for f in factors)) if len(factors) > 1 else TF("{0} explique", q(factors[0]))
+    text = (TF("{0} {1} % des variations de {2} (R², régression linéaire, {3}). Effets nets, à autres facteurs constants : {4}.", who, pct(100 * res['r2']), q(target), pval(res['f_p_value']), effects))
+    return [_finding(TF("Ce qui explique {0}", target), text, aid, "linear_regression", res["f_p_value"] < 0.05)]
 
 
 def _levene(r: _Runner, value: str, group: str) -> list[dict]:
-    got = r.run("levene", {"value": value, "group": group}, f"Comparer la dispersion de {value} selon {group}")
+    got = r.run("levene", {"value": value, "group": group}, TF("Comparer la dispersion de {0} selon {1}", value, group))
     if not got:
         return []
     aid, res = got
     p = res["p_value"]
     if p < 0.05:
-        return [_finding(f"Dispersion de {value}", f"La régularité de {q(value)} n'est pas la même selon {q(group)} : certains "
-                         f"groupes sont plus dispersés que d'autres (test de Levene, {pval(p)}).", aid, "levene", True)]
-    return [_finding(f"Dispersion de {value}", f"La dispersion de {q(value)} est comparable selon {q(group)} "
-                     f"(test de Levene, {pval(p)}).", aid, "levene", False)]
+        return [_finding(TF("Dispersion de {0}", value), TF("La régularité de {0} n'est pas la même selon {1} : certains groupes sont plus dispersés que d'autres (test de Levene, {2}).", q(value), q(group), pval(p)), aid, "levene", True)]
+    return [_finding(TF("Dispersion de {0}", value), TF("La dispersion de {0} est comparable selon {1} (test de Levene, {2}).", q(value), q(group), pval(p)), aid, "levene", False)]
 
 
 def _distribution(df: pd.DataFrame, col: str) -> list[dict]:
@@ -207,15 +203,15 @@ def _distribution(df: pd.DataFrame, col: str) -> list[dict]:
     if x.nunique() > 11:
         return []
     shares = x.value_counts(normalize=True).sort_index()
-    text = f"Répartition de {q(col)} : " + " ; ".join(f"{num(v)} : {pct(100 * s)} %" for v, s in shares.items()) + "."
-    return [_finding(f"Répartition de {col}", text, None, "distribution", False)]
+    text = TF("Répartition de {0} : ", q(col)) + sep().join(kv(num(v), pc(pct(100 * s))) for v, s in shares.items()) + "."
+    return [_finding(TF("Répartition de {0}", col), text, None, "distribution", False)]
 
 
 # ------------------------------------------------------------------------------------------- exécution
 def run(db, user: User, org: Organization, ds: Dataset, df: pd.DataFrame, template_id: str, roles: dict) -> dict:
     tpl = TEMPLATES.get(template_id)
     if tpl is None:
-        raise HTTPException(404, "Modèle inconnu.")
+        raise HTTPException(404, T("Modèle inconnu."))
     profile = profile_dataframe(df)
     R = _validate(tpl, roles or {}, df, profile)
     r = _Runner(db, user, org, ds, df)
@@ -238,13 +234,11 @@ def run(db, user: User, org: Organization, ds: Dataset, df: pd.DataFrame, templa
     elif template_id == "qualite":
         values, groups = [R["mesure"]], [g for g in (R["lot"], R["defaut"]) if g]
         f += describe(r, values)
-        got = r.run("normality", {"column": R["mesure"]}, f"Normalité de {R['mesure']}")
+        got = r.run("normality", {"column": R["mesure"]}, TF("Normalité de {0}", R['mesure']))
         if got:
             aid, res = got
             ok = res["p_value"] >= 0.05
-            f.append(_finding("Forme de la distribution", f"La distribution de {q(R['mesure'])} est "
-                              f"{'compatible avec une loi normale' if ok else 'éloignée d’une loi normale'} "
-                              f"(Shapiro-Wilk, {pval(res['p_value'])})." + ("" if ok else " Interprétez la capabilité avec prudence."),
+            f.append(_finding(T("Forme de la distribution"), TF("La distribution de {0} est {1} (Shapiro-Wilk, {2}).", q(R['mesure']), T('compatible avec une loi normale') if ok else T('éloignée d’une loi normale'), pval(res['p_value'])) + ("" if ok else T(" Interprétez la capabilité avec prudence.")),
                               aid, "normality", not ok))
         f += capability_finding(r, R["mesure"], R["lsl"], R["usl"], R["lot"])
         if R["lot"]:
@@ -285,4 +279,4 @@ def run(db, user: User, org: Organization, ds: Dataset, df: pd.DataFrame, templa
         if len(groups) >= 2:
             f += association(r, groups[0], groups[1])
 
-    return package(r, profile, values, groups, [], f, title=tpl["title"])
+    return package(r, profile, values, groups, [], f, title=T(tpl["title"]))

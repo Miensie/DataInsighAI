@@ -1,10 +1,11 @@
 "use client";
 import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Scatter, ScatterChart, Tooltip, XAxis, YAxis } from "recharts";
 import { Interpretation as Explain, Warn } from "@/components/ResultBits";
+import { tr, trf, nf } from "@/lib/i18n";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const PALETTE = ["#2f6bff", "#0e9f7a", "#c98200", "#8a5cf6", "#d23f4e", "#06a1c4", "#0b1f4b", "#9aa6bc"];
-const f = (v: unknown, d = 3) => (typeof v === "number" && Number.isFinite(v) ? Number(v.toPrecision(d)).toLocaleString("fr-FR") : "-");
+const f = (v: unknown, d = 3) => (typeof v === "number" && Number.isFinite(v) ? Number(v.toPrecision(d)).toLocaleString(nf()) : "-");
 
 function Stat({ items }: { items: [string, React.ReactNode][] }) {
   return (
@@ -18,7 +19,7 @@ function Grid({ rows, first, cols, heat }: { rows: any[]; first: string; cols: s
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm tabular-nums">
-        <thead><tr className="border-b text-gray-500"><th className="py-1 pr-4">{first === "variable" ? "Variable" : first === "cluster" ? "Groupe" : first}</th>
+        <thead><tr className="border-b text-gray-500"><th className="py-1 pr-4">{first === "variable" ? tr("Variable") : first === "cluster" ? tr("Groupe") : first}</th>
           {cols.map((c) => <th key={c} className="py-1 pr-4">{c}</th>)}</tr></thead>
         <tbody>{rows.map((r, i) => (
           <tr key={i} className="border-b last:border-0">
@@ -44,7 +45,7 @@ function Interpretation({ r }: { r: any }) {
 }
 
 function GroupScatter({ points, title }: { points: any[]; title: string }) {
-  const groups = [...new Set(points.map((p) => p.group ?? "Observations"))];
+  const groups = [...new Set(points.map((p) => p.group ?? tr("Observations")))];
   return (
     <figure>
       <figcaption className="mb-2 text-sm font-medium">{title}</figcaption>
@@ -57,7 +58,7 @@ function GroupScatter({ points, title }: { points: any[]; title: string }) {
             <Tooltip formatter={(v: any) => f(v)} />
             {groups.length > 1 && <Legend verticalAlign="top" />}
             {groups.map((g, i) => (
-              <Scatter key={g} name={g} data={points.filter((p) => (p.group ?? "Observations") === g)} fill={PALETTE[i % PALETTE.length]} fillOpacity={0.6} isAnimationActive={false} />
+              <Scatter key={g} name={g} data={points.filter((p) => (p.group ?? tr("Observations")) === g)} fill={PALETTE[i % PALETTE.length]} fillOpacity={0.6} isAnimationActive={false} />
             ))}
           </ScatterChart>
         </ResponsiveContainer>
@@ -72,10 +73,10 @@ export function PCAView({ r }: { r: any }) {
   return (
     <div className="space-y-5">
       <h3 className="text-lg font-semibold text-night">{r.test}</h3>
-      <Stat items={[["Observations", r.n], ["Variables", r.columns.length], ["CP1 + CP2", `${f((r.components[0]?.variance_pct ?? 0) + (r.components[1]?.variance_pct ?? 0))} %`], ["Composantes (Kaiser)", r.kaiser_components]]} />
-      {r.n_dropped > 0 && <p className="text-xs text-gray-500">{r.n_dropped} ligne(s) incomplète(s) exclue(s).</p>}
+      <Stat items={[[tr("Observations"), r.n], [tr("Variables"), r.columns.length], ["CP1 + CP2", `${f((r.components[0]?.variance_pct ?? 0) + (r.components[1]?.variance_pct ?? 0))} %`], ["Composantes (Kaiser)", r.kaiser_components]]} />
+      {r.n_dropped > 0 && <p className="text-xs text-gray-500">{r.n_dropped} {tr("ligne(s) incomplète(s) exclue(s).")}</p>}
       <figure>
-        <figcaption className="mb-2 text-sm font-medium">Éboulis des valeurs propres</figcaption>
+        <figcaption className="mb-2 text-sm font-medium">{tr("Éboulis des valeurs propres")}</figcaption>
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
             <ComposedChart data={scree}>
@@ -91,18 +92,18 @@ export function PCAView({ r }: { r: any }) {
         </div>
       </figure>
       <div>
-        <h4 className="mb-1 text-sm font-medium">Valeurs propres</h4>
+        <h4 className="mb-1 text-sm font-medium">{tr("Valeurs propres")}</h4>
         <Grid rows={r.components.map((c: any) => ({ ...c, "Valeur propre": c.eigenvalue, "Variance (%)": c.variance_pct, "Cumul (%)": c.cumulative_pct }))}
-              first="component" cols={["Valeur propre", "Variance (%)", "Cumul (%)"]} />
+              first="component" cols={[tr("Valeur propre"), "Variance (%)", "Cumul (%)"]} />
       </div>
       <div>
-        <h4 className="mb-1 text-sm font-medium">Corrélations variables–composantes</h4>
+        <h4 className="mb-1 text-sm font-medium">{tr("Corrélations variables–composantes")}</h4>
         <Grid rows={r.loadings} first="variable" cols={comps} heat={0.7} />
-        <p className="mt-1 text-xs text-gray-500">En bleu : corrélation de 0,7 ou plus en valeur absolue, la variable structure fortement la composante.</p>
+        <p className="mt-1 text-xs text-gray-500">{tr("En bleu : corrélation de 0,7 ou plus en valeur absolue, la variable structure fortement la composante.")}</p>
       </div>
-      <details className="text-sm"><summary className="cursor-pointer font-medium">Contributions des variables (%)</summary>
+      <details className="text-sm"><summary className="cursor-pointer font-medium">{tr("Contributions des variables (%)")}</summary>
         <div className="mt-2"><Grid rows={r.contributions} first="variable" cols={comps} /></div></details>
-      {r.scores?.length > 0 && <GroupScatter points={r.scores} title="Projection des observations sur le premier plan factoriel" />}
+      {r.scores?.length > 0 && <GroupScatter points={r.scores} title={tr("Projection des observations sur le premier plan factoriel")} />}
       <Interpretation r={r} />
     </div>
   );
@@ -110,8 +111,8 @@ export function PCAView({ r }: { r: any }) {
 
 function ClusterTable({ r }: { r: any }) {
   const means = Object.keys(r.clusters?.[0] ?? {}).filter((k) => k !== "cluster" && k !== "size");
-  return <Grid rows={r.clusters.map((c: any) => ({ ...c, cluster: `Groupe ${c.cluster}`, Effectif: c.size }))} first="cluster"
-               cols={["Effectif", ...means]} />;
+  return <Grid rows={r.clusters.map((c: any) => ({ ...c, cluster: trf("Groupe {0}", c.cluster), Effectif: c.size }))} first="cluster"
+               cols={[tr("Effectif"), ...means]} />;
 }
 
 export function KMeansView({ r }: { r: any }) {
@@ -119,13 +120,13 @@ export function KMeansView({ r }: { r: any }) {
   return (
     <div className="space-y-5">
       <h3 className="text-lg font-semibold text-night">{r.test}</h3>
-      <Stat items={[["Observations", r.n], ["Groupes", r.k], ["Silhouette moyenne", f(r.silhouette, 2)], ["Inertie intra-groupes", f(r.inertia)]]} />
+      <Stat items={[[tr("Observations"), r.n], [tr("Groupes"), r.k], [tr("Silhouette moyenne"), f(r.silhouette, 2)], [tr("Inertie intra-groupes"), f(r.inertia)]]} />
       <div>
-        <h4 className="mb-1 text-sm font-medium">Profil des groupes (effectif et moyennes)</h4>
+        <h4 className="mb-1 text-sm font-medium">{tr("Profil des groupes (effectif et moyennes)")}</h4>
         <ClusterTable r={r} />
       </div>
       <div className="grid gap-4 md:grid-cols-2">
-        {[["Inertie", "Courbe du coude : cherchez la cassure"], ["Silhouette", "Silhouette : plus elle est haute, mieux les groupes sont séparés"]].map(([key, title], i) => (
+        {[[tr("Inertie"), tr("Courbe du coude : cherchez la cassure")], [tr("Silhouette"), tr("Silhouette : plus elle est haute, mieux les groupes sont séparés")]].map(([key, title], i) => (
           <figure key={key}>
             <figcaption className="mb-2 text-sm font-medium">{title}</figcaption>
             <div className="h-56 w-full">
@@ -142,7 +143,7 @@ export function KMeansView({ r }: { r: any }) {
           </figure>
         ))}
       </div>
-      {r.projection && <GroupScatter points={r.projection} title="Groupes projetés sur le premier plan de l'ACP" />}
+      {r.projection && <GroupScatter points={r.projection} title={tr("Groupes projetés sur le premier plan de l'ACP")} />}
       <Interpretation r={r} />
     </div>
   );
@@ -155,9 +156,9 @@ function Dendrogram({ d }: { d: any }) {
   const X = (x: number) => P + (x / xMax) * (W - 2 * P);
   const Y = (y: number) => H - P - (y / yMax) * (H - 2 * P);
   return (
-    <svg viewBox={`0 0 ${W} ${H + 24}`} className="h-auto w-full" role="img" aria-label="Dendrogramme">
+    <svg viewBox={`0 0 ${W} ${H + 24}`} className="h-auto w-full" role="img" aria-label={tr("Dendrogramme")}>
       <line x1={P} x2={P} y1={P} y2={H - P} stroke="#cbd2e1" />
-      <text x={4} y={P - 8} fontSize="11" fill="#6b7280">Distance</text>
+      <text x={4} y={P - 8} fontSize="11" fill="#6b7280">{tr("Distance")}</text>
       {d.icoord.map((ic: number[], i: number) => (
         <polyline key={i} fill="none" stroke={PALETTE[0]} strokeWidth={1.5}
                   points={ic.map((x, j) => `${X(x)},${Y(d.dcoord[i][j])}`).join(" ")} />
@@ -173,13 +174,13 @@ export function HierarchicalView({ r }: { r: any }) {
   return (
     <div className="space-y-5">
       <h3 className="text-lg font-semibold text-night">{r.test}</h3>
-      <Stat items={[["Observations", r.n], ["Groupes", r.k], ["Corrélation cophénétique", f(r.cophenetic_correlation, 2)], ["Lignes exclues", r.n_dropped]]} />
+      <Stat items={[[tr("Observations"), r.n], [tr("Groupes"), r.k], [tr("Corrélation cophénétique"), f(r.cophenetic_correlation, 2)], [tr("Lignes exclues"), r.n_dropped]]} />
       <figure>
-        <figcaption className="mb-2 text-sm font-medium">Dendrogramme (30 dernières fusions ; « (n) » = nombre d&apos;observations regroupées)</figcaption>
+        <figcaption className="mb-2 text-sm font-medium">{tr("Dendrogramme (30 dernières fusions ; « (n) » = nombre d'observations regroupées)")}</figcaption>
         <Dendrogram d={r.dendrogram} />
       </figure>
       <div>
-        <h4 className="mb-1 text-sm font-medium">Profil des groupes (effectif et moyennes)</h4>
+        <h4 className="mb-1 text-sm font-medium">{tr("Profil des groupes (effectif et moyennes)")}</h4>
         <ClusterTable r={r} />
       </div>
       <Interpretation r={r} />
@@ -187,7 +188,7 @@ export function HierarchicalView({ r }: { r: any }) {
   );
 }
 
-const ALGO: Record<string, string> = { linear: "Régression linéaire", logistic: "Régression logistique", random_forest: "Random Forest", decision_tree: "Arbre de décision", compare: "Comparaison" };
+const ALGO: Record<string, string> = { linear: tr("Régression linéaire"), logistic: tr("Régression logistique"), random_forest: tr("Random Forest"), decision_tree: tr("Arbre de décision"), compare: tr("Comparaison") };
 
 /** Résultat d'un entraînement ML (historique, rapports) : un modèle ou une comparaison. */
 export function MLView({ r }: { r: any }) {
@@ -196,12 +197,12 @@ export function MLView({ r }: { r: any }) {
   const cv = Object.keys(models[0]?.cross_validation?.metrics ?? {});
   return (
     <div className="space-y-3">
-      <h3 className="text-lg font-semibold text-night">{r.task === "classification" ? "Classification" : "Régression"} - {ALGO[r.algorithm] ?? r.algorithm}</h3>
-      <p className="text-sm text-gray-500">{r.n_train} lignes d&apos;entraînement, {r.n_test} lignes de test</p>
+      <h3 className="text-lg font-semibold text-night">{r.task === "classification" ? tr("Classification") : tr("Régression")} - {ALGO[r.algorithm] ?? r.algorithm}</h3>
+      <p className="text-sm text-gray-500">{r.n_train} {tr("lignes d'entraînement,")} {r.n_test} {tr("lignes de test")}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm tabular-nums">
-          <thead><tr className="border-b text-gray-500"><th className="py-1 pr-4">Modèle</th>
-            {test.map((m) => <th key={m} className="py-1 pr-4">Test {m}</th>)}{cv.map((m) => <th key={m} className="py-1 pr-4">Validation croisée {m}</th>)}</tr></thead>
+          <thead><tr className="border-b text-gray-500"><th className="py-1 pr-4">{tr("Modèle")}</th>
+            {test.map((m) => <th key={m} className="py-1 pr-4">{tr("Test")} {m}</th>)}{cv.map((m) => <th key={m} className="py-1 pr-4">{tr("Validation croisée")} {m}</th>)}</tr></thead>
           <tbody>{models.map((m: any) => (
             <tr key={m.algorithm} className="border-b last:border-0"><th className="py-1 pr-4 font-medium">{ALGO[m.algorithm] ?? m.algorithm}</th>
               {test.map((k) => <td key={k} className="py-1 pr-4">{f(m.metrics?.[k], 4)}</td>)}

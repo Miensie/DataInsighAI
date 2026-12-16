@@ -6,6 +6,7 @@ from typing import Any, Callable
 
 import numpy as np
 import pandas as pd
+from datainsight_engine.i18n import T, TF
 
 
 class TransformError(ValueError):
@@ -32,7 +33,7 @@ def _fill_missing(df, p):
     elif strategy == "constant":
         out[col] = out[col].fillna(p["value"])
     else:
-        raise TransformError(f"Stratégie inconnue : {strategy}")
+        raise TransformError(TF("Stratégie inconnue : {0}", strategy))
     return out
 
 
@@ -41,7 +42,7 @@ def _standardize(df, p):
     for c in p["columns"]:
         sd = out[c].std(ddof=1)
         if sd == 0 or pd.isna(sd):
-            raise TransformError(f"Écart-type nul pour {c}")
+            raise TransformError(TF("Écart-type nul pour {0}", c))
         out[c] = (out[c] - out[c].mean()) / sd
     return out
 
@@ -51,7 +52,7 @@ def _minmax(df, p):
     for c in p["columns"]:
         rng = out[c].max() - out[c].min()
         if rng == 0:
-            raise TransformError(f"Étendue nulle pour {c}")
+            raise TransformError(TF("Étendue nulle pour {0}", c))
         out[c] = (out[c] - out[c].min()) / rng
     return out
 
@@ -66,7 +67,7 @@ def _cast(df, p):
     elif t == "datetime":
         out[p["column"]] = pd.to_datetime(out[p["column"]], errors="coerce")
     else:
-        raise TransformError(f"Type cible inconnu : {t}")
+        raise TransformError(TF("Type cible inconnu : {0}", t))
     return out
 
 
@@ -95,7 +96,7 @@ def _derive(df, p):
     params : name, func, a (colonne), b (colonne ou nombre, pour add/sub/mul/div)."""
     name, func = p["name"], p["func"]
     if not str(name).strip():
-        raise TransformError("Nom de variable vide")
+        raise TransformError(T("Nom de variable vide"))
     out = df.copy()
     a = pd.to_numeric(out[p["a"]], errors="coerce")
     if func in _FUNCS_1:
@@ -106,12 +107,12 @@ def _derive(df, p):
         if isinstance(bv, pd.Series):
             pass
         elif isinstance(bv, bool) or not isinstance(bv, (int, float)):
-            raise TransformError("b doit être un nom de colonne ou un nombre")
+            raise TransformError(T("b doit être un nom de colonne ou un nombre"))
         else:
             bv = pd.Series(float(bv), index=out.index)
         out[name] = _FUNCS_2[func](a, bv)
     else:
-        raise TransformError(f"Fonction inconnue : {func}")
+        raise TransformError(TF("Fonction inconnue : {0}", func))
     return out
 
 
@@ -134,9 +135,9 @@ def apply_steps(df: pd.DataFrame, steps: list[dict[str, Any]]) -> pd.DataFrame:
     for i, step in enumerate(steps):
         op = step.get("op")
         if op not in OPERATIONS:
-            raise TransformError(f"Étape {i} : opération inconnue « {op} »")
+            raise TransformError(TF("Étape {0} : opération inconnue « {1} »", i, op))
         try:
             out = OPERATIONS[op](out, step.get("params", {}))
         except KeyError as e:
-            raise TransformError(f"Étape {i} ({op}) : paramètre ou colonne manquant {e}") from e
+            raise TransformError(TF("Étape {0} ({1}) : paramètre ou colonne manquant {2}", i, op, e)) from e
     return out

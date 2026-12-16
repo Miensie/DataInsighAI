@@ -1,4 +1,5 @@
 """Libellés français des clés produites par le moteur (affichage uniquement)."""
+from datainsight_engine.i18n import T, TF
 KIND_LABELS = {
     "descriptive": "Statistiques descriptives", "correlation": "Corrélations", "normality": "Test de normalité (Shapiro-Wilk)",
     "lilliefors": "Test de normalité (Lilliefors)", "ttest_independent": "Test t pour échantillons indépendants",
@@ -56,4 +57,4 @@ _LABELS = {
 
 
 def label(key: str) -> str:
-    return _LABELS.get(key, key.replace("_", " ").replace(".", " · "))
+    return T(_LABELS[key]) if key in _LABELS else key.replace("_", " ").replace(".", " · ")

@@ -7,8 +7,9 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from .models import AuditLog, Organization, User
 from .security import decode_access_token
+from datainsight_engine.i18n import T, TF
 
-T = TypeVar("T")
+M = TypeVar("M")
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 CSRF_HEADER = "x-requested-with"
 CSRF_VALUE = "DataInsight"
@@ -27,20 +28,20 @@ def current_user(
     elif access_token:
         token, via_cookie = access_token, True
     if not token:
-        raise HTTPException(401, "Non authentifié")
+        raise HTTPException(401, T("Non authentifié"))
     uid = decode_access_token(token)
     user = db.get(User, uid) if uid else None
     if not user:
-        raise HTTPException(401, "Session invalide ou expirée")
+        raise HTTPException(401, T("Session invalide ou expirée"))
     # Défense CSRF : une authentification par cookie exige un en-tête personnalisé sur les méthodes
     # modifiantes (un formulaire inter-sites ne peut pas l'envoyer).
     if via_cookie and request.method not in SAFE_METHODS and request.headers.get(CSRF_HEADER) != CSRF_VALUE:
-        raise HTTPException(403, "En-tête anti-CSRF manquant")
+        raise HTTPException(403, T("En-tête anti-CSRF manquant"))
     # Adresse non confirmée : consultation possible, mais aucune création ni modification (sauf le compte lui-même).
     if (user.email_verified_at is None and request.method not in SAFE_METHODS
             and not request.url.path.startswith(UNVERIFIED_ALLOWED)):
         raise HTTPException(403, {"code": "email_not_verified",
-                                  "message": "Confirmez d'abord votre adresse e-mail : ouvrez le lien que nous vous avons envoyé."})
+                                  "message": T("Confirmez d'abord votre adresse e-mail : ouvrez le lien que nous vous avons envoyé.")})
     return user
 
 
@@ -62,11 +63,11 @@ def get_org(db: Session, user: User) -> Organization:
     return org
 
 
-def get_owned(db: Session, model: type[T], obj_id: str, org_id: str) -> T:
+def get_owned(db: Session, model: type[M], obj_id: str, org_id: str) -> M:
     """Charge un objet uniquement s'il appartient à l'organisation. 404 (et non 403) pour ne pas révéler l'existence."""
     obj = db.scalar(select(model).where(model.id == obj_id, model.organization_id == org_id))  # type: ignore[attr-defined]
     if obj is None:
-        raise HTTPException(404, "Ressource introuvable")
+        raise HTTPException(404, T("Ressource introuvable"))
     return obj
 
 

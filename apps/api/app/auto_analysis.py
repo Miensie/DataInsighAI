@@ -32,6 +32,7 @@ from .jsonutil import to_jsonable
 from .models import Analysis, Dataset, Organization, User
 from .plans import limits_for, lowest_plan_for
 from .quotas import check_analysis_allowed
+from datainsight_engine.i18n import T, TF, kv, lang, sep
 
 log = logging.getLogger("datainsight.auto")
 
@@ -53,32 +54,35 @@ def num(x: Any) -> str:
     if math.isnan(x) or math.isinf(x):
         return "-"
     a = abs(x)
+    en = lang() == "en"
     if a >= 1000:
-        return f"{x:,.0f}".replace(",", " ")
+        return f"{x:,.0f}" if en else f"{x:,.0f}".replace(",", " ")
     s = f"{x:.1f}" if a >= 100 else f"{x:.2f}" if a >= 1 else "0" if a == 0 else f"{x:.3g}"
     if "." in s and "e" not in s:
         s = s.rstrip("0").rstrip(".")
-    return s.replace(".", ",")
+    return s if en else s.replace(".", ",")
 
 
 def pct(x: float) -> str:
     """Pourcentage à une décimale, virgule française (12,7 ; 70)."""
     s = f"{x:.1f}"
-    return (s[:-2] if s.endswith(".0") else s).replace(".", ",")
+    s = s[:-2] if s.endswith(".0") else s
+    return s if lang() == "en" else s.replace(".", ",")
 
 
 def pval(p: float) -> str:
-    return "p < 0,001" if p < 0.001 else f"p = {f'{p:.3f}'.replace('.', ',')}"
+    en = lang() == "en"
+    return ("p < 0.001" if en else "p < 0,001") if p < 0.001 else f"p = {f'{p:.3f}' if en else f'{p:.3f}'.replace('.', ',')}"
 
 
 def q(name: str) -> str:
-    return f"« {name} »"
+    return f"“{name}”" if lang() == "en" else f"« {name} »"
 
 
 # ------------------------------------------------------------------------------------------- colonnes
 def _is_identifier(name: str, s: pd.Series) -> bool:
     low = name.lower()
-    if low in {"id", "code", "numero", "numéro", "n°", "index"} or low.startswith("id_") or low.endswith("_id"):
+    if low in {"id", "code", "numero", T("numéro"), "n°", "index"} or low.startswith("id_") or low.endswith("_id"):
         return True
     x = s.dropna()
     return (pd.api.types.is_integer_dtype(x) or (len(x) and np.all(np.mod(x.astype(float), 1) == 0))) \
@@ -120,23 +124,21 @@ def _quality(profile: dict, ids: list[str]) -> list[str]:
     missing = [c for c in profile["columns"] if c["n_missing"] > 0]
     if missing:
         worst = max(missing, key=lambda c: c["pct_missing"])
-        out.append(f"{len(missing)} colonne(s) ont des valeurs manquantes (jusqu'à {num(worst['pct_missing'])} % "
-                   f"pour {q(worst['name'])}). Les analyses ignorent ces cases vides.")
+        out.append(TF("{0} colonne(s) ont des valeurs manquantes (jusqu'à {1} % pour {2}). Les analyses ignorent ces cases vides.", len(missing), num(worst['pct_missing']), q(worst['name'])))
     if profile["n_duplicate_rows"]:
-        out.append(f"{profile['n_duplicate_rows']} ligne(s) en double sur {n}. Vérifiez s'il s'agit d'erreurs de saisie.")
+        out.append(TF("{0} ligne(s) en double sur {1}. Vérifiez s'il s'agit d'erreurs de saisie.", profile['n_duplicate_rows'], n))
     outl = sorted([c for c in profile["columns"] if (c.get("outliers") or {}).get("count")],
                   key=lambda c: -c["outliers"]["count"])[:3]
     for c in outl:
-        out.append(f"{c['outliers']['count']} valeur(s) inhabituelle(s) dans {q(c['name'])} "
-                   f"(hors de {num(c['outliers']['lower'])} à {num(c['outliers']['upper'])}).")
+        out.append(TF("{0} valeur(s) inhabituelle(s) dans {1} (hors de {2} à {3}).", c['outliers']['count'], q(c['name']), num(c['outliers']['lower']), num(c['outliers']['upper'])))
     for c in profile["columns"]:
         if c.get("format_warning"):
-            out.append(f"{q(c['name'])} : {c['format_warning']} Corrigez-la dans le Data Explorer pour l'analyser.")
+            out.append(TF("{0} : {1} Corrigez-la dans le Data Explorer pour l'analyser.", q(c['name']), c['format_warning']))
     for name in ids:
-        out.append(f"{q(name)} ressemble à un identifiant : elle n'est pas analysée.")
+        out.append(TF("{0} ressemble à un identifiant : elle n'est pas analysée.", q(name)))
     if profile["constant_columns"]:
-        out.append("Colonne(s) constante(s), sans information : " + ", ".join(q(c) for c in profile["constant_columns"]) + ".")
-    return out or ["Aucun problème de qualité repéré : pas de case vide, de doublon ni de valeur inhabituelle."]
+        out.append(T("Colonne(s) constante(s), sans information : ") + ", ".join(q(c) for c in profile["constant_columns"]) + ".")
+    return out or [T("Aucun problème de qualité repéré : pas de case vide, de doublon ni de valeur inhabituelle.")]
 
 
 # ------------------------------------------------------------------------------------------- exécution
@@ -185,25 +187,25 @@ def _finding(title: str, text: str, analysis_id: str | None, kind: str, key: boo
     return {"title": title, "text": text, "analysis_id": analysis_id, "kind": kind, "key": key}
 
 
-def describe(r: _Runner, values: list[str], title: str = "Vue d'ensemble des valeurs") -> list[dict]:
-    got = r.run("descriptive", {"columns": values}, "Statistiques descriptives") if values else None
+def describe(r: _Runner, values: list[str], title: str | None = None) -> list[dict]:
+    title = title or T("Vue d'ensemble des valeurs")
+    got = r.run("descriptive", {"columns": values}, T("Statistiques descriptives")) if values else None
     if not got:
         return []
     aid, res = got
     parts = []
     for col in values[:6]:
         d = res.get(col) or {}
-        parts.append(f"{q(col)} : moyenne {num(d.get('mean'))}, médiane {num(d.get('median'))}, "
-                     f"de {num(d.get('min'))} à {num(d.get('max'))}")
-    more = f" (et {len(values) - 6} autre(s) colonne(s) dans le détail)" if len(values) > 6 else ""
-    return [_finding(title, " ; ".join(parts) + more + ".", aid, "descriptive", False)]
+        parts.append(TF("{0} : moyenne {1}, médiane {2}, de {3} à {4}", q(col), num(d.get('mean')), num(d.get('median')), num(d.get('min')), num(d.get('max'))))
+    more = TF(" (et {0} autre(s) colonne(s) dans le détail)", len(values) - 6) if len(values) > 6 else ""
+    return [_finding(title, sep().join(parts) + more + ".", aid, "descriptive", False)]
 
 
 def correlations(r: _Runner, values: list[str], focus: str | None = None) -> list[dict]:
     """Corrélations de Pearson. Avec `focus`, seules les paires qui contiennent cette colonne sont commentées."""
     if len(values) < 2:
         return []
-    got = r.run("correlation", {"columns": values, "method": "pearson"}, "Corrélations")
+    got = r.run("correlation", {"columns": values, "method": "pearson"}, T("Corrélations"))
     if not got:
         return []
     aid, res = got
@@ -212,15 +214,13 @@ def correlations(r: _Runner, values: list[str], focus: str | None = None) -> lis
                     if m[i][j] is not None and not math.isnan(m[i][j]) and abs(m[i][j]) >= 0.5
                     and (focus is None or focus in (cols[i], cols[j]))), reverse=True)[:5]
     if not pairs:
-        scope = f"avec {q(focus)}" if focus else "entre les colonnes numériques"
-        return [_finding("Relations entre les colonnes", f"Aucune relation linéaire marquée {scope} (toutes les "
-                         "corrélations sont inférieures à 0,5 en valeur absolue).", aid, "correlation", False)]
+        scope = TF("avec {0}", q(focus)) if focus else T("entre les colonnes numériques")
+        return [_finding(T("Relations entre les colonnes"), TF("Aucune relation linéaire marquée {0} (toutes les corrélations sont inférieures à 0,5 en valeur absolue).", scope), aid, "correlation", False)]
     out = []
     for _, a, b, rv in pairs:
-        strength = "forte" if abs(rv) >= 0.7 else "modérée"
-        sens = "augmentent ensemble" if rv > 0 else "évoluent en sens inverse"
-        out.append(_finding(f"{a} et {b}", f"{q(a)} et {q(b)} {sens} (corrélation {strength}, r = {num(rv)}). "
-                            "Une corrélation ne prouve pas une relation de cause à effet.", aid, "correlation", True))
+        strength = "forte" if abs(rv) >= 0.7 else T("modérée")
+        sens = T("augmentent ensemble") if rv > 0 else T("évoluent en sens inverse")
+        out.append(_finding(f"{a} et {b}", TF("{0} et {1} {2} (corrélation {3}, r = {4}). Une corrélation ne prouve pas une relation de cause à effet.", q(a), q(b), sens, strength, num(rv)), aid, "correlation", True))
     return out
 
 
@@ -234,56 +234,51 @@ def compare(r: _Runner, df: pd.DataFrame, v: str, g: str, force_nonparametric: b
     normal = not force_nonparametric and _normal_enough(sub, v, g)
     kind = ("ttest_independent" if normal else "mann_whitney") if k == 2 else ("anova_oneway" if normal else "kruskal_wallis")
     params = {"value": v, "group": g, **({"equal_var": False} if kind == "ttest_independent" else {})}
-    got = r.run(kind, params, f"Comparer {v} selon {g}")
+    got = r.run(kind, params, TF("Comparer {0} selon {1}", v, g))
     if not got:
         return []
     aid, res = got
-    stat = "Moyennes" if normal else "Médianes"
+    stat = T("Moyennes") if normal else T("Médianes")
     grouped = sub.groupby(g, observed=True)[v]
     centers = (grouped.mean() if normal else grouped.median()).sort_values(ascending=False)
-    shown = " ; ".join(f"{lvl} : {num(val)}" for lvl, val in list(centers.items())[:6])
+    shown = sep().join(kv(lvl, num(val)) for lvl, val in list(centers.items())[:6])
     p = res["p_value"]
     if p < res.get("alpha", 0.05):
-        return [_finding(f"{v} selon {g}", f"{q(v)} diffère selon {q(g)} ({_TEST_NAMES[kind]}, {pval(p)}). {stat} : {shown}. "
-                         f"La valeur la plus élevée est pour {centers.index[0]}.", aid, kind, True)]
-    return [_finding(f"{v} selon {g}", f"Pas de différence nette de {q(v)} selon {q(g)} ({_TEST_NAMES[kind]}, {pval(p)}). "
-                     f"{stat} : {shown}.", aid, kind, False)]
+        return [_finding(f"{v} selon {g}", TF("{0} diffère selon {1} ({2}, {3}). {4} : {5}. La valeur la plus élevée est pour {6}.", q(v), q(g), T(_TEST_NAMES[kind]), pval(p), stat, shown, centers.index[0]), aid, kind, True)]
+    return [_finding(f"{v} selon {g}", TF("Pas de différence nette de {0} selon {1} ({2}, {3}). {4} : {5}.", q(v), q(g), T(_TEST_NAMES[kind]), pval(p), stat, shown), aid, kind, False)]
 
 
 def association(r: _Runner, a: str, b: str) -> list[dict]:
-    got = r.run("chi2", {"col_a": a, "col_b": b}, f"Lien entre {a} et {b}")
+    got = r.run("chi2", {"col_a": a, "col_b": b}, TF("Lien entre {0} et {1}", a, b))
     if not got:
         return []
     aid, res = got
     p = res["p_value"]
     if p < res.get("alpha", 0.05):
-        return [_finding(f"{a} et {b}", f"{q(a)} et {q(b)} sont liés : la répartition de l'un dépend de l'autre "
-                         f"(test du khi-deux, {pval(p)}).", aid, "chi2", True)]
-    return [_finding(f"{a} et {b}", f"Pas de lien détecté entre {q(a)} et {q(b)} (test du khi-deux, {pval(p)}).",
+        return [_finding(f"{a} et {b}", TF("{0} et {1} sont liés : la répartition de l'un dépend de l'autre (test du khi-deux, {2}).", q(a), q(b), pval(p)), aid, "chi2", True)]
+    return [_finding(f"{a} et {b}", TF("Pas de lien détecté entre {0} et {1} (test du khi-deux, {2}).", q(a), q(b), pval(p)),
                      aid, "chi2", False)]
 
 
 def forecast_finding(r: _Runner, date: str, value: str, horizon: int = 6, aggregation: str = "sum") -> list[dict]:
     """Prévision ETS de value selon date, résumée en une phrase (tendance attendue et fiabilité sur le passé)."""
     got = r.run("forecast", {"date": date, "value": value, "horizon": horizon, "aggregation": aggregation},
-                f"Prévoir {value} sur les prochaines périodes")
+                TF("Prévoir {0} sur les prochaines périodes", value))
     if not got:
         return []
     aid, res = got
     sm, bt = res["summary"], res.get("backtest") or {}
-    h, unit = res["horizon"], {"D": "jour(s)", "W": "semaine(s)", "M": "mois", "Q": "trimestre(s)", "Y": "année(s)"}[res["frequency"]]
-    text = (f"Prévision de {q(value)} pour les {h} prochains {unit} : {num(sm['forecast_mean'])} en moyenne par période "
-            f"({'somme' if res['aggregation'] == 'sum' else 'moyenne'} {res['frequency_label']}), contre {num(sm['recent_mean'])} "
-            f"sur les {h} derniers")
+    h, unit = res["horizon"], {"D": "jour(s)", "W": "semaine(s)", "M": "mois", "Q": "trimestre(s)", "Y": T("année(s)")}[res["frequency"]]
+    text = (TF("Prévision de {0} pour les {1} prochains {2} : {3} en moyenne par période ({4} {5}), contre {6} sur les {7} derniers", q(value), h, unit, num(sm['forecast_mean']), T('somme') if res['aggregation'] == 'sum' else T('moyenne'), T(res['frequency_label']), num(sm['recent_mean']), h))
     if sm.get("change_percent") is not None:
         text += f", soit {'+' if sm['change_percent'] >= 0 else ''}{pct(sm['change_percent'])} %"
-    text += f". Modèle : {res['model']}."
+    text += TF(". Modèle : {0}.", res['model'])
     if bt.get("mape_percent") is not None:
-        text += f" Sur les {bt['periods']} dernières périodes connues, l'erreur moyenne aurait été de {pct(bt['mape_percent'])} %."
+        text += TF(" Sur les {0} dernières périodes connues, l'erreur moyenne aurait été de {1} %.", bt['periods'], pct(bt['mape_percent']))
     if bt.get("improvement_percent") is not None and bt["improvement_percent"] <= 0:
-        text += " Ce modèle ne fait pas mieux qu'une prévision naïve : à prendre avec prudence."
+        text += T(" Ce modèle ne fait pas mieux qu'une prévision naïve : à prendre avec prudence.")
     key = sm.get("change_percent") is not None and abs(sm["change_percent"]) >= 5
-    return [_finding(f"Prévision de {value}", text, aid, "forecast", key)]
+    return [_finding(TF("Prévision de {0}", value), text, aid, "forecast", key)]
 
 
 def package(r: _Runner, profile: dict, values: list[str], groups: list[str], ids: list[str], findings: list[dict],
@@ -322,6 +317,5 @@ def run(db, user: User, org: Organization, ds: Dataset, df: pd.DataFrame) -> dic
     if dates and values:
         findings += forecast_finding(r, dates[0], values[0])
     if not values and not groups:
-        findings.append(_finding("Colonnes à préparer", "Aucune colonne n'est directement exploitable : vérifiez les formats "
-                                 "(nombres stockés comme texte, dates) dans le Data Explorer.", None, "", False))
+        findings.append(_finding(T("Colonnes à préparer"), T("Aucune colonne n'est directement exploitable : vérifiez les formats (nombres stockés comme texte, dates) dans le Data Explorer."), None, "", False))
     return package(r, profile, values, groups, ids, findings)

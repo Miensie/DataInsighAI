@@ -17,6 +17,7 @@ from ..models import Invitation, Organization, PasswordResetToken, RefreshToken,
 from ..plans import limits_for
 from ..schemas import UserOut
 from ..security import hash_password, hash_token, new_opaque_token
+from datainsight_engine.i18n import T, TF, lang
 
 router = APIRouter(prefix="/team", tags=["team"])
 INVITE_DAYS = 7
@@ -32,7 +33,7 @@ def _aware(d: datetime) -> datetime:
 
 def _owner(user: User) -> None:
     if user.role != "owner":
-        raise HTTPException(403, "Seul le propriétaire de l'espace peut gérer l'équipe.")
+        raise HTTPException(403, T("Seul le propriétaire de l'espace peut gérer l'équipe."))
 
 
 def _pending(db, org_id: str) -> list[Invitation]:
@@ -79,17 +80,17 @@ def invite(body: InviteIn, user: CurrentUser, db: DB):
     lim = limits_for(org.plan)
     if lim.max_members <= 1:
         raise HTTPException(403, {"code": "feature_not_in_plan",
-                                  "message": f"L'invitation de collaborateurs n'est pas incluse dans l'offre {org.plan}."})
+                                  "message": TF("L'invitation de collaborateurs n'est pas incluse dans l'offre {0}.", org.plan)})
     email = body.email.lower()
     if db.scalar(select(User).where(User.email == email)):
-        raise HTTPException(409, "Un compte existe déjà avec cet e-mail : il ne peut pas rejoindre un second espace.")
+        raise HTTPException(409, T("Un compte existe déjà avec cet e-mail : il ne peut pas rejoindre un second espace."))
     # Une seule invitation active par adresse : on remplace l'ancienne
     db.execute(delete(Invitation).where(Invitation.organization_id == org.id, Invitation.email == email,
                                         Invitation.accepted_at.is_(None)))
     db.flush()
     if _seats_used(db, org.id) >= lim.max_members:
         raise HTTPException(403, {"code": "quota_exceeded",
-                                  "message": f"Limite de {lim.max_members} membres atteinte (invitations en attente comprises)."})
+                                  "message": TF("Limite de {0} membres atteinte (invitations en attente comprises).", lim.max_members)})
     raw, hashed = new_opaque_token()
     inv = Invitation(organization_id=org.id, email=email, role="member", token_hash=hashed, created_by=user.id,
                      expires_at=_now() + timedelta(days=INVITE_DAYS))
@@ -105,7 +106,7 @@ def revoke_invitation(invitation_id: str, user: CurrentUser, db: DB):
     _owner(user)
     inv = db.get(Invitation, invitation_id)
     if not inv or inv.organization_id != user.organization_id:
-        raise HTTPException(404, "Invitation introuvable")
+        raise HTTPException(404, T("Invitation introuvable"))
     db.delete(inv)
     audit(db, "team.invitation_revoked", user, invitation_id=invitation_id)
     db.commit()
@@ -116,9 +117,9 @@ def remove_member(member_id: str, user: CurrentUser, db: DB):
     _owner(user)
     m = db.get(User, member_id)
     if not m or m.organization_id != user.organization_id:
-        raise HTTPException(404, "Membre introuvable")
+        raise HTTPException(404, T("Membre introuvable"))
     if m.id == user.id or m.role == "owner":
-        raise HTTPException(422, "Le propriétaire ne peut pas être retiré de l'espace.")
+        raise HTTPException(422, T("Le propriétaire ne peut pas être retiré de l'espace."))
     remove_user(db, m)
     audit(db, "team.member_removed", user, member_id=member_id)
     db.commit()
@@ -136,7 +137,7 @@ def remove_user(db, m: User) -> None:
 def _find_invitation(db, token: str) -> Invitation:
     inv = db.scalar(select(Invitation).where(Invitation.token_hash == hash_token(token)))
     if not inv or inv.accepted_at is not None or _aware(inv.expires_at) <= _now():
-        raise HTTPException(404, "Invitation invalide, déjà utilisée ou expirée. Demandez un nouveau lien.")
+        raise HTTPException(404, T("Invitation invalide, déjà utilisée ou expirée. Demandez un nouveau lien."))
     return inv
 
 
@@ -159,14 +160,14 @@ def accept_invitation(body: AcceptIn, resp: Response, db: DB):
     from .auth import _set_cookies
     inv = _find_invitation(db, body.token)
     if db.scalar(select(User).where(User.email == inv.email)):
-        raise HTTPException(409, "Un compte existe déjà avec cet e-mail.")
+        raise HTTPException(409, T("Un compte existe déjà avec cet e-mail."))
     org = db.get(Organization, inv.organization_id)
     # La limite est revérifiée : l'offre a pu changer depuis l'envoi de l'invitation
     n_users = db.scalar(select(func.count()).select_from(User).where(User.organization_id == org.id)) or 0
     if n_users >= limits_for(org.plan).max_members:
-        raise HTTPException(403, "Cet espace a atteint sa limite de membres. Contactez la personne qui vous a invité.")
+        raise HTTPException(403, T("Cet espace a atteint sa limite de membres. Contactez la personne qui vous a invité."))
     u = User(email=inv.email, password_hash=hash_password(body.password), full_name=body.full_name.strip(),
-             role="member", organization_id=org.id, email_verified_at=_now())
+             role="member", organization_id=org.id, email_verified_at=_now(), locale=lang())
     db.add(u)
     inv.accepted_at = _now()
     db.flush()

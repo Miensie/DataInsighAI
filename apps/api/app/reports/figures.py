@@ -11,6 +11,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from .doc import Figure  # noqa: E402
+from datainsight_engine.i18n import T, TF
 
 NIGHT, ELECTRIC, GRID, SIGNAL = "#0B1F4B", "#2F6BFF", "#DDE3EE", "#12A27E"
 PALETTE = [ELECTRIC, NIGHT, SIGNAL, "#D98E04", "#8A5CF6", "#D64045"]
@@ -49,9 +50,9 @@ def _hist(x: np.ndarray, name: str) -> Figure:
     fig, ax = plt.subplots(figsize=(6, 3))
     ax.hist(x, bins="auto", color=ELECTRIC, edgecolor="white", linewidth=0.5)
     ax.set_xlabel(name, fontsize=9)
-    ax.set_ylabel("Effectif", fontsize=9)
+    ax.set_ylabel(T("Effectif"), fontsize=9)
     _style(ax)
-    return Figure(_png(fig), f"Distribution de « {name} » (n = {len(x)})")
+    return Figure(_png(fig), TF("Distribution de « {0} » (n = {1})", name, len(x)))
 
 
 def figures_for(kind: str, params: dict, result: dict, df: pd.DataFrame | None) -> list[Figure]:
@@ -70,9 +71,9 @@ def _figures(kind, p, r, df) -> list[Figure]:
     if df is not None and "value" in p and "group" in p and p["value"] in df and p["group"] in df:
         d = df[[p["value"], p["group"]]].dropna()
         groups = {str(g): pd.to_numeric(s, errors="coerce").dropna().to_numpy() for g, s in d.groupby(p["group"])[p["value"]]}
-        figs.append(_box(groups, p["value"], f"« {p['value']} » selon « {p['group']} »"))
+        figs.append(_box(groups, p["value"], TF("« {0} » selon « {1} »", p['value'], p['group'])))
     elif df is not None and "col_a" in p and kind in ("ttest_paired", "wilcoxon") and {p["col_a"], p["col_b"]} <= set(df.columns):
-        figs.append(_box({p["col_a"]: _num(df, p["col_a"]), p["col_b"]: _num(df, p["col_b"])}, "Valeur",
+        figs.append(_box({p["col_a"]: _num(df, p["col_a"]), p["col_b"]: _num(df, p["col_b"])}, T("Valeur"),
                          f"« {p['col_a']} » et « {p['col_b']} »"))
     elif df is not None and kind in ("normality", "lilliefors") and p.get("column") in df:
         figs.append(_hist(_num(df, p["column"]), p["column"]))
@@ -92,7 +93,7 @@ def _figures(kind, p, r, df) -> list[Figure]:
             if flag:
                 bad = [(i + 1, p["value"]) for i, p in enumerate(pts) if p.get("rules")]
                 if bad:
-                    ax.scatter(*zip(*bad), color="#c0392b", s=28, zorder=3, label="Signal (règles de Nelson)")
+                    ax.scatter(*zip(*bad), color="#c0392b", s=28, zorder=3, label=T("Signal (règles de Nelson)"))
                     ax.legend(fontsize=7, frameon=False)
             ax.tick_params(labelsize=7)
             figs.append(Figure(_png(fig), name))
@@ -103,12 +104,12 @@ def _figures(kind, p, r, df) -> list[Figure]:
         xs = np.linspace(min(e[0], r.get("lsl") or e[0]), max(e[-1], r.get("usl") or e[-1]), 200)
         dens = np.exp(-0.5 * ((xs - r["mean"]) / r["sigma_overall"]) ** 2) / (r["sigma_overall"] * np.sqrt(2 * np.pi))
         ax.plot(xs, dens * sum(c) * (e[1] - e[0]), color=NIGHT, linewidth=1.3)
-        for k, lab in (("lsl", "LSL"), ("usl", "USL"), ("target", "Cible")):
+        for k, lab in (("lsl", "LSL"), ("usl", "USL"), ("target", T("Cible"))):
             if r.get(k) is not None:
                 ax.axvline(r[k], color="#c0392b" if k != "target" else NIGHT, linestyle="--", linewidth=1)
                 ax.text(r[k], ax.get_ylim()[1] * 0.95, lab, fontsize=7, ha="center")
         ax.tick_params(labelsize=7)
-        figs.append(Figure(_png(fig), f"Capabilité de « {r.get('value', '')} »"))
+        figs.append(Figure(_png(fig), TF("Capabilité de « {0} »", r.get('value', ''))))
     if kind == "doe_factorial" and r.get("effects"):
         ef = r["effects"][:15][::-1]
         fig, ax = plt.subplots(figsize=(6.5, 0.6 + 0.28 * len(ef)))
@@ -117,17 +118,17 @@ def _figures(kind, p, r, df) -> list[Figure]:
         if r.get("lenth_margin"):
             ax.axvline(r["lenth_margin"], color="#c0392b", linestyle="--", linewidth=1)
         ax.tick_params(labelsize=7)
-        figs.append(Figure(_png(fig), "Effets (valeur absolue), en couleur les effets significatifs"))
+        figs.append(Figure(_png(fig), T("Effets (valeur absolue), en couleur les effets significatifs")))
     if kind == "gage_rr" and r.get("components"):
         keep = [c for c in r["components"] if not c["source"].startswith("  ") and c["source"] != "Variation totale"]
         fig, ax = plt.subplots(figsize=(6.5, 2.8))
         xs = np.arange(len(keep))
         ax.bar(xs - 0.2, [c["contribution_percent"] for c in keep], 0.4, color=ELECTRIC, label="% contribution")
-        ax.bar(xs + 0.2, [c["study_var_percent"] for c in keep], 0.4, color=NIGHT, label="% variation de l'étude")
+        ax.bar(xs + 0.2, [c["study_var_percent"] for c in keep], 0.4, color=NIGHT, label=T("% variation de l'étude"))
         ax.set_xticks(xs, [c["source"].split(" (")[0] for c in keep], fontsize=7)
         ax.legend(fontsize=7, frameon=False)
         ax.tick_params(labelsize=7)
-        figs.append(Figure(_png(fig), "Composantes de la variation"))
+        figs.append(Figure(_png(fig), T("Composantes de la variation")))
     if kind == "pareto" and r.get("items"):
         it = r["items"][:15]
         fig, ax = plt.subplots(figsize=(6.5, 3))
@@ -139,19 +140,19 @@ def _figures(kind, p, r, df) -> list[Figure]:
         ax2.set_ylim(0, 105)
         ax.tick_params(labelsize=7)
         ax2.tick_params(labelsize=7)
-        figs.append(Figure(_png(fig), f"Pareto de « {r.get('category', '')} »"))
+        figs.append(Figure(_png(fig), TF("Pareto de « {0} »", r.get('category', ''))))
     if kind == "forecast" and r.get("history") and r.get("forecast"):
         h, f = r["history"], r["forecast"]
         hx, fx = pd.to_datetime([p["date"] for p in h]), pd.to_datetime([p["date"] for p in f])
         fig, ax = plt.subplots(figsize=(6.5, 3))
-        ax.plot(hx, [p["value"] for p in h], color=NIGHT, linewidth=1.4, label="Observé")
+        ax.plot(hx, [p["value"] for p in h], color=NIGHT, linewidth=1.4, label=T("Observé"))
         ax.fill_between(fx, [p["lower"] for p in f], [p["upper"] for p in f], color=ELECTRIC, alpha=0.18,
                         label=f"Intervalle {round(100 * r.get('confidence', 0.95))} %")
-        ax.plot(fx, [p["mean"] for p in f], color=ELECTRIC, linewidth=1.6, linestyle="--", label="Prévision")
+        ax.plot(fx, [p["mean"] for p in f], color=ELECTRIC, linewidth=1.6, linestyle="--", label=T("Prévision"))
         ax.legend(fontsize=7, frameon=False)
         ax.tick_params(labelsize=7)
         fig.autofmt_xdate()
-        figs.append(Figure(_png(fig), f"Prévision de « {r.get('value', '')} »"))
+        figs.append(Figure(_png(fig), TF("Prévision de « {0} »", r.get('value', ''))))
     if kind == "correlation" and r.get("matrix"):
         m, cols = np.array(r["matrix"], dtype=float), r.get("columns", [])
         fig, ax = plt.subplots(figsize=(1.2 + 0.55 * len(cols), 1 + 0.5 * len(cols)))
@@ -164,23 +165,23 @@ def _figures(kind, p, r, df) -> list[Figure]:
                     ax.text(j, i, f"{m[i, j]:.2f}".replace(".", ","), ha="center", va="center", fontsize=7,
                             color="white" if abs(m[i, j]) > 0.6 else NIGHT)
         fig.colorbar(im, ax=ax, shrink=0.8)
-        figs.append(Figure(_png(fig), "Matrice de corrélation"))
+        figs.append(Figure(_png(fig), T("Matrice de corrélation")))
     res = r.get("residuals")
     if isinstance(res, dict) and res.get("fitted"):
         fig, ax = plt.subplots(figsize=(6, 3))
         ax.scatter(res["fitted"], res["residuals"], s=10, color=ELECTRIC, alpha=0.7)
         ax.axhline(0, color=NIGHT, linewidth=1)
-        ax.set_xlabel("Valeurs ajustées", fontsize=9)
-        ax.set_ylabel("Résidus", fontsize=9)
+        ax.set_xlabel(T("Valeurs ajustées"), fontsize=9)
+        ax.set_ylabel(T("Résidus"), fontsize=9)
         _style(ax)
-        figs.append(Figure(_png(fig), "Résidus en fonction des valeurs ajustées"))
+        figs.append(Figure(_png(fig), T("Résidus en fonction des valeurs ajustées")))
     fi = r.get("feature_importance") or next((m.get("feature_importance") for m in r.get("models", []) or []
                                                if m.get("feature_importance")), None)
     if fi:
         fi = fi[:12][::-1]
         fig, ax = plt.subplots(figsize=(6, 0.4 + 0.28 * len(fi)))
         ax.barh([x["name"] for x in fi], [x["importance"] for x in fi], color=ELECTRIC)
-        ax.set_xlabel("Importance", fontsize=9)
+        ax.set_xlabel(T("Importance"), fontsize=9)
         _style(ax)
-        figs.append(Figure(_png(fig), "Importance des variables"))
+        figs.append(Figure(_png(fig), T("Importance des variables")))
     return figs
