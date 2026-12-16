@@ -91,4 +91,20 @@ def run(db: Session, now: datetime | None = None) -> dict:
             expired += 1
             audit(db, "billing.plan_expired", org_id=org.id)
         db.commit()
+    purge_old_logs(db, now)
     return {"checked": len(orgs), "sent": sent, "failed": failed, "expired": expired}
+
+
+LOG_RETENTION_DAYS = 365
+
+
+def purge_old_logs(db: Session, now: datetime) -> int:
+    """Journaux de sécurité (connexions, actions) effacés après 12 mois, comme l'annonce la politique de confidentialité.
+    Exécuté par la tâche quotidienne des rappels. Les liens de confirmation et de réinitialisation expirés sont aussi effacés."""
+    from sqlalchemy import delete
+    from .models import AuditLog, EmailVerificationToken, PasswordResetToken
+    n = db.execute(delete(AuditLog).where(AuditLog.created_at < now - timedelta(days=LOG_RETENTION_DAYS))).rowcount or 0
+    db.execute(delete(EmailVerificationToken).where(EmailVerificationToken.expires_at < now - timedelta(days=7)))
+    db.execute(delete(PasswordResetToken).where(PasswordResetToken.expires_at < now - timedelta(days=7)))
+    db.commit()
+    return n

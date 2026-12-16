@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import Logo, { Mark } from "@/components/Logo";
 import type { Locale } from "@/lib/i18n";
+import { LEGAL, legalHref } from "@/lib/legal";
 
 /** En-tête et pied de page communs aux pages publiques (accueil, guides, contact). */
 const T = {
@@ -79,11 +80,12 @@ export function SiteFooter({ locale, otherHref }: { locale: Locale; otherHref: s
       { href: `${t.guides}/${locale === "fr" ? "quel-test-statistique-choisir" : "which-statistical-test-to-use"}`, label: t.testGuide },
       { href: `${t.guides}/${locale === "fr" ? "capabilite-cp-cpk" : "process-capability-cp-cpk"}`, label: t.cpkGuide }] },
     { h: t.company, links: [{ href: t.contact, label: t.contactL }, { href: otherHref, label: t.other }] },
+    { h: locale === "fr" ? "Légal" : "Legal", links: (Object.keys(LEGAL) as (keyof typeof LEGAL)[]).map((k) => ({ href: legalHref(k, locale), label: LEGAL[k].title[locale] })) },
   ];
   return (
     <footer className="relative overflow-hidden bg-night text-blue-100/80">
       <div aria-hidden="true" className="blob blob-a -right-24 -top-24 h-72 w-72 bg-electric/30" />
-      <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
+      <div className="relative mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 sm:grid-cols-2 md:grid-cols-[1.4fr_1fr_1fr_1fr_1.2fr]">
         <div>
           <Link href={t.home} aria-label="DataEasy"><Logo /></Link>
           <p className="mt-4 max-w-xs text-sm leading-relaxed">{t.tagline}</p>

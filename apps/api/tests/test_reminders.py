@@ -89,3 +89,16 @@ def test_reset_password_email_is_sent(client, resend):
         assert anon.post("/auth/forgot-password", json={"email": "a@example.com"}).status_code == 200
     b = _bodies(resend)[-1]
     assert b["to"] == ["a@example.com"] and "https://dataeasy.example/reset-password?token=" in b["text"]
+
+
+def test_security_logs_are_purged_after_twelve_months(client, monkeypatch):
+    from app.models import AuditLog
+    from app.reminders import purge_old_logs
+    register(client)
+    now = datetime.now(timezone.utc)
+    with SessionLocal() as db:
+        db.add(AuditLog(event="auth.login_failed", detail={"email": "x@example.com"}, created_at=now - timedelta(days=400)))
+        db.commit()
+        n_before = db.query(AuditLog).count()
+        assert purge_old_logs(db, now) == 1
+        assert db.query(AuditLog).count() == n_before - 1

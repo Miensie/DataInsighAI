@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, post, type Usage, type User } from "@/lib/api";
 import PricingCards, { type PlanInfo, type PublicOffer } from "@/components/PricingCards";
@@ -152,7 +153,8 @@ export default function Billing() {
             les pays. Le numéro accompagne votre commande, que vous payiez par Mobile Money ou par carte.</p>
           {error && <p role="alert" className="text-sm text-alerte">{error}</p>}
           <div className="flex flex-wrap gap-2">
-            <button className="btn btn-primary" disabled={busy}>{busy ? "Redirection vers Chariow…" : "Payer avec Chariow"}</button>
+            <button className="btn btn-primary rounded-full px-5" disabled={busy}>{busy ? "Redirection vers Chariow…" : "Payer avec Chariow"}</button>
+            <p className="text-xs text-gray-500">En payant, vous acceptez les <Link href="/conditions" target="_blank" className="text-electric hover:underline">conditions générales de vente</Link> (pass prépayé, sans renouvellement automatique).</p>
             <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setOffer(null)}>Annuler</button>
           </div>
         </form>

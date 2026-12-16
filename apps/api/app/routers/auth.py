@@ -307,8 +307,9 @@ def delete_account(body: LoginIn, user: CurrentUser, db: DB, resp: Response):
     uids = [u.id for u in org.users]
     db.execute(delete(RefreshToken).where(RefreshToken.user_id.in_(uids)))
     db.execute(delete(PasswordResetToken).where(PasswordResetToken.user_id.in_(uids)))
-    from ..models import AuditLog
+    from ..models import AuditLog, ShareLink
     db.execute(delete(AuditLog).where(AuditLog.organization_id == org.id))
+    db.execute(delete(ShareLink).where(ShareLink.organization_id == org.id))
     db.delete(org)
     audit(db, "account.deleted", None)  # trace anonyme, sans identifiant
     db.commit()

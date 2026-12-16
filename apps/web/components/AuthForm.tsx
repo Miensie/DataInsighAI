@@ -6,6 +6,7 @@ import Logo from "@/components/Logo";
 import Photo from "@/components/Photo";
 import { post } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
+import { legalHref } from "@/lib/legal";
 
 const T = {
   fr: { home: "/", homeLabel: "Accueil", error: "Erreur",
@@ -14,18 +15,21 @@ const T = {
     titleLogin: "Connexion", titleRegister: "Créer un compte", subLogin: "Accédez à vos projets.", subRegister: "Offre gratuite, sans carte bancaire.",
     name: "Nom complet", email: "E-mail", password: "Mot de passe", forgot: "Mot de passe oublié ?", min: "10 caractères minimum.", sending: "Envoi",
     submitLogin: "Se connecter", submitRegister: "Créer mon compte", noAccount: "Pas encore de compte ?", createAccount: "Créer un compte",
-    already: "Déjà inscrit ?", login: "Se connecter" },
+    already: "Déjà inscrit ?", login: "Se connecter",
+    accept: ["En créant un compte, vous acceptez les ", "conditions d'utilisation", " et la ", "politique de confidentialité", "."] },
   en: { home: "/en", homeLabel: "Home", error: "Error",
     pitchLogin: "Pick up your analyses where you left them.", pitchRegister: "Your first dataset analyzed in minutes.",
     pitchNote: "Every result is calculated by the scientific engine and kept with its parameters, so it can be reproduced exactly.",
     titleLogin: "Log in", titleRegister: "Create an account", subLogin: "Access your projects.", subRegister: "Free plan, no credit card.",
     name: "Full name", email: "E-mail", password: "Password", forgot: "Forgot password?", min: "At least 10 characters.", sending: "Sending",
     submitLogin: "Log in", submitRegister: "Create my account", noAccount: "No account yet?", createAccount: "Create an account",
-    already: "Already registered?", login: "Log in" },
+    already: "Already registered?", login: "Log in",
+    accept: ["By creating an account, you accept the ", "terms of use", " and the ", "privacy policy", "."] },
 };
 
 export default function AuthForm({ mode }: { mode: "login" | "register" }) {
-  const t = T[useLocale()[0]];
+  const [lang] = useLocale();
+  const t = T[lang];
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -95,6 +99,12 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
             {busy ? <span className="compute-bars" aria-label={t.sending}><span className="!bg-white" /><span className="!bg-white" /><span className="!bg-white" /></span>
                   : isLogin ? t.submitLogin : t.submitRegister}
           </button>
+          {!isLogin && (
+            <p className="text-center text-xs leading-relaxed text-gray-500">
+              {t.accept[0]}<Link className="text-electric hover:underline" href={legalHref("terms", lang)} target="_blank">{t.accept[1]}</Link>
+              {t.accept[2]}<Link className="text-electric hover:underline" href={legalHref("privacy", lang)} target="_blank">{t.accept[3]}</Link>{t.accept[4]}
+            </p>
+          )}
           <p className="text-center text-sm text-gray-600">
             {isLogin ? <>{t.noAccount} <Link className="font-medium text-electric hover:underline" href="/register">{t.createAccount}</Link></>
                      : <>{t.already} <Link className="font-medium text-electric hover:underline" href="/login">{t.login}</Link></>}
