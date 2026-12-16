@@ -8,6 +8,8 @@ import { api, post, type User } from "@/lib/api";
 import { currentLocale, storedLocale, switchLocale, tr, type Locale } from "@/lib/i18n";
 
 /* Icônes au trait (24 × 24), dessinées pour l'application */
+const LOGOUT = "M9 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h3M16 17l5-5-5-5M21 12H9";
+
 const I = {
   dashboard: "M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-4H4zM14 7h6V4h-6z",
   projects: "M3 7.5A1.5 1.5 0 0 1 4.5 6H9l2 2h8.5A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z",
@@ -74,6 +76,17 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const navRef = useRef<HTMLElement>(null);
   const [marker, setMarker] = useState<{ top: number; height: number } | null>(null);
+  const [menu, setMenu] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  // Menu du compte : se ferme au clic à l'extérieur, avec Échap et à chaque changement de page
+  useEffect(() => {
+    if (!menu) return;
+    const click = (e: MouseEvent) => { if (!menuRef.current?.contains(e.target as Node)) setMenu(false); };
+    const key = (e: KeyboardEvent) => { if (e.key === "Escape") setMenu(false); };
+    document.addEventListener("mousedown", click); document.addEventListener("keydown", key);
+    return () => { document.removeEventListener("mousedown", click); document.removeEventListener("keydown", key); };
+  }, [menu]);
 
   useEffect(() => {
     api<User>("/auth/me").then((u) => {
@@ -94,7 +107,12 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     await api("/auth/me", { method: "PATCH", body: JSON.stringify({ locale: l }) }).catch(() => {});
     switchLocale(l);
   }
-  useEffect(() => { setOpen(false); }, [path]);
+  useEffect(() => { setOpen(false); setMenu(false); }, [path]);
+
+  async function logout() {
+    await post("/auth/logout").catch(() => {});
+    router.push("/");
+  }
 
   // Repère actif qui glisse d'une entrée à l'autre (répond à la navigation)
   const active = [...NAV, { href: "/admin" }].find((n) => path.startsWith(n.href))?.href ?? (path.startsWith("/return") ? "/billing" : null);
@@ -115,8 +133,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   const sidebar = (
     <aside className="flex h-full w-64 flex-col border-r border-gray-100 bg-white px-4 py-5 text-sm text-gray-600">
-      <Link href="/dashboard" className="mb-8 px-2"><Logo tone="dark" /></Link>
-      <p className="mb-2 px-3 text-xs font-semibold text-gray-400">{tr("Espace de travail")}</p>
+      <Link href="/dashboard" className="mb-8 shrink-0 px-2"><Logo tone="dark" /></Link>
+      <p className="mb-2 shrink-0 px-3 text-xs font-semibold text-gray-400">{tr("Espace de travail")}</p>
+      <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 [scrollbar-width:thin]">
       <nav ref={navRef} className="relative space-y-0.5" aria-label={tr("Navigation principale")}>
         {marker && (
           <span aria-hidden="true" className="absolute left-0 right-0 rounded-xl bg-gradient-to-r from-electric to-[#5b8cff] shadow-[0_10px_24px_-12px_rgba(47,107,255,.9)] transition-[transform,height] duration-300 ease-[cubic-bezier(.25,1,.5,1)]"
@@ -132,23 +151,46 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
           );
         })}
       </nav>
-      <div className="mt-auto mb-3 flex items-center justify-between px-3 text-xs">
-        <span className="text-gray-400">{tr("Langue")}</span>
-        <div className="flex rounded-full bg-surface p-0.5" role="group" aria-label={tr("Langue")}>
-          {(["fr", "en"] as const).map((l) => (
-            <button key={l} type="button" onClick={() => changeLocale(l)} aria-pressed={currentLocale() === l}
-                    className={`rounded-full px-3 py-1 font-semibold transition-colors ${currentLocale() === l ? "bg-white text-night shadow-sm" : "text-gray-500 hover:text-electric"}`}>
-              {l.toUpperCase()}
-            </button>
-          ))}
-        </div>
       </div>
-      <div className="flex items-center gap-3 rounded-2xl bg-surface px-3 py-3">
-        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-electric to-[#5b8cff] text-xs font-bold text-white">{initials}</span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold text-night">{user.full_name || tr("Mon compte")}</p>
-          <button className="text-xs text-gray-500 underline-offset-2 hover:text-electric hover:underline"
-                  onClick={async () => { await post("/auth/logout"); router.push("/"); }}>{tr("Se déconnecter")}</button>
+      <div className="relative mt-3 shrink-0 border-t border-gray-100 pt-3" ref={menuRef}>
+        {menu && (
+          <div role="menu" aria-label={tr("Mon compte")}
+               className="anim-fade absolute bottom-full left-0 right-0 z-10 mb-2 rounded-2xl border border-gray-100 bg-white p-2 shadow-[0_18px_40px_-16px_rgba(11,31,75,.35)]">
+            <p className="truncate px-3 pb-2 pt-1 text-xs text-gray-500">{user.email}</p>
+            <div className="flex items-center justify-between rounded-xl px-3 py-2">
+              <span className="text-gray-600">{tr("Langue")}</span>
+              <div className="flex rounded-full bg-surface p-0.5 text-xs" role="group" aria-label={tr("Langue")}>
+                {(["fr", "en"] as const).map((l) => (
+                  <button key={l} type="button" onClick={() => changeLocale(l)} aria-pressed={currentLocale() === l}
+                          className={`rounded-full px-3 py-1 font-semibold transition-colors ${currentLocale() === l ? "bg-white text-night shadow-sm" : "text-gray-500 hover:text-electric"}`}>
+                    {l.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Link href="/settings" role="menuitem" className="flex items-center gap-3 rounded-xl px-3 py-2 hover:bg-electric/5 hover:text-electric">
+              <Icon d={I.settings} />{tr("Paramètres")}
+            </Link>
+            <button type="button" role="menuitem" onClick={logout}
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-alerte hover:bg-alerte/5">
+              <Icon d={LOGOUT} />{tr("Se déconnecter")}
+            </button>
+          </div>
+        )}
+        <div className="flex items-center gap-2 rounded-2xl bg-surface p-2">
+          <button type="button" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-haspopup="menu"
+                  className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-1 py-1 text-left hover:bg-white">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-br from-electric to-[#5b8cff] text-xs font-bold text-white">{initials}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-semibold text-night">{user.full_name || tr("Mon compte")}</span>
+              <span className="block text-xs text-gray-500">{currentLocale() === "en" ? "English" : "Français"}</span>
+            </span>
+            <svg viewBox="0 0 24 24" className={`h-4 w-4 shrink-0 text-gray-400 transition-transform ${menu ? "" : "rotate-180"}`} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+          </button>
+          <button type="button" onClick={logout} title={tr("Se déconnecter")} aria-label={tr("Se déconnecter")}
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-gray-500 hover:bg-white hover:text-alerte">
+            <Icon d={LOGOUT} />
+          </button>
         </div>
       </div>
     </aside>
