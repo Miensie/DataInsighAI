@@ -45,7 +45,7 @@ def billing_config(user: CurrentUser, db: DB):
     return {"enabled": C.configured(), "provider": "chariow", "is_owner": user.role == "owner",
             "plan": org.plan, "plan_expires_at": _aware(org.plan_expires_at).isoformat() if org.plan_expires_at else None,
             "offers": [{"id": o.id, "plan": o.plan, "days": o.days, "label": o.label, "price": o.price,
-                        "price_note": o.price_note} for o in offs]}
+                        "price_note": o.price_note, "price_note_en": o.price_note_en} for o in offs]}
 
 
 @router.get("/offers")
@@ -55,8 +55,8 @@ def public_offers():
         offs = C.offers() if C.configured() else []
     except C.ChariowError:
         offs = []
-    return [{"id": o.id, "plan": o.plan, "days": o.days, "label": o.label, "price": o.price, "price_note": o.price_note}
-            for o in offs]
+    return [{"id": o.id, "plan": o.plan, "days": o.days, "label": o.label, "price": o.price, "price_note": o.price_note,
+             "price_note_en": o.price_note_en} for o in offs]
 
 
 class CheckoutIn(BaseModel):

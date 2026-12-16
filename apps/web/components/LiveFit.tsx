@@ -16,10 +16,21 @@ function sample(seed: number) {
   });
 }
 
-const fr = (v: number, d: number) => v.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
-const pText = (p: number) => (p < 0.001 ? "< 0,001" : fr(p, 3));
+const TXT = {
+  fr: { num: "fr-FR", obs: "Observations", slope: "Pente (%/°C)", p: "p-value (pente)", title: "Pureté selon la température de compoundage",
+    sample: "Échantillon simulé n°", aria: (n: number, r2: string) => `Nuage de ${n} points simulés et droite de régression, R² = ${r2}`,
+    xLabel: "Température (°C)", yLabel: "Pureté (%)", note: "Droite des moindres carrés et intervalle de confiance à 95 % de la moyenne, recalculés à chaque tirage.",
+    redraw: "Tirer un nouvel échantillon" },
+  en: { num: "en-US", obs: "Observations", slope: "Slope (%/°C)", p: "p-value (slope)", title: "Purity versus compounding temperature",
+    sample: "Simulated sample no. ", aria: (n: number, r2: string) => `Scatter of ${n} simulated points and regression line, R² = ${r2}`,
+    xLabel: "Temperature (°C)", yLabel: "Purity (%)", note: "Least-squares line and 95% confidence interval of the mean, recalculated with each draw.",
+    redraw: "Draw a new sample" },
+};
 
-export default function LiveFit() {
+export default function LiveFit({ locale = "fr" }: { locale?: "fr" | "en" }) {
+  const t = TXT[locale];
+  const fr = (v: number, d: number) => v.toLocaleString(t.num, { minimumFractionDigits: d, maximumFractionDigits: d });
+  const pText = (p: number) => (p < 0.001 ? `< ${fr(0.001, 3)}` : fr(p, 3));
   const [seed, setSeed] = useState(1);
   const pts = useMemo(() => sample(seed), [seed]);
   const fit = useMemo(() => ols(pts.map((p) => p.x), pts.map((p) => p.y)), [pts]);
@@ -36,32 +47,32 @@ export default function LiveFit() {
   const xa = X0 + 2, xb = X1 - 2;
   const lineLen = Math.hypot(sx(xb) - sx(xa), sy(fit.intercept + fit.slope * xb) - sy(fit.intercept + fit.slope * xa));
   const readout = [
-    { k: "Observations", v: String(fit.n) },
-    { k: "Pente (%/°C)", v: `${fr(fit.slope, 4)} ± ${fr(fit.seSlope, 4)}` },
+    { k: t.obs, v: String(fit.n) },
+    { k: t.slope, v: `${fr(fit.slope, 4)} ± ${fr(fit.seSlope, 4)}` },
     { k: "R²", v: fr(fit.r2, 3) },
-    { k: "p-value (pente)", v: pText(fit.p) },
+    { k: t.p, v: pText(fit.p) },
   ];
 
   return (
     <figure className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-[0_24px_60px_-30px_rgba(11,31,75,.45)]">
       <div className="flex items-baseline justify-between gap-4 border-b border-gray-200 px-5 py-3">
-        <figcaption className="text-sm font-medium text-night">Pureté selon la température de compoundage</figcaption>
-        <span className="text-xs text-gray-500">Échantillon simulé n°{seed}</span>
+        <figcaption className="text-sm font-medium text-night">{t.title}</figcaption>
+        <span className="text-xs text-gray-500">{t.sample}{seed}</span>
       </div>
       <div className="graph-paper">
         <svg key={seed} viewBox={`0 0 ${W} ${H}`} className="block w-full" role="img"
-             aria-label={`Nuage de ${fit.n} points simulés et droite de régression, R² = ${fr(fit.r2, 3)}`}>
-          {[96, 97, 98, 99, 100].map((t) => (
-            <g key={t}>
-              <line x1={M.l} x2={W - M.r} y1={sy(t)} y2={sy(t)} stroke="#c9d2e1" strokeWidth=".8" />
-              <text x={M.l - 8} y={sy(t) + 4} textAnchor="end" fontSize="11" fill="#4e5a70">{t}</text>
+             aria-label={t.aria(fit.n, fr(fit.r2, 3))}>
+          {[96, 97, 98, 99, 100].map((v) => (
+            <g key={v}>
+              <line x1={M.l} x2={W - M.r} y1={sy(v)} y2={sy(v)} stroke="#c9d2e1" strokeWidth=".8" />
+              <text x={M.l - 8} y={sy(v) + 4} textAnchor="end" fontSize="11" fill="#4e5a70">{v}</text>
             </g>
           ))}
-          {[180, 195, 210, 225, 240].map((t) => (
-            <text key={t} x={sx(t)} y={H - M.b + 18} textAnchor="middle" fontSize="11" fill="#4e5a70">{t}</text>
+          {[180, 195, 210, 225, 240].map((v) => (
+            <text key={v} x={sx(v)} y={H - M.b + 18} textAnchor="middle" fontSize="11" fill="#4e5a70">{v}</text>
           ))}
-          <text x={(M.l + W - M.r) / 2} y={H - 6} textAnchor="middle" fontSize="11" fill="#6b778d">Température (°C)</text>
-          <text x={12} y={(M.t + H - M.b) / 2} textAnchor="middle" fontSize="11" fill="#6b778d" transform={`rotate(-90 12 ${(M.t + H - M.b) / 2})`}>Pureté (%)</text>
+          <text x={(M.l + W - M.r) / 2} y={H - 6} textAnchor="middle" fontSize="11" fill="#6b778d">{t.xLabel}</text>
+          <text x={12} y={(M.t + H - M.b) / 2} textAnchor="middle" fontSize="11" fill="#6b778d" transform={`rotate(-90 12 ${(M.t + H - M.b) / 2})`}>{t.yLabel}</text>
           <path d={bandPath} fill="#2f6bff" fillOpacity=".12" className="anim-band" style={{ animationDelay: "1.55s" }} />
           {pts.map((p, i) => (
             <circle key={i} cx={sx(p.x)} cy={sy(p.y)} r="4.2" fill="#0b1f4b" className="anim-settle"
@@ -81,8 +92,8 @@ export default function LiveFit() {
         ))}
       </dl>
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 bg-gray-50 px-5 py-3">
-        <p className="text-xs text-gray-600">Droite des moindres carrés et intervalle de confiance à 95 % de la moyenne, recalculés à chaque tirage.</p>
-        <button className="btn btn-ghost px-3 py-1.5 text-xs" onClick={() => setSeed((s) => s + 1)}>Tirer un nouvel échantillon</button>
+        <p className="text-xs text-gray-600">{t.note}</p>
+        <button className="btn btn-ghost px-3 py-1.5 text-xs" onClick={() => setSeed((s) => s + 1)}>{t.redraw}</button>
       </div>
     </figure>
   );

@@ -33,6 +33,7 @@ class Offer:
     label: str
     price: str
     price_note: str = ""  # optionnel, affichage seulement (ex. « environ 11 $ »)
+    price_note_en: str = ""  # optionnel, version anglaise (ex. « about $11 »)
 
 
 def offers() -> list[Offer]:
@@ -47,7 +48,7 @@ def offers() -> list[Offer]:
             raise ChariowError(f"Pass mal configuré dans CHARIOW_OFFERS : {it!r}")
         out.append(Offer(str(it["id"]), it["plan"], int(it["days"]), str(it["product_id"]),
                          str(it.get("label") or it["id"]), str(it.get("price") or ""),
-                         str(it.get("price_note") or "")))
+                         str(it.get("price_note") or ""), str(it.get("price_note_en") or "")))
     return out
 
 

@@ -4,8 +4,27 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Logo from "@/components/Logo";
 import { post } from "@/lib/api";
+import { useLocale } from "@/lib/i18n";
+
+const T = {
+  fr: { home: "/", homeLabel: "Accueil", error: "Erreur",
+    pitchLogin: "Reprenez vos analyses là où vous les avez laissées.", pitchRegister: "Votre premier jeu de données analysé en quelques minutes.",
+    pitchNote: "Chaque résultat est calculé par le moteur scientifique et conservé avec ses paramètres, pour être reproduit à l'identique.",
+    titleLogin: "Connexion", titleRegister: "Créer un compte", subLogin: "Accédez à vos projets.", subRegister: "Offre gratuite, sans carte bancaire.",
+    name: "Nom complet", email: "E-mail", password: "Mot de passe", forgot: "Mot de passe oublié ?", min: "10 caractères minimum.", sending: "Envoi",
+    submitLogin: "Se connecter", submitRegister: "Créer mon compte", noAccount: "Pas encore de compte ?", createAccount: "Créer un compte",
+    already: "Déjà inscrit ?", login: "Se connecter" },
+  en: { home: "/en", homeLabel: "Home", error: "Error",
+    pitchLogin: "Pick up your analyses where you left them.", pitchRegister: "Your first dataset analyzed in minutes.",
+    pitchNote: "Every result is calculated by the scientific engine and kept with its parameters, so it can be reproduced exactly.",
+    titleLogin: "Log in", titleRegister: "Create an account", subLogin: "Access your projects.", subRegister: "Free plan, no credit card.",
+    name: "Full name", email: "E-mail", password: "Password", forgot: "Forgot password?", min: "At least 10 characters.", sending: "Sending",
+    submitLogin: "Log in", submitRegister: "Create my account", noAccount: "No account yet?", createAccount: "Create an account",
+    already: "Already registered?", login: "Log in" },
+};
 
 export default function AuthForm({ mode }: { mode: "login" | "register" }) {
+  const t = T[useLocale()[0]];
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,7 +42,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
       });
       router.push("/dashboard");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Erreur");
+      setError(err instanceof Error ? err.message : t.error);
     } finally {
       setBusy(false);
     }
@@ -32,13 +51,13 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   return (
     <main className="grid min-h-screen bg-white lg:grid-cols-[1fr_1.1fr]">
       <aside className="graph-paper-night relative hidden flex-col justify-between p-10 lg:flex">
-        <Link href="/" aria-label="Accueil"><Logo /></Link>
+        <Link href={t.home} aria-label={t.homeLabel}><Logo /></Link>
         <div>
           <p className="display max-w-md text-4xl leading-tight text-white">
-            {isLogin ? "Reprenez vos analyses là où vous les avez laissées." : "Votre premier jeu de données analysé en quelques minutes."}
+            {isLogin ? t.pitchLogin : t.pitchRegister}
           </p>
           <p className="mt-4 max-w-md text-blue-100/80">
-            Chaque résultat est calculé par le moteur scientifique et conservé avec ses paramètres, pour être reproduit à l&apos;identique.
+            {t.pitchNote}
           </p>
         </div>
         <svg viewBox="0 0 400 90" className="w-full max-w-md" aria-hidden="true">
@@ -50,32 +69,32 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
         </svg>
       </aside>
       <div className="flex flex-col px-4 py-8 sm:px-10">
-        <Link href="/" className="lg:hidden" aria-label="Accueil"><Logo tone="dark" /></Link>
+        <Link href={t.home} className="lg:hidden" aria-label={t.homeLabel}><Logo tone="dark" /></Link>
         <form onSubmit={onSubmit} className="m-auto w-full max-w-sm space-y-4 py-10">
-          <h1 className="text-3xl text-night">{isLogin ? "Connexion" : "Créer un compte"}</h1>
-          <p className="text-sm text-gray-600">{isLogin ? "Accédez à vos projets." : "Offre gratuite, sans carte bancaire."}</p>
+          <h1 className="text-3xl text-night">{isLogin ? t.titleLogin : t.titleRegister}</h1>
+          <p className="text-sm text-gray-600">{isLogin ? t.subLogin : t.subRegister}</p>
           {!isLogin && (
-            <label className="block text-sm"><span className="mb-1 block text-gray-700">Nom complet</span>
+            <label className="block text-sm"><span className="mb-1 block text-gray-700">{t.name}</span>
               <input name="full_name" className="input" autoComplete="name" /></label>
           )}
-          <label className="block text-sm"><span className="mb-1 block text-gray-700">E-mail</span>
+          <label className="block text-sm"><span className="mb-1 block text-gray-700">{t.email}</span>
             <input name="email" type="email" required className="input" autoComplete="email" /></label>
           <label className="block text-sm">
-            <span className="mb-1 flex justify-between text-gray-700">Mot de passe
-              {isLogin && <Link className="text-electric hover:underline" href="/forgot-password">Mot de passe oublié ?</Link>}
+            <span className="mb-1 flex justify-between text-gray-700">{t.password}
+              {isLogin && <Link className="text-electric hover:underline" href="/forgot-password">{t.forgot}</Link>}
             </span>
             <input name="password" type="password" required minLength={isLogin ? 1 : 10} className="input"
                    autoComplete={isLogin ? "current-password" : "new-password"} />
-            {!isLogin && <span className="mt-1 block text-xs text-gray-500">10 caractères minimum.</span>}
+            {!isLogin && <span className="mt-1 block text-xs text-gray-500">{t.min}</span>}
           </label>
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-alerte">{error}</p>}
           <button className="btn btn-primary w-full py-2.5" disabled={busy}>
-            {busy ? <span className="compute-bars" aria-label="Envoi"><span className="!bg-white" /><span className="!bg-white" /><span className="!bg-white" /></span>
-                  : isLogin ? "Se connecter" : "Créer mon compte"}
+            {busy ? <span className="compute-bars" aria-label={t.sending}><span className="!bg-white" /><span className="!bg-white" /><span className="!bg-white" /></span>
+                  : isLogin ? t.submitLogin : t.submitRegister}
           </button>
           <p className="text-center text-sm text-gray-600">
-            {isLogin ? <>Pas encore de compte ? <Link className="font-medium text-electric hover:underline" href="/register">Créer un compte</Link></>
-                     : <>Déjà inscrit ? <Link className="font-medium text-electric hover:underline" href="/login">Se connecter</Link></>}
+            {isLogin ? <>{t.noAccount} <Link className="font-medium text-electric hover:underline" href="/register">{t.createAccount}</Link></>
+                     : <>{t.already} <Link className="font-medium text-electric hover:underline" href="/login">{t.login}</Link></>}
           </p>
         </form>
       </div>
