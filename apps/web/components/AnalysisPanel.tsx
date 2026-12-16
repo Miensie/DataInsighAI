@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import ResultView from "@/components/ResultView";
 import { api, post, type AnalysisRecord, type ColumnProfile } from "@/lib/api";
+import Chips from "@/components/Chips";
 
 type F = { key: string; label: string; t: "num" | "any" | "grp" | "multinum" | "multi" | "alpha" | "select" | "float"; optional?: boolean; options?: [string, string][] };
 const G = (extra: F[] = []): F[] => [{ key: "value", label: "Variable numérique", t: "num" }, { key: "group", label: "Variable de groupe", t: "grp" }, ...extra, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }];
@@ -131,8 +132,7 @@ export default function AnalysisPanel({ projectId, datasetId, columns }: { proje
               <select className="input" value={(vals[f.key] as string) ?? ""} onChange={(e) => set(f.key, e.target.value)}>
                 <option value="" disabled={!f.optional}>{f.optional ? "Aucune" : "Choisir…"}</option>{opts(f.t).map((c) => <option key={c}>{c}</option>)}</select>)}
             {(f.t === "multi" || f.t === "multinum") && (
-              <select multiple className="input h-28" value={(vals[f.key] as string[]) ?? []} onChange={(e) => set(f.key, Array.from(e.target.selectedOptions, (o) => o.value))}>
-                {opts(f.t).filter((c) => c !== vals.target).map((c) => <option key={c}>{c}</option>)}</select>)}
+              <Chips label={f.label} options={opts(f.t).filter((c) => c !== vals.target)} value={(vals[f.key] as string[]) ?? []} onChange={(v) => set(f.key, v)} />)}
           </label>
         ))}
       </div>

@@ -28,6 +28,8 @@ const P: Record<string, string> = {
   filter: "M3 5h18l-7 8v6l-4 2v-8z",
   calc: "M5 3h14v18H5z M8 7h8 M8 11h.01 M12 11h.01 M16 11h.01 M8 15h.01 M12 15h.01 M16 15v3 M8 18h4",
   undo: "M9 14L4 9l5-5 M4 9h10a6 6 0 0 1 0 12h-3",
+  card: "M3 6h18v12H3z M3 10h18 M7 15h3",
+  cog: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z M12 2.5v3 M12 18.5v3 M4.6 4.6l2.1 2.1 M17.3 17.3l2.1 2.1 M2.5 12h3 M18.5 12h3 M4.6 19.4l2.1-2.1 M17.3 6.7l2.1-2.1",
   check: "M5 12.5l4.5 4.5L19 7.5",
   plus: "M12 5v14 M5 12h14",
 };

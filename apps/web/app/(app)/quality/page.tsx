@@ -6,6 +6,8 @@ import DatasetPicker from "@/components/DatasetPicker";
 import DOEDesigner from "@/components/DOEDesigner";
 import { CapabilityView, ControlChartView, DOEView, GageRRView, ParetoView } from "@/components/QualityViews";
 import { api, post, type ColumnProfile, type Dataset } from "@/lib/api";
+import PageHeader from "@/components/PageHeader";
+import PlanNotice from "@/components/PlanNotice";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Tool = "control_chart" | "capability" | "gage_rr" | "pareto" | "doe_factorial";
@@ -103,22 +105,19 @@ export default function QualityPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="page-title">Outils qualité</h1>
-        <p className="page-lede">Les outils de l&apos;amélioration continue et du Lean Six Sigma, calculés sur vos mesures et vos relevés de défauts.</p>
-      </div>
+      <PageHeader icon="gauge" title="Outils qualité"
+        lede={<>Les outils de l&apos;amélioration continue et du Lean Six Sigma, calculés sur vos mesures et vos relevés de défauts.</>} />
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Outil">
         {TOOLS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tool === t.id} onClick={() => { setTool(t.id); setV({}); setDoeFactors([]); setResult(null); setError(null); }}
-                  className={`rounded-full border px-4 py-1.5 text-sm font-medium ${tool === t.id ? "border-night bg-night text-white" : "border-gray-300 bg-white text-ink hover:border-gray-400"}`}>
+                  className={`rounded-full border px-4 py-2 text-sm font-semibold transition-colors ${tool === t.id ? "border-electric bg-electric text-white shadow-[0_10px_24px_-12px_rgba(47,107,255,.9)]" : "border-gray-200 bg-white text-ink hover:border-electric/60 hover:text-electric"}`}>
             {t.title}{allowed[t.id] === false && <span className="ml-1.5 text-xs opacity-70">({t.plan})</span>}
           </button>
         ))}
       </div>
       <p className="max-w-3xl text-sm text-gray-600">{spec.help}</p>
       {locked && (
-        <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Cet outil est inclus dans l&apos;offre {spec.plan}.{" "}
-          <Link href="/billing" className="font-medium text-electric hover:underline">Voir les offres</Link></p>
+        <PlanNotice>Cet outil est inclus dans l&apos;offre {spec.plan}.</PlanNotice>
       )}
       {tool === "doe_factorial" && (
         <div className="flex gap-2" role="tablist" aria-label="Étape">

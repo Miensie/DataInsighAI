@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import Chips from "@/components/Chips";
 import Icon, { type IconName } from "@/components/Icons";
 import { api, post, type ColumnProfile, type Step } from "@/lib/api";
 
@@ -49,24 +50,6 @@ export function describeStep(s: Step): string {
     return [`${f.label.replace(/ \(.*\)$/, "")} ${shown}`];
   });
   return bits.length ? `${spec.label} : ${bits.join(" ; ")}` : spec.label;
-}
-
-/** Choix de variables par pastilles (plus simple qu'une liste à sélection multiple). */
-function Chips({ options, value, onChange }: { options: string[]; value: string[]; onChange: (v: string[]) => void }) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      {options.map((c) => {
-        const on = value.includes(c);
-        return (
-          <button key={c} type="button" aria-pressed={on} onClick={() => onChange(on ? value.filter((x) => x !== c) : [...value, c])}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors ${on ? "border-electric bg-electric text-white" : "border-gray-200 bg-white text-gray-700 hover:border-electric/60"}`}>
-            {on && <Icon name="check" className="h-3.5 w-3.5" />}{c}
-          </button>
-        );
-      })}
-      {options.length === 0 && <span className="text-sm text-gray-500">Aucune variable de ce type.</span>}
-    </div>
-  );
 }
 
 export default function TransformPanel({ datasetId, columns, steps, onChange }: {

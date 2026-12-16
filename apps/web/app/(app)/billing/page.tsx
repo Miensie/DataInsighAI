@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api, post, type Usage, type User } from "@/lib/api";
 import PricingCards, { type PlanInfo, type PublicOffer } from "@/components/PricingCards";
+import PageHeader from "@/components/PageHeader";
 
 type Offer = PublicOffer;
 type BillingConfig = { enabled: boolean; is_owner: boolean; plan: string; plan_expires_at: string | null; offers: Offer[] };
@@ -94,13 +95,9 @@ export default function Billing() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="page-title">Offre et paiement</h1>
-        <p className="page-lede">
-          Les offres payantes sont des pass prépayés : vous payez une durée (Mobile Money, carte… selon votre pays), sans
-          prélèvement automatique. À l&apos;échéance, l&apos;espace repasse en offre gratuite ; rachetez un pass pour prolonger.
-        </p>
-      </div>
+      <PageHeader icon="card" title="Offre et paiement"
+        lede={<>Les offres payantes sont des pass prépayés : vous payez une durée (Mobile Money, carte… selon votre pays), sans
+          prélèvement automatique. À l&apos;échéance, l&apos;espace repasse en offre gratuite ; rachetez un pass pour prolonger.</>} />
 
       {u && (
         <section className="card flex flex-wrap items-end justify-between gap-4">

@@ -5,6 +5,7 @@ import AnalysisPanel from "@/components/AnalysisPanel";
 import AutoAnalysis from "@/components/AutoAnalysis";
 import UsageTemplates from "@/components/UsageTemplates";
 import { api, type ColumnProfile, type Dataset, type Project } from "@/lib/api";
+import PageHeader from "@/components/PageHeader";
 
 type Profile = { columns: ColumnProfile[]; n_duplicate_rows: number };
 
@@ -50,10 +51,8 @@ export default function StatisticalAnalysisPage() {
   const ds = datasets.find((d) => d.id === datasetId);
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="page-title">Analyser</h1>
-        <p className="mt-1 text-sm text-gray-600">Lancez l&apos;analyse automatique de votre fichier, ou choisissez vous-même une méthode. Tous les résultats sont calculés par le moteur scientifique.</p>
-      </div>
+      <PageHeader icon="sigma" title="Analyser"
+        lede={<>Lancez l&apos;analyse automatique de votre fichier, ou choisissez vous-même une méthode. Tous les résultats sont calculés par le moteur scientifique.</>} />
       <section className="card grid gap-4 md:grid-cols-2">
         <label className="text-sm">Projet
           <select className="input" value={projectId} onChange={(e) => setProjectId(e.target.value)}>

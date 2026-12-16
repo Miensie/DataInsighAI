@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 import { api, post, type Dataset, type Project, type ColumnProfile } from "@/lib/api";
 import ModelsPanel from "@/components/ModelsPanel";
+import PageHeader from "@/components/PageHeader";
+import PlanNotice from "@/components/PlanNotice";
+import Chips from "@/components/Chips";
 
 type Profile = { columns: ColumnProfile[] };
 type CVMetric = { mean: number; std: number };
@@ -85,12 +88,10 @@ export default function MachineLearningPage() {
 
   return (
     <div className="space-y-6">
-      <h1 className="page-title">Machine Learning supervisé</h1>
+      <PageHeader icon="brain" title="Machine Learning supervisé"
+        lede="Entraînez et comparez des modèles de régression ou de classification sur vos données, puis utilisez le meilleur pour prédire sur un nouveau fichier." />
       {mlAllowed === false && (
-        <p className="rounded-xl border border-ambre/30 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          Le Machine Learning et les prédictions ne sont pas inclus dans votre offre actuelle (disponibles à partir de
-          l&apos;offre Professional). <a className="font-medium underline" href="/billing">Voir les offres</a>
-        </p>
+        <PlanNotice>Le Machine Learning et les prédictions sont disponibles à partir de l&apos;offre Professional.</PlanNotice>
       )}
       <section className="card grid gap-4 md:grid-cols-2">
         <label className="text-sm">Projet
@@ -124,13 +125,10 @@ export default function MachineLearningPage() {
             <option value="">Choisir…</option>{columns.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
           </select>
         </label>
-        <label className="text-sm">Variables explicatives
-          <select multiple className="input h-28" value={features} onChange={(e) =>
-            setFeatures(Array.from(e.target.selectedOptions, (o) => o.value))}>
-            {columns.filter((c) => c.name !== target).map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
-          </select>
-        </label>
-        <button className="btn btn-primary md:col-span-2" disabled={!datasetId || !target || features.length === 0 || busy || mlAllowed === false}
+        <div className="text-sm md:col-span-2">Variables explicatives
+          <Chips label="Variables explicatives" options={columns.filter((c) => c.name !== target).map((c) => c.name)} value={features} onChange={setFeatures} />
+        </div>
+        <button className="btn btn-primary rounded-full py-2.5 md:col-span-2" disabled={!datasetId || !target || features.length === 0 || busy || mlAllowed === false}
                 onClick={train}>{busy ? "Entraînement…" : "Entraîner le modèle"}</button>
       </section>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}

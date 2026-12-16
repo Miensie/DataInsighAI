@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from "react";
 import { KINDS } from "@/components/AnalysisPanel";
 import DatasetPicker from "@/components/DatasetPicker";
 import { api, post, type AnalysisRecord, type Project, type Usage } from "@/lib/api";
+import PageHeader from "@/components/PageHeader";
+import PlanNotice from "@/components/PlanNotice";
 
 type Report = { id: string; project_id: string; title: string; format: string; size_bytes: number; analysis_ids: string[]; created_at: string };
 const FORMATS = [
@@ -69,18 +71,12 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="page-title">Rapports</h1>
-        <p className="page-lede">
-          Un rapport rassemble des analyses déjà exécutées : présentation des données, objectif, méthodologie, résultats,
-          graphiques, interprétations, conclusion et limites. Le nom et le logo de votre espace (Paramètres) figurent sur la page de titre.
-        </p>
-      </div>
+      <PageHeader icon="file" title="Rapports"
+        lede={<>Un rapport rassemble des analyses déjà exécutées : présentation des données, objectif, méthodologie, résultats,
+          graphiques, interprétations, conclusion et limites. Le nom et le logo de votre espace (Paramètres) figurent sur la page de titre.</>} />
 
       {!canExport && (
-        <p className="rounded-xl border border-ambre/30 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          L&apos;export de rapports n&apos;est pas inclus dans l&apos;offre gratuite. <a className="font-medium underline" href="/billing">Voir les offres</a>
-        </p>
+        <PlanNotice>L&apos;export de rapports est inclus à partir de l&apos;offre Starter.</PlanNotice>
       )}
 
       <DatasetPicker withDataset={false} onProject={setProject} />

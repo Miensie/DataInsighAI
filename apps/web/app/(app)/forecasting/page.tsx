@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import DatasetPicker from "@/components/DatasetPicker";
 import ForecastView from "@/components/ForecastView";
 import { api, post, type ColumnProfile, type Dataset } from "@/lib/api";
+import PageHeader from "@/components/PageHeader";
+import PlanNotice from "@/components/PlanNotice";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const DATE_HINT = /date|jour|mois|semaine|p[ée]riode|ann[ée]e|trimestre|day|month|week|year|time/i;
@@ -53,14 +55,11 @@ export default function ForecastingPage() {
   const numCols = columns.filter((c) => c.kind === "numeric" && !c.is_constant);
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="page-title">Prévisions</h1>
-        <p className="page-lede">Prévoyez les prochains jours, mois ou trimestres à partir de votre historique : ventes, commandes,
-          production, consommation… DataEasy repère la tendance et les saisons, et indique la marge d&apos;incertitude.</p>
-      </div>
+      <PageHeader icon="forecast" title="Prévisions"
+        lede={<>Prévoyez les prochains jours, mois ou trimestres à partir de votre historique : ventes, commandes,
+          production, consommation… DataEasy repère la tendance et les saisons, et indique la marge d&apos;incertitude.</>} />
       {allowed === false && (
-        <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Les prévisions sont incluses à partir de l&apos;offre Professional.{" "}
-          <Link href="/billing" className="font-medium text-electric hover:underline">Voir les offres</Link></p>
+        <PlanNotice>Les prévisions sont incluses à partir de l&apos;offre Professional.</PlanNotice>
       )}
       <DatasetPicker onChange={setDs} />
       {ds && columns.length > 0 && (

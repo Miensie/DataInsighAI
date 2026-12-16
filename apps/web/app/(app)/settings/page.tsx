@@ -5,14 +5,15 @@ import { useEffect, useState } from "react";
 import { api, post, type User } from "@/lib/api";
 import { ASSISTANT_ENABLED } from "@/lib/features";
 import TeamSection from "@/components/TeamSection";
+import PageHeader from "@/components/PageHeader";
 
 type Org = { id: string; name: string; plan: string; has_logo: boolean; members: number; is_owner: boolean; ai_consent: boolean };
 
 function Section({ title, desc, children }: { title: string; desc: string; children: React.ReactNode }) {
   return (
-    <section className="grid gap-4 border-t border-gray-200 py-8 first:border-t-0 first:pt-0 md:grid-cols-[1fr_2fr]">
+    <section className="grid gap-4 border-t border-gray-200/70 py-8 md:grid-cols-[1fr_2fr]">
       <div>
-        <h2 className="font-semibold text-night">{title}</h2>
+        <h2 className="text-lg font-bold text-night">{title}</h2>
         <p className="mt-1 text-sm text-gray-600">{desc}</p>
       </div>
       <div className="card space-y-4">{children}</div>
@@ -58,8 +59,8 @@ export default function SettingsPage() {
   if (!user || !org) return <span className="compute-bars" aria-label="Chargement"><span /><span /><span /></span>;
   return (
     <div>
-      <h1 className="page-title">Paramètres</h1>
-      <p className="page-lede mb-8">Compte, sécurité et identité de votre espace dans les rapports.</p>
+      <PageHeader icon="cog" title="Paramètres" lede="Compte, sécurité et identité de votre espace dans les rapports." />
+      <div className="mt-8" />
 
       <Section title="Profil" desc={`Connecté avec ${user.email}.`}>
         <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); profile.run(() => api("/auth/me", { method: "PATCH", body: JSON.stringify({ full_name: name }) }), "Profil enregistré."); }}>
