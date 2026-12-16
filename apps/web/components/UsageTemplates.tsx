@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api, post, type ColumnProfile } from "@/lib/api";
 import { FindingsView, type AutoResult } from "@/components/AutoAnalysis";
 
-type Role = { key: string; label: string; kind: "numeric" | "category" | "number"; required: boolean; multiple: boolean };
+type Role = { key: string; label: string; kind: "numeric" | "category" | "date" | "number"; required: boolean; multiple: boolean };
 type Template = { id: string; title: string; description: string; roles: Role[] };
 type Value = string | string[];
 
@@ -23,6 +23,7 @@ export default function UsageTemplates({ datasetId, columns, onDone }: {
   useEffect(() => { api<Template[]>("/usage-templates").then(setTemplates).catch(() => {}); }, []);
 
   const numeric = columns.filter((c) => c.kind === "numeric" && !c.is_constant).map((c) => c.name);
+  const dateLike = columns.filter((c) => c.kind !== "numeric" && c.kind !== "boolean").map((c) => c.name); // vérifié côté serveur
   const category = columns.filter((c) => c.kind !== "numeric" && c.kind !== "datetime" && c.n_unique >= 2 && c.n_unique <= MAX_GROUPS).map((c) => c.name);
 
   function choose(t: Template) { setTpl(t); setRoles({}); setRes(null); setError(null); }
@@ -68,7 +69,7 @@ export default function UsageTemplates({ datasetId, columns, onDone }: {
             {tpl.roles.map((r) => {
               // une colonne ne joue qu'un seul rôle : on retire celles déjà choisies ailleurs
               const taken = new Set(Object.entries(roles).filter(([k]) => k !== r.key).flatMap(([, v]) => (Array.isArray(v) ? v : [v])));
-              const opts = (r.kind === "numeric" ? numeric : category).filter((c) => !taken.has(c));
+              const opts = (r.kind === "numeric" ? numeric : r.kind === "date" ? dateLike : category).filter((c) => !taken.has(c));
               const label = <span className="mb-1 block text-gray-600">{r.label}{r.required ? "" : " (facultatif)"}</span>;
               if (r.kind === "number") {
                 return <label key={r.key} className="text-sm">{label}

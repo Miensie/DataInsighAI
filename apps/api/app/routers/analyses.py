@@ -177,4 +177,5 @@ def public_plans():
              "max_analyses_per_month": l.max_analyses_per_month, "ai_tokens_per_month": l.ai_tokens_per_month,
              "can_export_reports": l.can_export_reports, "max_members": l.max_members,
              "hypothesis_tests": "ttest_independent" in l.kinds, "multivariate": "pca_analysis" in l.kinds, "machine_learning": "ml_regression" in l.kinds,
+             "forecasting": "forecast" in l.kinds,
              "n_methods": len(l.kinds)} for name, l in PLANS.items()]

@@ -23,6 +23,7 @@ from fastapi import HTTPException
 
 from datainsight_engine import __version__ as ENGINE_VERSION
 from datainsight_engine import hypothesis as H
+from datainsight_engine.forecasting import detect_date_columns
 from datainsight_engine.profiling import profile_dataframe
 
 from .analysis_registry import REGISTRY
@@ -40,7 +41,7 @@ MIN_GROUP = 3
 MAX_GROUPS = 12
 
 # Offre minimale qui inclut chaque analyse (affichée quand l'offre actuelle ne la permet pas)
-_NEEDS = {"ttest_independent": "Starter", "anova_oneway": "Starter", "mann_whitney": "Starter",
+_NEEDS = {"forecast": "Starter", "ttest_independent": "Starter", "anova_oneway": "Starter", "mann_whitney": "Starter",
           "kruskal_wallis": "Starter", "chi2": "Starter"}
 _TEST_NAMES = {"ttest_independent": "test t de Welch", "anova_oneway": "ANOVA à un facteur",
                "mann_whitney": "test de Mann-Whitney", "kruskal_wallis": "test de Kruskal-Wallis", "chi2": "test du khi-deux"}
@@ -61,6 +62,12 @@ def num(x: Any) -> str:
     if "." in s and "e" not in s:
         s = s.rstrip("0").rstrip(".")
     return s.replace(".", ",")
+
+
+def pct(x: float) -> str:
+    """Pourcentage à une décimale, virgule française (12,7 ; 70)."""
+    s = f"{x:.1f}"
+    return (s[:-2] if s.endswith(".0") else s).replace(".", ",")
 
 
 def pval(p: float) -> str:
@@ -259,6 +266,29 @@ def association(r: _Runner, a: str, b: str) -> list[dict]:
                      aid, "chi2", False)]
 
 
+def forecast_finding(r: _Runner, date: str, value: str, horizon: int = 6, aggregation: str = "sum") -> list[dict]:
+    """Prévision ETS de value selon date, résumée en une phrase (tendance attendue et fiabilité sur le passé)."""
+    got = r.run("forecast", {"date": date, "value": value, "horizon": horizon, "aggregation": aggregation},
+                f"Prévoir {value} sur les prochaines périodes")
+    if not got:
+        return []
+    aid, res = got
+    sm, bt = res["summary"], res.get("backtest") or {}
+    h, unit = res["horizon"], {"D": "jour(s)", "W": "semaine(s)", "M": "mois", "Q": "trimestre(s)", "Y": "année(s)"}[res["frequency"]]
+    text = (f"Prévision de {q(value)} pour les {h} prochains {unit} : {num(sm['forecast_mean'])} en moyenne par période "
+            f"({'somme' if res['aggregation'] == 'sum' else 'moyenne'} {res['frequency_label']}), contre {num(sm['recent_mean'])} "
+            f"sur les {h} derniers")
+    if sm.get("change_percent") is not None:
+        text += f", soit {'+' if sm['change_percent'] >= 0 else ''}{pct(sm['change_percent'])} %"
+    text += f". Modèle : {res['model']}."
+    if bt.get("mape_percent") is not None:
+        text += f" Sur les {bt['periods']} dernières périodes connues, l'erreur moyenne aurait été de {pct(bt['mape_percent'])} %."
+    if bt.get("improvement_percent") is not None and bt["improvement_percent"] <= 0:
+        text += " Ce modèle ne fait pas mieux qu'une prévision naïve : à prendre avec prudence."
+    key = sm.get("change_percent") is not None and abs(sm["change_percent"]) >= 5
+    return [_finding(f"Prévision de {value}", text, aid, "forecast", key)]
+
+
 def package(r: _Runner, profile: dict, values: list[str], groups: list[str], ids: list[str], findings: list[dict],
             title: str | None = None, quality: list[str] | None = None) -> dict[str, Any]:
     return {
@@ -291,6 +321,9 @@ def run(db, user: User, org: Organization, ds: Dataset, df: pd.DataFrame) -> dic
             findings += compare(r, df, v, g)
     if len(groups) >= 2:
         findings += association(r, groups[0], groups[1])
+    dates = detect_date_columns(df)
+    if dates and values:
+        findings += forecast_finding(r, dates[0], values[0])
     if not values and not groups:
         findings.append(_finding("Colonnes à préparer", "Aucune colonne n'est directement exploitable : vérifiez les formats "
                                  "(nombres stockés comme texte, dates) dans le Data Explorer.", None, "", False))

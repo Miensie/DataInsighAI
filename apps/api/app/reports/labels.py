@@ -11,6 +11,7 @@ KIND_LABELS = {
     "ml_regression": "Machine Learning — régression", "ml_classification": "Machine Learning — classification",
     "pca_analysis": "Analyse en composantes principales (ACP)", "kmeans": "Classification k-means",
     "hierarchical_clustering": "Classification ascendante hiérarchique (CAH)",
+    "forecast": "Prévision (lissage exponentiel ETS)",
 }
 METHOD_NOTES = {
     "ttest_independent": "Calcul : scipy.stats.ttest_ind.", "anova_oneway": "Calcul : scipy.stats.f_oneway.",
@@ -21,6 +22,7 @@ METHOD_NOTES = {
     "pca_analysis": "Calcul : décomposition en valeurs singulières (numpy) des variables centrées-réduites.",
     "kmeans": "Calcul : scikit-learn KMeans (10 initialisations), silhouette moyenne.",
     "hierarchical_clustering": "Calcul : scipy.cluster.hierarchy (linkage), corrélation cophénétique.",
+    "forecast": "Calcul : statsmodels ETSModel (erreur additive), modèle choisi par AICc, contrôle sur les dernières périodes.",
 }
 _LABELS = {
     "n": "n", "n_missing": "Manquants", "mean": "Moyenne", "median": "Médiane", "std": "Écart-type", "min": "Min",

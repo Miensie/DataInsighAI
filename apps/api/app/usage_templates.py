@@ -15,11 +15,14 @@ from fastapi import HTTPException
 
 from datainsight_engine.profiling import profile_dataframe
 
-from .auto_analysis import (MAX_GROUPS, _finding, _Runner, association, compare, correlations, describe, num, package,
-                            pval, q)
+from datainsight_engine.forecasting import parse_dates
+
+from .auto_analysis import (MAX_GROUPS, _finding, _Runner, association, compare, correlations, describe, forecast_finding,
+                            num, package, pct, pval, q)
 from .models import Dataset, Organization, User
 
-# kind : "numeric" (une colonne de nombres), "category" (une colonne de groupes), "number" (une valeur saisie)
+# kind : "numeric" (une colonne de nombres), "category" (une colonne de groupes), "date" (une colonne de dates),
+#        "number" (une valeur saisie)
 TEMPLATES: dict[str, dict] = {
     "ventes": {
         "title": "Ventes et commerce",
@@ -28,6 +31,7 @@ TEMPLATES: dict[str, dict] = {
             {"key": "montant", "label": "Montant des ventes ou quantité", "kind": "numeric", "required": True, "multiple": False},
             {"key": "groupes", "label": "Ce qui distingue les ventes (région, produit, canal, vendeur…)", "kind": "category", "required": True, "multiple": True},
             {"key": "facteurs", "label": "Ce qui pourrait les influencer (prix, remise, publicité…)", "kind": "numeric", "required": False, "multiple": True},
+            {"key": "date", "label": "Date de la vente, pour prévoir les prochains mois", "kind": "date", "required": False, "multiple": False},
         ],
     },
     "qualite": {
@@ -71,11 +75,6 @@ TEMPLATES: dict[str, dict] = {
 }
 
 
-def pct(x: float) -> str:
-    """Pourcentage à une décimale, virgule française (12,7)."""
-    return f"{x:.1f}".replace(".", ",").replace(",0", "") if abs(x) < 1000 else num(x)
-
-
 def public_list() -> list[dict]:
     return [{"id": k, **v} for k, v in TEMPLATES.items()]
 
@@ -111,6 +110,8 @@ def _validate(tpl: dict, roles: dict[str, Any], df: pd.DataFrame, profile: dict)
             info = kinds[c]
             if role["kind"] == "numeric" and info["kind"] != "numeric":
                 raise HTTPException(422, f"{q(c)} ne contient pas des nombres ({role['label']}).")
+            if role["kind"] == "date" and parse_dates(df[c].dropna()).notna().mean() < 0.9:
+                raise HTTPException(422, f"{q(c)} ne contient pas des dates lisibles (ex. 2026-12-15 ou 15/12/2026).")
             if role["kind"] == "category" and not (2 <= info["n_unique"] <= MAX_GROUPS):
                 raise HTTPException(422, f"{q(c)} a {info['n_unique']} valeurs différentes : il en faut entre 2 et "
                                          f"{MAX_GROUPS} pour former des groupes ({role['label']}).")
@@ -237,6 +238,8 @@ def run(db, user: User, org: Organization, ds: Dataset, df: pd.DataFrame, templa
         if R["facteurs"]:
             f += correlations(r, values, focus=R["montant"])
             f += explain(r, R["montant"], R["facteurs"])
+        if R["date"]:
+            f += forecast_finding(r, R["date"], R["montant"])
 
     elif template_id == "qualite":
         values, groups = [R["mesure"]], [g for g in (R["lot"], R["defaut"]) if g]

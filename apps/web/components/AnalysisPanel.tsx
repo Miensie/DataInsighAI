@@ -10,6 +10,8 @@ const PAIR: F[] = [{ key: "col_a", label: "Mesure A", t: "num" }, { key: "col_b"
 const K_OPTS: [string, string][] = ["3", "2", "4", "5", "6", "7", "8"].map((k) => [k, `${k} groupes`]);
 const STD_OPTS: [string, string][] = [["true", "Variables centrées-réduites — recommandé"], ["false", "Unités d'origine"]];
 
+const FREQ_OPTS: [string, string][] = [["auto", "Automatique"], ["D", "Jour"], ["W", "Semaine"], ["M", "Mois"], ["Q", "Trimestre"], ["Y", "Année"]];
+const AGG_OPTS: [string, string][] = [["sum", "Somme (ventes, quantités)"], ["mean", "Moyenne (prix, températures)"]];
 export const KINDS: { id: string; group: string; label: string; fields: F[] }[] = [
   { id: "descriptive", group: "Descriptif", label: "Statistiques descriptives", fields: [{ key: "columns", label: "Variables (vide = toutes les numériques)", t: "multinum", optional: true }] },
   { id: "correlation", group: "Descriptif", label: "Matrice de corrélation", fields: [{ key: "columns", label: "Variables (vide = toutes)", t: "multinum", optional: true }, { key: "method", label: "Méthode", t: "select", options: [["pearson", "Pearson"], ["spearman", "Spearman"], ["kendall", "Kendall"]] }] },
@@ -35,6 +37,7 @@ export const KINDS: { id: string; group: string; label: string; fields: F[] }[] 
   { id: "pca_analysis", group: "Multivarié", label: "Analyse en composantes principales (ACP)", fields: [{ key: "columns", label: "Variables (vide = toutes les numériques, au moins 2)", t: "multinum", optional: true }] },
   { id: "kmeans", group: "Multivarié", label: "Classification k-means (groupes d'observations)", fields: [{ key: "columns", label: "Variables (vide = toutes les numériques)", t: "multinum", optional: true }, { key: "k", label: "Nombre de groupes", t: "select", options: K_OPTS }, { key: "standardize", label: "Échelle", t: "select", options: STD_OPTS }] },
   { id: "hierarchical_clustering", group: "Multivarié", label: "Classification ascendante hiérarchique (CAH)", fields: [{ key: "columns", label: "Variables (vide = toutes les numériques)", t: "multinum", optional: true }, { key: "k", label: "Nombre de groupes", t: "select", options: K_OPTS }, { key: "method", label: "Critère d'agrégation", t: "select", options: [["ward", "Ward (groupes compacts) — recommandé"], ["average", "Lien moyen"], ["complete", "Lien complet"], ["single", "Lien simple"]] }, { key: "standardize", label: "Échelle", t: "select", options: STD_OPTS }] },
+  { id: "forecast", group: "Prévision", label: "Prévision d'une série dans le temps", fields: [{ key: "date", label: "Colonne de dates", t: "any" }, { key: "value", label: "Valeur à prévoir", t: "num" }, { key: "horizon", label: "Horizon", t: "select", options: [["12", "12 périodes"], ["6", "6 périodes"], ["3", "3 périodes"], ["24", "24 périodes"]] }, { key: "freq", label: "Regrouper par", t: "select", options: FREQ_OPTS }, { key: "aggregation", label: "Valeur par période", t: "select", options: AGG_OPTS }] },
 ];
 const LABEL = Object.fromEntries(KINDS.map((k) => [k.id, k.label]));
 const GROUPS = [...new Set(KINDS.map((k) => k.group))];

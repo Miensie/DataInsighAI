@@ -80,6 +80,18 @@ def _figures(kind, p, r, df) -> list[Figure]:
         for col in [c for c in r if isinstance(r[c], dict)][:4]:
             if col in df:
                 figs.append(_hist(_num(df, col), col))
+    if kind == "forecast" and r.get("history") and r.get("forecast"):
+        h, f = r["history"], r["forecast"]
+        hx, fx = pd.to_datetime([p["date"] for p in h]), pd.to_datetime([p["date"] for p in f])
+        fig, ax = plt.subplots(figsize=(6.5, 3))
+        ax.plot(hx, [p["value"] for p in h], color=NIGHT, linewidth=1.4, label="Observé")
+        ax.fill_between(fx, [p["lower"] for p in f], [p["upper"] for p in f], color=ELECTRIC, alpha=0.18,
+                        label=f"Intervalle {round(100 * r.get('confidence', 0.95))} %")
+        ax.plot(fx, [p["mean"] for p in f], color=ELECTRIC, linewidth=1.6, linestyle="--", label="Prévision")
+        ax.legend(fontsize=7, frameon=False)
+        ax.tick_params(labelsize=7)
+        fig.autofmt_xdate()
+        figs.append(Figure(_png(fig), f"Prévision de « {r.get('value', '')} »"))
     if kind == "correlation" and r.get("matrix"):
         m, cols = np.array(r["matrix"], dtype=float), r.get("columns", [])
         fig, ax = plt.subplots(figsize=(1.2 + 0.55 * len(cols), 1 + 0.5 * len(cols)))

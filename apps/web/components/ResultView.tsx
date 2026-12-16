@@ -1,6 +1,7 @@
 "use client";
 import { CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
 import ChartView from "@/components/Charts";
+import ForecastView from "@/components/ForecastView";
 import { HierarchicalView, KMeansView, MLView, PCAView } from "@/components/MultivariateView";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -215,5 +216,6 @@ export default function ResultView({ kind, result }: { kind: string; result: any
   if (kind === "kmeans") return <KMeansView r={result} />;
   if (kind === "hierarchical_clustering") return <HierarchicalView r={result} />;
   if (kind.startsWith("ml_")) return <MLView r={result} />;
+  if (kind === "forecast") return <ForecastView r={result} />;
   return <TestResult r={result} />;
 }

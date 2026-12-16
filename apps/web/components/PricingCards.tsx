@@ -5,7 +5,7 @@ import { useMemo, useState, type ReactNode } from "react";
 export type PlanInfo = {
   plan: string; max_projects: number; max_datasets: number; max_file_mb: number; max_analyses_per_month: number;
   ai_tokens_per_month: number; can_export_reports: boolean; max_members: number; hypothesis_tests: boolean;
-  multivariate?: boolean; machine_learning: boolean;
+  multivariate?: boolean; machine_learning: boolean; forecasting?: boolean;
 };
 /** Pass en vente, tel que renvoyé par GET /billing/offers ou /billing/config (prix = texte affiché tel quel). */
 export type PublicOffer = { id: string; plan: string; days: number; label: string; price: string; price_note?: string };
@@ -35,6 +35,7 @@ function features(p: PlanInfo): [string, boolean][] {
     ["Statistiques descriptives et corrélations", true],
     ["Tests de comparaison et régressions", p.hypothesis_tests],
     ["ACP, k-means et classification hiérarchique", !!p.multivariate],
+    ["Prévisions sur les prochains mois", !!p.forecasting],
     ["Machine Learning et prédictions", p.machine_learning],
     ["Rapports PDF, Word et Excel à votre logo", p.can_export_reports],
     [p.max_members > 1 ? `Équipe jusqu'à ${n(p.max_members)} membres` : "1 utilisateur", true],

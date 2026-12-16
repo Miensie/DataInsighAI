@@ -5,7 +5,8 @@ _FREE = frozenset({"descriptive", "correlation", "normality"})
 _STARTER = _FREE | {"ttest_independent", "ttest_paired", "anova_oneway", "mann_whitney",
                     "kruskal_wallis", "chi2", "wilcoxon", "bartlett", "levene", "tukey_hsd",
                     "welch_anova", "anova_twoway", "friedman", "lilliefors", "polynomial_regression", "regularized_regression",
-                    "linear_regression", "logistic_regression", "pca_analysis", "kmeans", "hierarchical_clustering"}
+                    "linear_regression", "logistic_regression", "pca_analysis", "kmeans", "hierarchical_clustering",
+                    "forecast"}
 _PRO = _STARTER | {"ml_regression", "ml_classification"}
 
 

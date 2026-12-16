@@ -35,7 +35,7 @@ const METHODS = ["Test t de Welch", "ANOVA à deux facteurs", "Tukey HSD", "Mann
 // Usages présentés à égalité : DataEasy s'adresse à tous. Uniquement des analyses que le logiciel sait faire aujourd'hui.
 const USES = [
   { t: "Ventes et commerce", q: "Les ventes diffèrent-elles d'une région à l'autre ? Qu'est-ce qui les fait varier ?",
-    d: "Part de chaque région ou produit dans le total, comparaison de groupes et effet du prix ou des remises." },
+    d: "Part de chaque région ou produit dans le total, effet du prix ou des remises et prévision des prochains mois." },
   { t: "Qualité et production", q: "Les trois lots ont-ils la même teneur moyenne ?",
     d: "Capabilité (Cp, Cpk) face aux spécifications, Pareto des défauts, comparaison des lots et de leur dispersion." },
   { t: "Enquêtes et satisfaction", q: "La satisfaction dépend-elle de l'âge ou du canal d'achat ?",
@@ -83,6 +83,7 @@ const ROWS: [string, (p: PlanInfo) => string | boolean][] = [
   ["Tokens d'assistant IA par mois", (p) => n(p.ai_tokens_per_month)],
   ["Tests de comparaison et régressions", (p) => p.hypothesis_tests],
   ["ACP, k-means et classification hiérarchique", (p) => !!p.multivariate],
+  ["Prévisions (séries temporelles)", (p) => !!p.forecasting],
   ["Machine Learning et prédictions", (p) => p.machine_learning],
   ["Export de rapports", (p) => p.can_export_reports],
   ["Membres", (p) => n(p.max_members)],
