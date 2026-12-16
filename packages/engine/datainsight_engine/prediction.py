@@ -48,6 +48,19 @@ def fit_model(df: pd.DataFrame, task: str, target: str, features: list[str], alg
     return model, evaluation
 
 
+def fit_final(df: pd.DataFrame, task: str, target: str, features: list[str], algorithm: str,
+              random_state: int = 42) -> tuple[Pipeline, dict[str, str], int]:
+    """Seulement le modèle final sur toutes les observations, quand l'évaluation a déjà été faite (même jeu, mêmes
+    paramètres) : évite de refaire l'échantillon de test et la validation croisée."""
+    if task not in ("regression", "classification"):
+        raise AnalysisInputError("Tâche inconnue.")
+    X, y, preprocessor = _prepare(df, target, features)
+    model = Pipeline([("preprocessor", preprocessor), ("model", _estimator(task, algorithm, random_state))])
+    model.fit(X, y)
+    schema = {c: ("numeric" if pd.api.types.is_numeric_dtype(X[c]) else "categorical") for c in features}
+    return model, schema, int(len(X))
+
+
 def dump_model(model: Pipeline) -> bytes:
     import joblib
     buf = io.BytesIO()

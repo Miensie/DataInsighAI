@@ -27,6 +27,7 @@ export default function ModelsPanel(props: {
   const [models, setModels] = useState<SavedModel[]>([]);
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<string>("");
   const [newData, setNewData] = useState("");
@@ -40,13 +41,22 @@ export default function ModelsPanel(props: {
 
   const canSave = datasetId && target && features.length > 0 && algorithm !== "compare" && name.trim();
 
+  // L'entraînement tourne en arrière-plan côté serveur : on interroge la tâche toutes les 2 secondes.
   async function save() {
-    setError(null); setBusy(true);
+    setError(null); setBusy(true); setElapsed(0);
     try {
-      const m = await post<SavedModel>(`/datasets/${datasetId}/models`, {
+      const { job_id } = await post<{ job_id: string }>(`/datasets/${datasetId}/models`, {
         name: name.trim(), task: task === "ml_regression" ? "regression" : "classification", target, features, algorithm, cv_folds: cvFolds,
       });
-      setName(""); setSelected(m.id); load();
+      const started = Date.now();
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 2000));
+        setElapsed(Math.round((Date.now() - started) / 1000));
+        const j = await api<{ status: string; model?: SavedModel; error?: string }>(`/model-jobs/${job_id}`);
+        if (j.status === "done" && j.model) { setName(""); setSelected(j.model.id); load(); break; }
+        if (j.status === "error") throw new Error(j.error || "Entraînement impossible");
+        if (Date.now() - started > 20 * 60 * 1000) throw new Error("L'entraînement dure plus de 20 minutes. Réessayez avec moins de lignes ou un modèle plus simple.");
+      }
     } catch (e) { setError(e instanceof Error ? e.message : "Erreur pendant l'enregistrement"); }
     finally { setBusy(false); }
   }
@@ -78,10 +88,10 @@ export default function ModelsPanel(props: {
         <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">Nom du modèle</span>
           <input className="input" value={name} maxLength={200} placeholder="Ex. Rendement - Random Forest" onChange={(e) => setName(e.target.value)} />
         </label>
-        <button className="btn btn-primary rounded-full px-5 py-2.5" disabled={!canSave || busy || !allowed} onClick={save}>{busy ? "Entraînement…" : "Entraîner et enregistrer"}</button>
+        <button className="btn btn-primary rounded-full px-5 py-2.5" disabled={!canSave || busy || !allowed} onClick={save}>{busy ? `Entraînement… ${elapsed ? `${elapsed} s` : ""}` : "Entraîner et enregistrer"}</button>
       </div>
       {algorithm === "compare" && <p className="text-xs text-gray-500">Choisissez un algorithme précis (pas « Comparer ») pour enregistrer un modèle.</p>}
-      <p className="text-xs text-gray-500">Le modèle est évalué sur un échantillon de test, puis ré-entraîné sur toutes les lignes. L&apos;entraînement compte comme une analyse dans votre quota mensuel.</p>
+      <p className="text-xs text-gray-500">Le modèle est évalué sur un échantillon de test, puis ré-entraîné sur toutes les lignes. Si vous venez de cliquer sur « Entraîner le modèle » avec les mêmes réglages, cette évaluation est réutilisée et ne compte pas une seconde fois dans votre quota. Sur un gros fichier, l&apos;entraînement peut prendre plusieurs minutes : vous pouvez rester sur la page.</p>
 
       {models.length > 0 && (
         <div className="space-y-4 border-t border-gray-100 pt-5">

@@ -9,6 +9,9 @@ import hmac
 import io
 import logging
 import tempfile
+import threading
+import time
+import uuid
 from pathlib import Path
 from typing import Literal
 
@@ -20,13 +23,14 @@ from sqlalchemy import select
 
 from datainsight_engine import __version__ as ENGINE_VERSION
 from datainsight_engine.hypothesis import AnalysisInputError
-from datainsight_engine.prediction import dump_model, fit_model, load_model, predict
+from datainsight_engine.prediction import dump_model, fit_final, fit_model, load_model, predict
 from datainsight_engine.transforms import TransformError
 
 from ..config import get_settings
 from ..deps import DB, CurrentUser, audit, get_org, get_owned
 from ..jsonutil import to_jsonable
-from ..models import Analysis, Dataset, Project, TrainedModel
+from ..db import SessionLocal
+from ..models import Analysis, Dataset, Project, TrainedModel, User
 from ..plans import limits_for
 from ..quotas import check_analysis_allowed
 from ..services import load_dataframe
@@ -71,31 +75,54 @@ def _summary_metrics(evaluation: dict) -> dict:
     return to_jsonable({k: evaluation[k] for k in keep if k in evaluation})
 
 
-@router.post("/datasets/{dataset_id}/models", status_code=201)
-def train_model(dataset_id: str, body: TrainIn, user: CurrentUser, db: DB):
+# --- Entraînement en arrière-plan ---------------------------------------------------------------------------------
+# Une forêt aléatoire peut demander plusieurs minutes sur une petite machine (offre gratuite de Render) : la requête
+# HTTP dépasserait le délai du proxy (504). La requête crée donc une tâche et répond tout de suite ; le navigateur
+# interroge ensuite /model-jobs/{id}. Les tâches sont gardées en mémoire (une instance) pendant une heure.
+_JOBS: dict[str, dict] = {}
+_JOBS_LOCK = threading.Lock()
+_JOB_TTL = 3600
+
+
+def _same_params(a: Analysis, body: TrainIn) -> bool:
+    p = a.params or {}
+    return (p.get("target") == body.target and list(p.get("features") or []) == list(body.features)
+            and p.get("algorithm") == body.algorithm and float(p.get("test_size", 0.2)) == body.test_size
+            and int(p.get("random_state", 42)) == body.random_state and int(p.get("cv_folds", 3)) == body.cv_folds)
+
+
+def _train(db, user: User, dataset_id: str, body: TrainIn) -> dict:
     ds = get_owned(db, Dataset, dataset_id, user.organization_id)
     org = get_org(db, user)
     kind = "ml_regression" if body.task == "regression" else "ml_classification"
-    check_analysis_allowed(db, org, kind)  # même droit et même quota que l'entraînement classique
-    if body.target in body.features:
-        raise HTTPException(422, "La variable cible ne peut pas être aussi une variable explicative.")
-    try:
-        df = load_dataframe(ds)
+    # Évaluation déjà faite avec exactement les mêmes réglages (bouton « Entraîner le modèle ») : on la réutilise.
+    previous = next((a for a in db.scalars(select(Analysis).where(Analysis.dataset_id == ds.id, Analysis.kind == kind)
+                                           .order_by(Analysis.created_at.desc()).limit(20)).all()
+                     if _same_params(a, body) and (a.transform_steps_snapshot or []) == (ds.transform_steps or [])
+                     and isinstance(a.result, dict) and "metrics" in a.result), None)
+    if previous is not None:
+        if kind not in limits_for(org.plan).kinds:
+            check_analysis_allowed(db, org, kind)  # renvoie le message habituel
+    else:
+        check_analysis_allowed(db, org, kind)  # même droit et même quota que l'entraînement classique
+    df = load_dataframe(ds)
+    if previous is not None:
+        model, schema, n = fit_final(df, body.task, body.target, body.features, body.algorithm, body.random_state)
+        evaluation = {**previous.result, "n_final_training": n, "feature_schema": schema}
+    else:
         model, evaluation = fit_model(df, body.task, body.target, body.features, body.algorithm,
                                       body.test_size, body.random_state, body.cv_folds)
-        data = dump_model(model)
-    except (AnalysisInputError, TransformError, ValueError, np.linalg.LinAlgError) as e:
-        raise HTTPException(422, f"Entraînement impossible : {e}")
-    except Exception:
-        log.exception("Erreur inattendue pendant l'entraînement")
-        raise HTTPException(500, "Erreur interne pendant l'entraînement")
+    data = dump_model(model)
 
-    params = body.model_dump(exclude={"name", "task"})
-    a = Analysis(organization_id=org.id, project_id=ds.project_id, dataset_id=ds.id, kind=kind, params=params,
-                 result=to_jsonable(evaluation), transform_steps_snapshot=ds.transform_steps,
-                 engine_version=ENGINE_VERSION, created_by=user.id)
-    db.add(a)
-    db.flush()
+    if previous is not None:
+        a = previous
+    else:
+        params = body.model_dump(exclude={"name", "task"})
+        a = Analysis(organization_id=org.id, project_id=ds.project_id, dataset_id=ds.id, kind=kind, params=params,
+                     result=to_jsonable(evaluation), transform_steps_snapshot=ds.transform_steps,
+                     engine_version=ENGINE_VERSION, created_by=user.id)
+        db.add(a)
+        db.flush()
     m = TrainedModel(organization_id=org.id, project_id=ds.project_id, dataset_id=ds.id, analysis_id=a.id,
                      name=body.name.strip(), task=body.task, algorithm=body.algorithm, target=body.target,
                      features=body.features, feature_schema=evaluation.get("feature_schema", {}),
@@ -108,9 +135,65 @@ def train_model(dataset_id: str, body: TrainIn, user: CurrentUser, db: DB):
         p = Path(d) / "model.joblib"
         p.write_bytes(data)
         get_storage().save(m.storage_key, p)
-    audit(db, "model.trained", user, model_id=m.id, kind=kind)
+    audit(db, "model.trained", user, model_id=m.id, kind=kind, reused_evaluation=previous is not None)
     db.commit()
     return _out(m)
+
+
+def _run_job(job_id: str, user_id: str, dataset_id: str, body: TrainIn) -> None:
+    db = SessionLocal()
+    try:
+        user = db.get(User, user_id)
+        model = _train(db, user, dataset_id, body)
+        update = {"status": "done", "model": model}
+    except HTTPException as e:
+        db.rollback()
+        detail = e.detail if isinstance(e.detail, str) else (e.detail or {}).get("message", "Entraînement impossible")
+        update = {"status": "error", "error": detail, "code": e.status_code}
+    except (AnalysisInputError, TransformError, ValueError, np.linalg.LinAlgError) as e:
+        db.rollback()
+        update = {"status": "error", "error": f"Entraînement impossible : {e}", "code": 422}
+    except Exception:
+        db.rollback()
+        log.exception("Erreur inattendue pendant l'entraînement")
+        update = {"status": "error", "error": "Erreur interne pendant l'entraînement", "code": 500}
+    finally:
+        db.close()
+    with _JOBS_LOCK:
+        _JOBS[job_id].update(update, finished=time.time())
+
+
+@router.post("/datasets/{dataset_id}/models", status_code=202)
+def train_model(dataset_id: str, body: TrainIn, user: CurrentUser, db: DB):
+    """Lance l'entraînement et répond aussitôt avec l'identifiant de la tâche (202)."""
+    get_owned(db, Dataset, dataset_id, user.organization_id)
+    org = get_org(db, user)
+    kind = "ml_regression" if body.task == "regression" else "ml_classification"
+    if kind not in limits_for(org.plan).kinds:
+        check_analysis_allowed(db, org, kind)
+    if body.target in body.features:
+        raise HTTPException(422, "La variable cible ne peut pas être aussi une variable explicative.")
+    now = time.time()
+    with _JOBS_LOCK:
+        for k in [k for k, j in _JOBS.items() if now - j["created"] > _JOB_TTL]:
+            del _JOBS[k]
+        if any(j["org"] == org.id and j["status"] == "pending" for j in _JOBS.values()):
+            raise HTTPException(409, "Un modèle est déjà en cours d'entraînement dans cet espace. Patientez quelques instants.")
+        job_id = str(uuid.uuid4())
+        _JOBS[job_id] = {"org": org.id, "status": "pending", "created": now}
+    threading.Thread(target=_run_job, args=(job_id, user.id, dataset_id, body), daemon=True).start()
+    return {"job_id": job_id, "status": "pending"}
+
+
+@router.get("/model-jobs/{job_id}")
+def model_job(job_id: str, user: CurrentUser):
+    with _JOBS_LOCK:
+        job = _JOBS.get(job_id)
+        if not job or job["org"] != user.organization_id:
+            raise HTTPException(404, "Tâche introuvable (elle a peut-être expiré, ou le serveur a redémarré).")
+        out = {k: v for k, v in job.items() if k in ("status", "model", "error", "code")}
+    out["elapsed_seconds"] = round((job.get("finished") or time.time()) - job["created"])
+    return out
 
 
 @router.get("/projects/{project_id}/models")
