@@ -3,18 +3,23 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CHART_OPTS } from "@/components/AnalysisPanel";
 import DatasetPicker from "@/components/DatasetPicker";
-import { CapabilityView, ControlChartView, ParetoView } from "@/components/QualityViews";
+import DOEDesigner from "@/components/DOEDesigner";
+import { CapabilityView, ControlChartView, DOEView, GageRRView, ParetoView } from "@/components/QualityViews";
 import { api, post, type ColumnProfile, type Dataset } from "@/lib/api";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Tool = "control_chart" | "capability" | "pareto";
+type Tool = "control_chart" | "capability" | "gage_rr" | "pareto" | "doe_factorial";
 const TOOLS: { id: Tool; title: string; plan: string; help: string }[] = [
   { id: "control_chart", title: "Carte de contrôle", plan: "Business",
     help: "Surveillez la stabilité d'un procédé dans le temps : limites à ± 3 σ et 8 règles de Nelson pour repérer les dérives. L'ordre des lignes du fichier est l'ordre chronologique." },
   { id: "capability", title: "Capabilité", plan: "Business",
     help: "Mesurez l'aptitude du procédé à respecter les spécifications : Cp, Cpk, Pp, Ppk, niveau sigma et PPM hors tolérance." },
+  { id: "gage_rr", title: "Étude R&R", plan: "Business",
+    help: "Vérifiez que votre système de mesure est fiable : répétabilité de l'instrument, reproductibilité entre opérateurs, %R&R et nombre de catégories distinctes. Chaque opérateur mesure chaque pièce le même nombre de fois." },
   { id: "pareto", title: "Pareto", plan: "Professional",
     help: "Classez les défauts, causes ou réclamations pour trouver les quelques catégories qui pèsent le plus (règle des 80/20)." },
+  { id: "doe_factorial", title: "Plans d'expériences", plan: "Professional",
+    help: "Trouvez les réglages qui influencent vraiment un résultat en testant plusieurs facteurs à la fois (plans factoriels 2^k) : créez le plan à réaliser, puis analysez les effets et les interactions." },
 ];
 
 export default function QualityPage() {
@@ -26,6 +31,8 @@ export default function QualityPage() {
   const [result, setResult] = useState<{ kind: Tool; r: any } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [doeMode, setDoeMode] = useState<"design" | "analyze">("design");
+  const [doeFactors, setDoeFactors] = useState<string[]>([]);
 
   useEffect(() => {
     api<{ kind: string; available_in_plan: boolean }[]>("/analyses/kinds")
@@ -55,6 +62,16 @@ export default function QualityPage() {
       if (p.lsl === undefined && p.usl === undefined) return "Indiquez au moins une limite de spécification.";
       if ([p.lsl, p.usl, p.target].some((x) => x !== undefined && !Number.isFinite(x))) return "Les limites doivent être des nombres.";
       return p;
+    }
+    if (tool === "gage_rr") {
+      if (!v.part || !v.operator || !v.value) return "Choisissez la pièce, l'opérateur et la mesure.";
+      const t = num("tolerance");
+      if (t !== undefined && !(t > 0)) return "La tolérance doit être un nombre positif.";
+      return { part: v.part, operator: v.operator, value: v.value, tolerance: t ?? null };
+    }
+    if (tool === "doe_factorial") {
+      if (doeFactors.length < 2 || !v.response) return "Choisissez au moins 2 facteurs et la réponse.";
+      return { factors: doeFactors, response: v.response };
     }
     if (!v.category) return "Choisissez la catégorie.";
     return { category: v.category, weight: v.weight || null };
@@ -92,7 +109,7 @@ export default function QualityPage() {
       </div>
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Outil">
         {TOOLS.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tool === t.id} onClick={() => { setTool(t.id); setV({}); setResult(null); setError(null); }}
+          <button key={t.id} role="tab" aria-selected={tool === t.id} onClick={() => { setTool(t.id); setV({}); setDoeFactors([]); setResult(null); setError(null); }}
                   className={`rounded-full border px-4 py-1.5 text-sm font-medium ${tool === t.id ? "border-night bg-night text-white" : "border-gray-300 bg-white text-ink hover:border-gray-400"}`}>
             {t.title}{allowed[t.id] === false && <span className="ml-1.5 text-xs opacity-70">({t.plan})</span>}
           </button>
@@ -103,8 +120,16 @@ export default function QualityPage() {
         <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Cet outil est inclus dans l&apos;offre {spec.plan}.{" "}
           <Link href="/billing" className="font-medium text-electric hover:underline">Voir les offres</Link></p>
       )}
-      <DatasetPicker onChange={setDs} />
-      {ds && columns.length > 0 && (
+      {tool === "doe_factorial" && (
+        <div className="flex gap-2" role="tablist" aria-label="Étape">
+          {([["design", "Créer un plan"], ["analyze", "Analyser les résultats"]] as const).map(([k, l]) => (
+            <button key={k} role="tab" aria-selected={doeMode === k} onClick={() => { setDoeMode(k); setResult(null); }}
+                    className={`border-b-2 px-3 py-1.5 text-sm font-medium ${doeMode === k ? "border-electric text-night" : "border-transparent text-gray-500 hover:text-night"}`}>{l}</button>
+          ))}
+        </div>
+      )}
+      {tool === "doe_factorial" && doeMode === "design" ? <DOEDesigner locked={locked} /> : <DatasetPicker onChange={setDs} />}
+      {ds && columns.length > 0 && !(tool === "doe_factorial" && doeMode === "design") && (
         <form onSubmit={run} className="card grid gap-4 md:grid-cols-3">
           {tool === "control_chart" && <>
             {sel("value", "Mesure, ou nombre de défauts / défectueux", numeric)}
@@ -120,6 +145,23 @@ export default function QualityPage() {
             {numIn("usl", "Limite supérieure de spécification (USL)")}
             {numIn("target", "Cible (facultatif, pour Cpm)")}
             {sel("subgroup", "Sous-groupe (lot, heure…), pour σ intra", groups, true)}
+          </>}
+          {tool === "gage_rr" && <>
+            {sel("part", "Pièce", all)}
+            {sel("operator", "Opérateur", all)}
+            {sel("value", "Mesure", numeric)}
+            {numIn("tolerance", "Tolérance (USL − LSL), pour le %R&R en tolérance")}
+          </>}
+          {tool === "doe_factorial" && <>
+            <fieldset className="text-sm md:col-span-2"><legend className="mb-1 text-gray-600">Facteurs (2 niveaux chacun)</legend>
+              <div className="flex flex-wrap gap-2">
+                {all.filter((c) => c !== v.response).map((c) => {
+                  const on = doeFactors.includes(c);
+                  return <button key={c} type="button" aria-pressed={on} onClick={() => setDoeFactors((x) => on ? x.filter((y) => y !== c) : [...x, c])}
+                                 className={`rounded-full border px-3 py-1 text-xs ${on ? "border-electric bg-electric text-white" : "border-gray-300 bg-white text-ink hover:border-gray-400"}`}>{c}</button>;
+                })}
+              </div></fieldset>
+            {sel("response", "Réponse mesurée", numeric.filter((c) => !doeFactors.includes(c)))}
           </>}
           {tool === "pareto" && <>
             {sel("category", "Catégorie (type de défaut, cause, réclamation…)", all)}
@@ -140,6 +182,8 @@ export default function QualityPage() {
           {result.kind === "control_chart" && <ControlChartView r={result.r} />}
           {result.kind === "capability" && <CapabilityView r={result.r} />}
           {result.kind === "pareto" && <ParetoView r={result.r} />}
+          {result.kind === "gage_rr" && <GageRRView r={result.r} />}
+          {result.kind === "doe_factorial" && <DOEView r={result.r} />}
         </section>
       )}
     </div>

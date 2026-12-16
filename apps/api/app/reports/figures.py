@@ -109,6 +109,25 @@ def _figures(kind, p, r, df) -> list[Figure]:
                 ax.text(r[k], ax.get_ylim()[1] * 0.95, lab, fontsize=7, ha="center")
         ax.tick_params(labelsize=7)
         figs.append(Figure(_png(fig), f"Capabilité de « {r.get('value', '')} »"))
+    if kind == "doe_factorial" and r.get("effects"):
+        ef = r["effects"][:15][::-1]
+        fig, ax = plt.subplots(figsize=(6.5, 0.6 + 0.28 * len(ef)))
+        ax.barh([e["term"] for e in ef], [abs(e["effect"]) for e in ef],
+                color=[ELECTRIC if e["significant"] else "#b8c4d6" for e in ef])
+        if r.get("lenth_margin"):
+            ax.axvline(r["lenth_margin"], color="#c0392b", linestyle="--", linewidth=1)
+        ax.tick_params(labelsize=7)
+        figs.append(Figure(_png(fig), "Effets (valeur absolue), en couleur les effets significatifs"))
+    if kind == "gage_rr" and r.get("components"):
+        keep = [c for c in r["components"] if not c["source"].startswith("  ") and c["source"] != "Variation totale"]
+        fig, ax = plt.subplots(figsize=(6.5, 2.8))
+        xs = np.arange(len(keep))
+        ax.bar(xs - 0.2, [c["contribution_percent"] for c in keep], 0.4, color=ELECTRIC, label="% contribution")
+        ax.bar(xs + 0.2, [c["study_var_percent"] for c in keep], 0.4, color=NIGHT, label="% variation de l'étude")
+        ax.set_xticks(xs, [c["source"].split(" (")[0] for c in keep], fontsize=7)
+        ax.legend(fontsize=7, frameon=False)
+        ax.tick_params(labelsize=7)
+        figs.append(Figure(_png(fig), "Composantes de la variation"))
     if kind == "pareto" and r.get("items"):
         it = r["items"][:15]
         fig, ax = plt.subplots(figsize=(6.5, 3))

@@ -90,3 +90,44 @@ def test_pareto_by_count_and_by_cost():
     assert r["items"][1]["cumulative_percent"] == pytest.approx(90.0)
     r = pareto(d, "defaut", weight="cout")
     assert r["items"][0]["category"] == "B" and r["items"][0]["percent"] == pytest.approx(30 / 41 * 100)
+
+
+def _grr_data(interaction=False, seed=3):
+    rng = np.random.default_rng(seed)
+    parts = rng.normal(0, 1.0, 10)
+    ops = {"A": 0.0, "B": 0.15, "C": -0.1}
+    rows = []
+    for i, pv in enumerate(parts):
+        for o, ov in ops.items():
+            extra = (0.3 if (interaction and o == "B" and i % 2) else 0.0)
+            for _ in range(3):
+                rows.append({"piece": f"P{i + 1}", "op": o, "mesure": 10 + pv + ov + extra + rng.normal(0, 0.1)})
+    return pd.DataFrame(rows)
+
+
+def test_gage_rr_matches_statsmodels_anova():
+    import statsmodels.formula.api as smf
+    from statsmodels.stats.anova import anova_lm
+    from datainsight_engine.quality import gage_rr
+    d = _grr_data(interaction=True)
+    r = gage_rr(d, "piece", "op", "mesure")
+    ref = anova_lm(smf.ols("mesure ~ C(piece) * C(op)", data=d).fit(), typ=2)
+    assert r["interaction_kept"]
+    ss = {row["source"]: row["ss"] for row in r["anova"]}
+    assert ss["Pièces"] == pytest.approx(ref.loc["C(piece)", "sum_sq"])
+    assert ss["Opérateurs"] == pytest.approx(ref.loc["C(op)", "sum_sq"])
+    assert ss["Pièces × opérateurs"] == pytest.approx(ref.loc["C(piece):C(op)", "sum_sq"])
+    assert ss["Répétabilité"] == pytest.approx(ref.loc["Residual", "sum_sq"])
+    comp = {c["source"]: c for c in r["components"]}
+    assert comp["Variation totale"]["contribution_percent"] == pytest.approx(100)
+    assert comp["R&R total du système de mesure"]["variance"] == pytest.approx(
+        comp["Répétabilité (équipement)"]["variance"] + comp["Reproductibilité (opérateurs)"]["variance"])
+
+
+def test_gage_rr_good_system_and_pooling():
+    from datainsight_engine.quality import gage_rr
+    r = gage_rr(_grr_data(), "piece", "op", "mesure", tolerance=8.0)
+    assert not r["interaction_kept"] and len(r["anova"]) == 3          # interaction regroupée (p > 0,25)
+    assert r["grr_percent"] < 30 and r["ndc"] >= 5 and r["grr_tolerance_percent"] is not None
+    with pytest.raises(AnalysisInputError):
+        gage_rr(_grr_data().iloc[:-1], "piece", "op", "mesure")          # plan déséquilibré

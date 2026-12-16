@@ -5,7 +5,7 @@ import { useMemo, useState, type ReactNode } from "react";
 export type PlanInfo = {
   plan: string; max_projects: number; max_datasets: number; max_file_mb: number; max_analyses_per_month: number;
   ai_tokens_per_month: number; can_export_reports: boolean; max_members: number; hypothesis_tests: boolean;
-  multivariate?: boolean; machine_learning: boolean; forecasting?: boolean; pareto?: boolean; quality_tools?: boolean;
+  multivariate?: boolean; machine_learning: boolean; forecasting?: boolean; pareto?: boolean; quality_tools?: boolean; doe?: boolean;
 };
 /** Pass en vente, tel que renvoyé par GET /billing/offers ou /billing/config (prix = texte affiché tel quel). */
 export type PublicOffer = { id: string; plan: string; days: number; label: string; price: string; price_note?: string };
@@ -37,8 +37,8 @@ function features(p: PlanInfo): [string, boolean][] {
     ["ACP, k-means et classification hiérarchique", !!p.multivariate],
     ["Prévisions sur les prochains mois", !!p.forecasting],
     ["Machine Learning et prédictions", p.machine_learning],
-    ["Diagramme de Pareto", !!p.pareto],
-    ["Cartes de contrôle et capabilité (Cp, Cpk)", !!p.quality_tools],
+    ["Pareto et plans d'expériences", !!p.pareto && !!p.doe],
+    ["Cartes de contrôle, capabilité (Cp, Cpk), étude R&R", !!p.quality_tools],
     ["Rapports PDF, Word et Excel à votre logo", p.can_export_reports],
     [p.max_members > 1 ? `Équipe jusqu'à ${n(p.max_members)} membres` : "1 utilisateur", true],
   ];

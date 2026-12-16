@@ -82,3 +82,40 @@ def test_quality_tools_on_business_and_in_reports(client):
         rep = client.post(f"/projects/{pid}/reports", json={"title": "Qualité", "analysis_ids": ids, "format": fmt})
         assert rep.status_code == 201, rep.text
         assert client.get(f"/reports/{rep.json()['id']}/download").status_code == 200
+
+
+def test_gage_rr_business_only_and_report(client):
+    rows = ["piece,op,mesure"] + [f"P{i},{o},{10 + i * 0.5 + (0.05 if o == 'B' else 0) + 0.01 * k}"
+                                  for i in range(1, 11) for o in "AB" for k in range(3)]
+    u = register(client)
+    set_plan(u["organization_id"], "PROFESSIONAL")
+    pid = client.post("/projects", json={"name": "MSA"}).json()["id"]
+    ds = upload_csv(client, pid, "\n".join(rows)).json()["id"]
+    body = {"kind": "gage_rr", "params": {"part": "piece", "operator": "op", "value": "mesure", "tolerance": 6}}
+    assert client.post(f"/datasets/{ds}/analyses", json=body).status_code == 403
+    set_plan(u["organization_id"], "BUSINESS")
+    r = client.post(f"/datasets/{ds}/analyses", json=body)
+    assert r.status_code == 201, r.text
+    assert r.json()["result"]["n_parts"] == 10 and r.json()["result"]["ndc"] >= 5
+    rep = client.post(f"/projects/{pid}/reports", json={"title": "MSA", "analysis_ids": [r.json()["id"]], "format": "pdf"})
+    assert rep.status_code == 201 and client.get(f"/reports/{rep.json()['id']}/download").status_code == 200
+
+
+def test_doe_design_and_analysis_on_professional(client):
+    u = register(client)
+    set_plan(u["organization_id"], "STARTER")
+    design = {"factors": [{"name": "temp", "low": 150, "high": 180}, {"name": "cat", "low": "A", "high": "B"}], "replicates": 2}
+    assert client.post("/doe/design", json=design).status_code == 403
+    set_plan(u["organization_id"], "PROFESSIONAL")
+    d = client.post("/doe/design", json=design)
+    assert d.status_code == 200 and d.json()["n_runs"] == 8
+    rows = ["temp,cat,rendement"] + [f"{r['temp']},{r['cat']},{50 + (5 if r['temp'] == 180 else -5) + i * 0.1}"
+                                     for i, r in enumerate(d.json()["rows"])]
+    pid = client.post("/projects", json={"name": "DOE"}).json()["id"]
+    ds = upload_csv(client, pid, "\n".join(rows)).json()["id"]
+    r = client.post(f"/datasets/{ds}/analyses", json={"kind": "doe_factorial", "params": {"factors": ["temp", "cat"], "response": "rendement"}})
+    assert r.status_code == 201, r.text
+    top = r.json()["result"]["effects"][0]
+    assert top["term"] == "temp" and top["significant"]
+    rep = client.post(f"/projects/{pid}/reports", json={"title": "DOE", "analysis_ids": [r.json()["id"]], "format": "docx"})
+    assert rep.status_code == 201 and client.get(f"/reports/{rep.json()['id']}/download").status_code == 200

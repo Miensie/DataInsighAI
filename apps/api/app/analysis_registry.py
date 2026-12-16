@@ -7,7 +7,7 @@ from typing import Any, Callable
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
-from datainsight_engine import descriptive, forecasting, hypothesis as H, machine_learning, multivariate, quality, regression
+from datainsight_engine import descriptive, doe, forecasting, hypothesis as H, machine_learning, multivariate, quality, regression
 
 
 class _P(BaseModel):
@@ -159,6 +159,19 @@ class CapabilityParams(_P):
     subgroup: str | None = None
 
 
+class GageRRParams(_P):
+    part: str
+    operator: str
+    value: str
+    tolerance: float | None = Field(None, gt=0)
+
+
+class DOEParams(_P):
+    factors: list[str] = Field(min_length=2, max_length=7)
+    response: str
+    alpha: float = Field(0.05, gt=0, lt=0.5)
+
+
 class ParetoParams(_P):
     category: str
     weight: str | None = None
@@ -192,6 +205,8 @@ REGISTRY: dict[str, tuple[type[_P], Callable[[pd.DataFrame, Any], dict]]] = {
     "hierarchical_clustering": (HierarchicalParams, lambda df, p: multivariate.hierarchical_analysis(df, p.columns, p.k, p.method, p.standardize)),
     "control_chart": (ControlChartParams, lambda df, p: quality.control_chart(df, p.value, p.chart, p.subgroup, p.size)),
     "capability": (CapabilityParams, lambda df, p: quality.capability(df, p.value, p.lsl, p.usl, p.target, p.subgroup)),
+    "gage_rr": (GageRRParams, lambda df, p: quality.gage_rr(df, p.part, p.operator, p.value, p.tolerance)),
+    "doe_factorial": (DOEParams, lambda df, p: doe.analyze_factorial(df, p.factors, p.response, p.alpha)),
     "pareto": (ParetoParams, lambda df, p: quality.pareto(df, p.category, p.weight, p.threshold)),
     "forecast": (ForecastParams, lambda df, p: forecasting.forecast(df, p.date, p.value, p.horizon, p.freq, p.aggregation, p.confidence)),
     "ml_regression": (MLParams, lambda df, p: machine_learning.compare_regression(

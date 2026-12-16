@@ -6,9 +6,9 @@ _STARTER = _FREE | {"ttest_independent", "ttest_paired", "anova_oneway", "mann_w
                     "kruskal_wallis", "chi2", "wilcoxon", "bartlett", "levene", "tukey_hsd",
                     "welch_anova", "anova_twoway", "friedman", "lilliefors", "polynomial_regression", "regularized_regression",
                     "linear_regression", "logistic_regression", "pca_analysis", "kmeans", "hierarchical_clustering"}
-_PRO = _STARTER | {"ml_regression", "ml_classification", "forecast", "pareto"}
+_PRO = _STARTER | {"ml_regression", "ml_classification", "forecast", "pareto", "doe_factorial"}
 # Outils qualité avancés (amélioration continue) : réservés à l'offre Business
-_BUSINESS = _PRO | {"control_chart", "capability"}
+_BUSINESS = _PRO | {"control_chart", "capability", "gage_rr"}
 
 
 @dataclass(frozen=True)

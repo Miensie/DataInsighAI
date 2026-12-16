@@ -155,3 +155,149 @@ export function ParetoView({ r }: { r: any }) {
     </div>
   );
 }
+
+const OP_COLORS = ["#0b1f4b", "#2f6bff", "#16a34a", "#d97706", "#9333ea", "#c0392b"];
+
+export function GageRRView({ r }: { r: any }) {
+  const ref = r.grr_tolerance_percent ?? r.grr_percent;
+  const tone = ref < 10 ? "good" : ref > 30 ? "bad" : undefined;
+  const comps = r.components.filter((c: any) => !c.source.startsWith("  ") && c.source !== "Variation totale")
+    .map((c: any) => ({ ...c, name: c.source.startsWith("R&R") ? "R&R total" : c.source.startsWith("Variation entre") ? "Pièces" : c.source.split(" (")[0] }));
+  const ops: string[] = Object.keys(r.operator_means);
+  const parts: string[] = [...new Set<string>(r.part_operator_means.map((x: any) => x.part))]
+    .sort((a, b) => a.localeCompare(b, "fr", { numeric: true }));
+  const inter = parts.map((p) => Object.fromEntries([["part", p], ...r.part_operator_means.filter((x: any) => x.part === p).map((x: any) => [x.operator, x.mean])]));
+  return (
+    <div className="space-y-4">
+      <p className={`rounded-xl p-3 text-sm ${tone === "bad" ? "bg-red-50 text-red-900" : tone === "good" ? "bg-signal/10 text-ink" : "bg-amber-50 text-amber-900"}`}>{r.interpretation}</p>
+      <div className="grid gap-3 sm:grid-cols-4">
+        <Stat label="%R&R (variation de l'étude)" value={`${n(r.grr_percent, 3)} %`} tone={r.grr_tolerance_percent == null ? tone : undefined} />
+        <Stat label="%R&R (tolérance)" value={r.grr_tolerance_percent == null ? "—" : `${n(r.grr_tolerance_percent, 3)} %`} tone={r.grr_tolerance_percent == null ? undefined : tone} />
+        <Stat label="Catégories distinctes (ndc)" value={r.ndc ?? "—"} tone={r.ndc >= 5 ? "good" : "bad"} />
+        <Stat label="Plan" value={<span className="text-sm font-medium">{r.n_parts} pièces × {r.n_operators} opérateurs × {r.n_replicates} mesures</span>} />
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div>
+          <h4 className="mb-1 text-sm font-medium text-night">Composantes de la variation</h4>
+          <div className="h-56 w-full"><ResponsiveContainer>
+            <ComposedChart data={comps} margin={{ top: 8, right: 8, bottom: 4, left: 4 }}>
+              <CartesianGrid stroke="#edf1f7" />
+              <XAxis dataKey="name" tick={{ fontSize: 11 }} />
+              <YAxis tick={{ fontSize: 11 }} width={40} tickFormatter={(v) => `${v} %`} />
+              <Tooltip formatter={(v: any, name: any) => [`${n(v, 3)} %`, name]} />
+              <Legend wrapperStyle={{ fontSize: 12 }} />
+              <Bar dataKey="contribution_percent" name="% contribution" fill={BLUE} isAnimationActive={false} />
+              <Bar dataKey="study_var_percent" name="% variation de l'étude" fill={NIGHT} isAnimationActive={false} />
+            </ComposedChart>
+          </ResponsiveContainer></div>
+        </div>
+        <div>
+          <h4 className="mb-1 text-sm font-medium text-night">Moyennes par pièce et par opérateur</h4>
+          <div className="h-56 w-full"><ResponsiveContainer>
+            <ComposedChart data={inter} margin={{ top: 8, right: 8, bottom: 4, left: 4 }}>
+              <CartesianGrid stroke="#edf1f7" />
+              <XAxis dataKey="part" tick={{ fontSize: 11 }} />
+              <YAxis tick={{ fontSize: 11 }} width={56} domain={["auto", "auto"]} tickFormatter={(v) => n(v)} />
+              <Tooltip formatter={(v: any, name: any) => [n(v), name]} />
+              <Legend wrapperStyle={{ fontSize: 12 }} />
+              {ops.map((o, i) => <Line key={o} dataKey={o} name={`Opérateur ${o}`} stroke={OP_COLORS[i % OP_COLORS.length]} dot={{ r: 2.5 }} isAnimationActive={false} />)}
+            </ComposedChart>
+          </ResponsiveContainer></div>
+          <p className="text-xs text-gray-500">Des courbes qui se croisent signalent une interaction : les opérateurs ne mesurent pas toutes les pièces de la même façon.</p>
+        </div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead><tr className="border-b text-gray-500"><th className="py-1 pr-4">Source</th><th className="py-1 pr-4">Variance</th><th className="py-1 pr-4">% contribution</th><th className="py-1 pr-4">Écart-type</th><th className="py-1 pr-4">% variation de l&apos;étude</th>{r.tolerance && <th className="py-1 pr-4">% tolérance</th>}</tr></thead>
+          <tbody>{r.components.map((c: any) => (
+            <tr key={c.source} className={`border-b last:border-0 ${c.source.startsWith("R&R") ? "font-semibold" : c.source.startsWith("  ") ? "text-gray-500" : ""}`}>
+              <td className="whitespace-pre py-1 pr-4">{c.source}</td><td className="tabular py-1 pr-4">{n(c.variance)}</td>
+              <td className="tabular py-1 pr-4">{n(c.contribution_percent, 3)} %</td><td className="tabular py-1 pr-4">{n(c.std_dev)}</td>
+              <td className="tabular py-1 pr-4">{n(c.study_var_percent, 3)} %</td>{r.tolerance && <td className="tabular py-1 pr-4">{n(c.tolerance_percent, 3)} %</td>}
+            </tr>))}</tbody>
+        </table>
+      </div>
+      <p className="text-xs text-gray-500">Méthode ANOVA (AIAG). Interaction pièces × opérateurs {r.interaction_kept ? "conservée" : "regroupée avec la répétabilité"} (p = {n(r.interaction_p_value, 3)}).
+        Critères usuels : %R&amp;R &lt; 10 % acceptable, 10 à 30 % à discuter, &gt; 30 % inacceptable ; ndc ≥ 5.</p>
+    </div>
+  );
+}
+
+export function DOEView({ r }: { r: any }) {
+  const effects = r.effects.slice(0, 15);
+  const ip = r.interaction_plot;
+  const ipData = ip ? [...new Set<any>(ip.cells.map((c: any) => c.a))].map((a) =>
+    Object.fromEntries([["a", String(a)], ...ip.cells.filter((c: any) => c.a === a).map((c: any) => [String(c.b), c.mean])])) : [];
+  const bLevels = ip ? [...new Set<string>(ip.cells.map((c: any) => String(c.b)))] : [];
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-ink">{r.interpretation}</p>
+      <div className="grid gap-3 sm:grid-cols-4">
+        <Stat label="Essais analysés" value={r.n_runs} />
+        <Stat label="Moyenne générale" value={n(r.mean)} />
+        <Stat label="R²" value={r.r2 == null ? "—" : `${n(100 * r.r2, 3)} %`} />
+        <Stat label="Méthode" value={<span className="text-sm font-medium">{r.replicated ? "Test t (avec répétitions)" : "Lenth (sans répétition)"}</span>} />
+      </div>
+      <div>
+        <h4 className="mb-1 text-sm font-medium text-night">Effets classés par importance</h4>
+        <div style={{ height: 40 + 26 * effects.length }} className="w-full">
+          <ResponsiveContainer>
+            <ComposedChart data={effects} layout="vertical" margin={{ top: 4, right: 16, bottom: 4, left: 8 }}>
+              <CartesianGrid stroke="#edf1f7" />
+              <XAxis type="number" tick={{ fontSize: 11 }} tickFormatter={(v) => n(v)} />
+              <YAxis type="category" dataKey="term" width={150} tick={{ fontSize: 11 }} />
+              <Tooltip formatter={(v: any) => [n(v), "Effet"]} />
+              <ReferenceLine x={0} stroke="#94a3b8" />
+              <Bar dataKey="effect" name="Effet" isAnimationActive={false}>
+                {effects.map((e: any) => <Cell key={e.term} fill={e.significant ? BLUE : "#b8c4d6"} />)}
+              </Bar>
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+        <p className="text-xs text-gray-500">En bleu : effets significatifs au seuil {n(r.alpha)}{r.lenth_margin ? ` (marge de Lenth : ${n(r.lenth_margin)})` : ""}. Un effet positif augmente la réponse quand le facteur passe du niveau bas au niveau haut.</p>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {r.main_effects.map((m: any) => (
+          <div key={m.factor} className="rounded-xl border border-gray-200 p-3">
+            <h4 className="text-sm font-medium text-night">Effet de « {m.factor} »</h4>
+            <div className="h-36 w-full"><ResponsiveContainer>
+              <ComposedChart data={[{ x: String(m.low), y: m.mean_low }, { x: String(m.high), y: m.mean_high }]} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+                <XAxis dataKey="x" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} width={48} domain={["auto", "auto"]} tickFormatter={(v) => n(v)} />
+                <Tooltip formatter={(v: any) => [n(v), "Moyenne"]} />
+                <Line dataKey="y" stroke={NIGHT} strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />
+              </ComposedChart>
+            </ResponsiveContainer></div>
+          </div>
+        ))}
+        {ip && (
+          <div className="rounded-xl border border-gray-200 p-3">
+            <h4 className="text-sm font-medium text-night">Interaction « {ip.a} × {ip.b} »</h4>
+            <div className="h-36 w-full"><ResponsiveContainer>
+              <ComposedChart data={ipData} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+                <XAxis dataKey="a" tick={{ fontSize: 11 }} />
+                <YAxis tick={{ fontSize: 11 }} width={48} domain={["auto", "auto"]} tickFormatter={(v) => n(v)} />
+                <Tooltip formatter={(v: any, name: any) => [n(v), name]} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                {bLevels.map((b, i) => <Line key={b} dataKey={b} name={`${ip.b} = ${b}`} stroke={OP_COLORS[i]} strokeWidth={2} dot={{ r: 3 }} isAnimationActive={false} />)}
+              </ComposedChart>
+            </ResponsiveContainer></div>
+          </div>
+        )}
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead><tr className="border-b text-gray-500"><th className="py-1 pr-4">Terme</th><th className="py-1 pr-4">Effet</th><th className="py-1 pr-4">Coefficient</th><th className="py-1 pr-4">{r.replicated ? "p-value" : "t de Lenth"}</th><th className="py-1 pr-4">Significatif</th></tr></thead>
+          <tbody>{r.effects.map((e: any) => (
+            <tr key={e.term} className={`border-b last:border-0 ${e.significant ? "font-medium" : "text-gray-600"}`}>
+              <td className="py-1 pr-4">{e.term}</td><td className="tabular py-1 pr-4">{n(e.effect)}</td><td className="tabular py-1 pr-4">{n(e.coefficient)}</td>
+              <td className="tabular py-1 pr-4">{r.replicated ? (e.p_value < 0.001 ? "< 0,001" : n(e.p_value, 3)) : n(e.t, 3)}</td><td className="py-1 pr-4">{e.significant ? "oui" : "non"}</td>
+            </tr>))}</tbody>
+        </table>
+      </div>
+      {r.curvature && <p className="text-sm text-gray-700">Points au centre : moyenne {n(r.curvature.center_mean)} contre {n(r.curvature.corner_mean)} aux coins
+        {r.curvature.p_value != null && <> (p = {n(r.curvature.p_value, 3)})</>}.</p>}
+      <Warn items={r.warnings} />
+    </div>
+  );
+}

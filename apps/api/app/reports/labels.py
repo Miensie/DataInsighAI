@@ -13,6 +13,8 @@ KIND_LABELS = {
     "hierarchical_clustering": "Classification ascendante hiérarchique (CAH)",
     "forecast": "Prévision (lissage exponentiel ETS)",
     "control_chart": "Carte de contrôle (SPC)", "capability": "Étude de capabilité", "pareto": "Diagramme de Pareto",
+    "gage_rr": "Étude R&R du système de mesure (ANOVA)",
+    "doe_factorial": "Plan d'expériences factoriel 2^k",
 }
 METHOD_NOTES = {
     "ttest_independent": "Calcul : scipy.stats.ttest_ind.", "anova_oneway": "Calcul : scipy.stats.f_oneway.",
@@ -25,6 +27,8 @@ METHOD_NOTES = {
     "hierarchical_clustering": "Calcul : scipy.cluster.hierarchy (linkage), corrélation cophénétique.",
     "control_chart": "Calcul : limites de Shewhart à ± 3 σ (constantes d2, d3, c4), règles de Nelson.",
     "capability": "Calcul : σ intra (étendue mobile ou écart-type regroupé) pour Cp/Cpk, σ global pour Pp/Ppk.",
+    "doe_factorial": "Calcul : moindres carrés sur facteurs codés (-1/+1), effet = 2 × coefficient ; test t ou méthode de Lenth.",
+    "gage_rr": "Calcul : ANOVA croisée pièces × opérateurs (AIAG MSA), interaction regroupée si p > 0,25.",
     "forecast": "Calcul : statsmodels ETSModel (erreur additive), modèle choisi par AICc, contrôle sur les dernières périodes.",
 }
 _LABELS = {

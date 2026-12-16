@@ -2,7 +2,7 @@ import logging
 
 import numpy as np
 from fastapi import APIRouter, HTTPException
-from pydantic import ValidationError
+from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import func, select
 
 from datainsight_engine import __version__ as ENGINE_VERSION
@@ -77,6 +77,33 @@ def auto_analysis(dataset_id: str, user: CurrentUser, db: DB):
     except (TransformError, ValueError) as e:
         raise HTTPException(422, f"Lecture du fichier impossible : {e}")
     return A.run(db, user, org, ds, df)
+
+
+class DesignFactor(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+    low: float | str
+    high: float | str
+
+
+class DesignIn(BaseModel):
+    factors: list[DesignFactor] = Field(min_length=2, max_length=7)
+    replicates: int = Field(1, ge=1, le=10)
+    center_points: int = Field(0, ge=0, le=10)
+
+
+@router.post("/doe/design")
+def doe_design(body: DesignIn, user: CurrentUser, db: DB):
+    """Génère un plan factoriel complet 2^k à réaliser (ordre d'essai aléatoire). Rien n'est enregistré."""
+    from datainsight_engine import doe
+    from ..plans import limits_for, lowest_plan_for
+    org = get_org(db, user)
+    if "doe_factorial" not in limits_for(org.plan).kinds:
+        raise HTTPException(403, {"code": "plan_required", "message": f"Les plans d'expériences sont inclus à partir de l'offre "
+                                                                       f"{lowest_plan_for('doe_factorial')}."})
+    try:
+        return doe.full_factorial([f.model_dump() for f in body.factors], body.replicates, body.center_points)
+    except AnalysisInputError as e:
+        raise HTTPException(422, str(e))
 
 
 @router.get("/usage-templates")
@@ -178,5 +205,5 @@ def public_plans():
              "can_export_reports": l.can_export_reports, "max_members": l.max_members,
              "hypothesis_tests": "ttest_independent" in l.kinds, "multivariate": "pca_analysis" in l.kinds, "machine_learning": "ml_regression" in l.kinds,
              "forecasting": "forecast" in l.kinds, "pareto": "pareto" in l.kinds,
-             "quality_tools": "control_chart" in l.kinds,
+             "quality_tools": "control_chart" in l.kinds, "doe": "doe_factorial" in l.kinds,
              "n_methods": len(l.kinds)} for name, l in PLANS.items()]

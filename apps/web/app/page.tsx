@@ -86,7 +86,8 @@ const ROWS: [string, (p: PlanInfo) => string | boolean][] = [
   ["Prévisions (séries temporelles)", (p) => !!p.forecasting],
   ["Machine Learning et prédictions", (p) => p.machine_learning],
   ["Diagramme de Pareto", (p) => !!p.pareto],
-  ["Cartes de contrôle et capabilité", (p) => !!p.quality_tools],
+  ["Plans d'expériences (2^k)", (p) => !!p.doe],
+  ["Cartes de contrôle, capabilité, étude R&R", (p) => !!p.quality_tools],
   ["Export de rapports", (p) => p.can_export_reports],
   ["Membres", (p) => n(p.max_members)],
 ];

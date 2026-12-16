@@ -313,3 +313,94 @@ def pareto(df: pd.DataFrame, category: str, weight: str | None = None, threshold
         "interpretation": f"{n_vital} catégorie(s) sur {len(items)} représentent {_fr(100 * float(cum.iloc[n_vital - 1]), '.1f')} % "
                           f"du total : ce sont les priorités d'action.",
     }
+
+
+# ------------------------------------------------------------------------------------------- étude R&R
+def gage_rr(df: pd.DataFrame, part: str, operator: str, value: str, tolerance: float | None = None) -> dict[str, Any]:
+    """Étude R&R croisée par la méthode ANOVA (AIAG MSA) : chaque opérateur mesure chaque pièce le même nombre de fois.
+
+    L'interaction pièce × opérateur est conservée si son p-value est ≤ 0,25, sinon elle est regroupée avec la
+    répétabilité (convention AIAG). Critères usuels : %R&R < 10 % acceptable, 10 à 30 % à discuter, > 30 % inacceptable ;
+    nombre de catégories distinctes (ndc) ≥ 5."""
+    for c in (part, operator):
+        if c not in df.columns:
+            raise AnalysisInputError(f"Colonne introuvable : {c}")
+    y = _num(df, value)
+    d = pd.DataFrame({"P": df[part].astype(str), "O": df[operator].astype(str), "y": y}).dropna()
+    counts = d.groupby(["P", "O"]).size()
+    p, o = d["P"].nunique(), d["O"].nunique()
+    if p < 2 or o < 2:
+        raise AnalysisInputError("Il faut au moins 2 pièces et 2 opérateurs.")
+    if len(counts) != p * o or counts.nunique() != 1 or counts.iloc[0] < 2:
+        raise AnalysisInputError("Plan non équilibré : chaque opérateur doit mesurer chaque pièce le même nombre de fois "
+                                 "(au moins 2 répétitions).")
+    r = int(counts.iloc[0])
+    gm = d["y"].mean()
+    mp, mo, mpo = d.groupby("P")["y"].mean(), d.groupby("O")["y"].mean(), d.groupby(["P", "O"])["y"].mean()
+    ss_p = o * r * float(((mp - gm) ** 2).sum())
+    ss_o = p * r * float(((mo - gm) ** 2).sum())
+    ss_cells = r * float(((mpo - gm) ** 2).sum())
+    ss_po = ss_cells - ss_p - ss_o
+    ss_e = float(((d["y"] - d.set_index(["P", "O"]).index.map(mpo)) ** 2).sum())
+    df_p, df_o, df_po, df_e = p - 1, o - 1, (p - 1) * (o - 1), p * o * (r - 1)
+    ms_p, ms_o, ms_po, ms_e = ss_p / df_p, ss_o / df_o, ss_po / df_po, ss_e / df_e
+    f_po = ms_po / ms_e if ms_e > 0 else math.inf
+    p_po = float(stats.f.sf(f_po, df_po, df_e))
+    with_interaction = p_po <= 0.25
+    if with_interaction:
+        err, df_err = ms_po, df_po            # pièces et opérateurs testés contre l'interaction
+        v_rep = ms_e
+        v_po = max(0.0, (ms_po - ms_e) / r)
+        v_o = max(0.0, (ms_o - ms_po) / (p * r))
+        v_p = max(0.0, (ms_p - ms_po) / (o * r))
+        anova_rows = [("Pièces", df_p, ss_p, ms_p, ms_p / err, stats.f.sf(ms_p / err, df_p, df_err)),
+                      ("Opérateurs", df_o, ss_o, ms_o, ms_o / err, stats.f.sf(ms_o / err, df_o, df_err)),
+                      ("Pièces × opérateurs", df_po, ss_po, ms_po, f_po, p_po),
+                      ("Répétabilité", df_e, ss_e, ms_e, None, None)]
+    else:
+        df_err = df_po + df_e
+        ms_pool = (ss_po + ss_e) / df_err
+        v_rep, v_po = ms_pool, 0.0
+        v_o = max(0.0, (ms_o - ms_pool) / (p * r))
+        v_p = max(0.0, (ms_p - ms_pool) / (o * r))
+        anova_rows = [("Pièces", df_p, ss_p, ms_p, ms_p / ms_pool, stats.f.sf(ms_p / ms_pool, df_p, df_err)),
+                      ("Opérateurs", df_o, ss_o, ms_o, ms_o / ms_pool, stats.f.sf(ms_o / ms_pool, df_o, df_err)),
+                      ("Répétabilité (interaction regroupée)", df_err, ss_po + ss_e, ms_pool, None, None)]
+    v_repro = v_o + v_po
+    v_grr = v_rep + v_repro
+    v_tot = v_grr + v_p
+    if v_tot <= 0:
+        raise AnalysisInputError("Variation totale nulle : étude impossible.")
+    comps = [("Répétabilité (équipement)", v_rep), ("Reproductibilité (opérateurs)", v_repro), ("  dont opérateurs", v_o),
+             ("  dont interaction pièces × opérateurs", v_po), ("R&R total du système de mesure", v_grr),
+             ("Variation entre pièces", v_p), ("Variation totale", v_tot)]
+    table = []
+    for name, v in comps:
+        sd = math.sqrt(v)
+        table.append({"source": name, "variance": v, "contribution_percent": 100 * v / v_tot, "std_dev": sd,
+                      "study_var": 6 * sd, "study_var_percent": 100 * sd / math.sqrt(v_tot),
+                      "tolerance_percent": (100 * 6 * sd / tolerance) if tolerance else None})
+    grr_pct = 100 * math.sqrt(v_grr / v_tot)
+    ndc = int(math.floor(1.41 * math.sqrt(v_p / v_grr))) if v_grr > 0 else None
+    tol_pct = 100 * 6 * math.sqrt(v_grr) / tolerance if tolerance else None
+    ref = tol_pct if tol_pct is not None else grr_pct
+    verdict = ("acceptable" if ref < 10 else "acceptable sous conditions (coût, importance de la mesure)" if ref <= 30
+               else "inacceptable : le système de mesure doit être amélioré")
+    interp = (f"%R&R = {_fr(grr_pct, '.1f')} % de la variation totale" +
+              (f" et {_fr(tol_pct, '.1f')} % de la tolérance" if tol_pct is not None else "") +
+              f" : système de mesure {verdict}. Nombre de catégories distinctes = {ndc}"
+              + (" (≥ 5 : le système distingue bien les pièces)." if ndc is not None and ndc >= 5 else " (< 5 : le système distingue mal les pièces)."))
+    if v_rep >= v_repro:
+        interp += " La répétabilité domine : agir d'abord sur l'instrument (entretien, résolution, fixation de la pièce)."
+    else:
+        interp += " La reproductibilité domine : agir d'abord sur la méthode et la formation des opérateurs."
+    return {
+        "part": part, "operator": operator, "value": value, "tolerance": tolerance,
+        "n_parts": p, "n_operators": o, "n_replicates": r, "interaction_kept": with_interaction, "interaction_p_value": p_po,
+        "anova": [{"source": s, "df": int(a), "ss": float(b), "ms": float(c), "f": _f(f), "p_value": _f(pv)}
+                  for s, a, b, c, f, pv in anova_rows],
+        "components": table, "grr_percent": grr_pct, "grr_tolerance_percent": tol_pct, "ndc": ndc,
+        "operator_means": {k: float(v) for k, v in mo.items()},
+        "part_operator_means": [{"part": str(pp), "operator": str(oo), "mean": float(v)} for (pp, oo), v in mpo.items()],
+        "interpretation": interp,
+    }
