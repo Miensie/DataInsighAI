@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState, type ReactNode } from "react";
+import { ASSISTANT_ENABLED } from "@/lib/features";
 
 /** Limites d'une offre, telles que renvoyées par GET /plans (source unique : plans.py). */
 export type PlanInfo = {
@@ -31,7 +32,7 @@ function features(p: PlanInfo): [string, boolean][] {
     [`${n(p.max_projects)} projets, ${n(p.max_datasets)} jeux de données`, true],
     [`Fichiers jusqu'à ${n(p.max_file_mb)} Mo`, true],
     [`${n(p.max_analyses_per_month)} analyses par mois`, true],
-    [`${n(p.ai_tokens_per_month)} jetons d'assistant IA par mois`, true],
+    ...(ASSISTANT_ENABLED ? [[`${n(p.ai_tokens_per_month)} jetons d'assistant IA par mois`, true] as [string, boolean]] : []),
     ["Statistiques descriptives et corrélations", true],
     ["Tests de comparaison et régressions", p.hypothesis_tests],
     ["ACP, k-means et classification hiérarchique", !!p.multivariate],

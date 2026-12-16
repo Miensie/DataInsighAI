@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, post, type Dataset, type Project } from "@/lib/api";
 import Markdown from "@/components/Markdown";
+import { ASSISTANT_ENABLED } from "@/lib/features";
 
 type AIStatus = {
   configured: boolean; provider: string | null; model: string | null; consent: boolean; consent_at: string | null;
@@ -30,7 +31,7 @@ const EXAMPLES = [
   "Identifie les variables les plus influentes.",
 ];
 
-export default function AIAssistantPage() {
+function AIAssistantPageInner() {
   const [status, setStatus] = useState<AIStatus | null>(null);
   const [projects, setProjects] = useState<Project[]>([]);
   const [projectId, setProjectId] = useState("");
@@ -223,4 +224,18 @@ function Bubble({ m, projectId }: { m: Msg; projectId: string }) {
       )}
     </div>
   );
+}
+
+export default function AIAssistantPage() {
+  if (!ASSISTANT_ENABLED) {
+    return (
+      <div className="card max-w-xl space-y-3">
+        <h1 className="page-title">Assistant IA</h1>
+        <p className="text-sm text-gray-600">L&apos;assistant n&apos;est pas disponible pour le moment. Pour obtenir des conclusions en langage simple,
+          utilisez l&apos;analyse en un clic ou les modèles par métier.</p>
+        <Link href="/statistical-analysis" className="btn btn-primary w-fit">Analyser mon fichier</Link>
+      </div>
+    );
+  }
+  return <AIAssistantPageInner />;
 }

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api, post, type Project, type Usage } from "@/lib/api";
+import { ASSISTANT_ENABLED } from "@/lib/features";
 
 type Activity = { event: string; label: string; kind: string | null; format: string | null; created_at: string };
 const fr = (v: number) => v.toLocaleString("fr-FR");
@@ -119,7 +120,7 @@ export default function Dashboard() {
               <Meter label="Projets" used={usage.projects.used} limit={usage.projects.limit} delay={0.05} />
               <Meter label="Jeux de données" used={usage.datasets.used} limit={usage.datasets.limit} delay={0.12} />
               <Meter label="Analyses ce mois-ci" used={usage.analyses_this_month.used} limit={usage.analyses_this_month.limit} delay={0.19} />
-              {usage.ai_tokens_per_month && <Meter label="Tokens IA ce mois-ci" used={usage.ai_tokens_per_month.used} limit={usage.ai_tokens_per_month.limit} delay={0.26} />}
+              {ASSISTANT_ENABLED && usage.ai_tokens_per_month && <Meter label="Tokens IA ce mois-ci" used={usage.ai_tokens_per_month.used} limit={usage.ai_tokens_per_month.limit} delay={0.26} />}
             </section>
           )}
           <section className="card">

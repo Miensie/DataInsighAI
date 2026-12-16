@@ -7,6 +7,7 @@ import Photo from "@/components/Photo";
 import Reveal from "@/components/Reveal";
 import HeroMedia from "@/components/HeroMedia";
 import PricingCards, { type PlanInfo, type PublicOffer } from "@/components/PricingCards";
+import { ASSISTANT_ENABLED } from "@/lib/features";
 import { api, type User } from "@/lib/api";
 
 const STEPS = [
@@ -24,7 +25,9 @@ const CAPABILITIES = [
   { t: "Machine Learning", d: "Modèles linéaires, arbres et forêts aléatoires, comparés sur les mêmes données. Enregistrez le meilleur et prédisez sur un nouveau fichier, export CSV." },
   { t: "Analyses multivariées", d: "Analyse en composantes principales (valeurs propres, corrélations, contributions), k-means avec coude et silhouette, classification hiérarchique avec dendrogramme." },
   { t: "Visualisations", d: "Histogrammes, barres, secteurs, courbes, nuages de points, boîtes à moustaches, violons, matrices de corrélation, ACP. Export SVG et PNG." },
-  { t: "Assistant IA", d: "Questions en langage naturel ; l'assistant déclenche les vraies analyses et vous les explique." },
+  ASSISTANT_ENABLED
+    ? { t: "Assistant IA", d: "Questions en langage naturel ; l'assistant déclenche les vraies analyses et vous les explique." }
+    : { t: "Outils qualité", d: "Cartes de contrôle et règles de Nelson, capabilité (Cp, Cpk, Pp, Ppk), étude R&R, Pareto et plans d'expériences 2^k." },
   { t: "Équipe", d: "Offre Business : invitez jusqu'à 5 membres qui partagent les projets, les analyses et les modèles de l'espace." },
 ];
 
@@ -80,7 +83,7 @@ const ROWS: [string, (p: PlanInfo) => string | boolean][] = [
   ["Jeux de données", (p) => n(p.max_datasets)],
   ["Taille maximale d'un fichier", (p) => `${n(p.max_file_mb)} Mo`],
   ["Analyses par mois", (p) => n(p.max_analyses_per_month)],
-  ["Tokens d'assistant IA par mois", (p) => n(p.ai_tokens_per_month)],
+  ...(ASSISTANT_ENABLED ? [["Tokens d'assistant IA par mois", (p: PlanInfo) => n(p.ai_tokens_per_month)]] as [string, (p: PlanInfo) => string][] : []),
   ["Tests de comparaison et régressions", (p) => p.hypothesis_tests],
   ["ACP, k-means et classification hiérarchique", (p) => !!p.multivariate],
   ["Prévisions (séries temporelles)", (p) => !!p.forecasting],
@@ -146,7 +149,7 @@ export default function Home() {
               Vos données parlent.<br />DataEasy les fait comprendre.
             </h1>
             <p className="anim-fade mt-6 max-w-xl text-lg leading-relaxed text-blue-100/90" style={{ animationDelay: ".3s" }}>
-              Importez un fichier Excel ou CSV et posez votre question. DataEasy choisit l&apos;analyse adaptée, la calcule avec
+              Importez un fichier Excel ou CSV : DataEasy choisit les analyses adaptées, les calcule avec
               un vrai moteur scientifique et vous rend des conclusions claires et un rapport prêt à partager. Ventes, qualité,
               enquêtes, finances ou recherche : aucune compétence en statistiques n&apos;est nécessaire.
             </p>
@@ -155,7 +158,7 @@ export default function Home() {
               <a href="#demo" className="btn border border-white/25 px-5 py-3 text-base text-white hover:bg-white/10">Voir un calcul en direct</a>
             </div>
             <dl className="anim-fade mt-10 grid max-w-md grid-cols-3 gap-6 border-t border-white/10 pt-6" style={{ animationDelay: ".6s" }}>
-              {[["24", "méthodes statistiques"], ["4", "formats de rapport"], ["0", "ligne brute envoyée à l'IA"]].map(([v, k]) => (
+              {[["24", "méthodes statistiques"], ["4", "formats de rapport"], ["5", "modèles par métier"]].map(([v, k]) => (
                 <div key={k}><dt className="sr-only">{k}</dt><dd className="text-3xl font-semibold text-white">{v}</dd><p className="mt-1 text-xs leading-snug text-blue-100/75">{k}</p></div>
               ))}
             </dl>
@@ -206,8 +209,8 @@ export default function Home() {
           <Reveal>
             <h2 className="display max-w-2xl text-4xl leading-tight text-night">Une question sur vos données, quel que soit votre métier</h2>
             <p className="mt-4 max-w-2xl text-gray-600">Pour chaque métier, un modèle prêt à l&apos;emploi enchaîne les bonnes analyses.
-              Vous pouvez aussi poser votre question en français : DataEasy choisit la méthode, vérifie qu&apos;elle s&apos;applique à vos
-              données et vous explique le résultat.</p>
+              Ou laissez DataEasy examiner votre fichier en un clic : il choisit les méthodes, vérifie qu&apos;elles s&apos;appliquent à vos
+              données et vous explique les résultats.</p>
           </Reveal>
           <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {USES.map((u, i) => (
@@ -270,6 +273,7 @@ export default function Home() {
             </div>
           </div>
         </section>
+{ASSISTANT_ENABLED && (
         <section className="border-y border-gray-200 bg-surface">
           <div className="mx-auto grid max-w-6xl gap-12 px-4 py-24 sm:px-6 lg:grid-cols-2 lg:items-center">
             <Reveal>
@@ -307,6 +311,7 @@ export default function Home() {
             </figure></Reveal>
           </div>
         </section>
+        )}
 
         <section id="methodes" className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
           <h2 className="display max-w-2xl text-4xl text-night">Les méthodes disponibles</h2>

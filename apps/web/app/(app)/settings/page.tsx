@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api, post, type User } from "@/lib/api";
+import { ASSISTANT_ENABLED } from "@/lib/features";
 import TeamSection from "@/components/TeamSection";
 
 type Org = { id: string; name: string; plan: string; has_logo: boolean; members: number; is_owner: boolean; ai_consent: boolean };
@@ -115,10 +116,12 @@ export default function SettingsPage() {
         <TeamSection isOwner={org.is_owner} />
       </Section>
 
+{ASSISTANT_ENABLED && (
       <Section title="Assistant IA" desc="Consentement requis avant tout envoi à un fournisseur d'IA externe.">
         <p className="text-sm">Consentement : <strong>{org.ai_consent ? "donné" : "non donné"}</strong></p>
         <Link href="/ai-assistant" className="btn btn-ghost w-fit">Gérer dans l&apos;espace Assistant IA</Link>
       </Section>
+      )}
 
       {(
         <Section title="Supprimer le compte" desc={org.is_owner

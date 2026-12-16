@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { post } from "@/lib/api";
+import { ASSISTANT_ENABLED } from "@/lib/features";
 
 export type Finding = { title: string; text: string; analysis_id: string | null; kind: string; key: boolean };
 export type AutoResult = {
@@ -121,7 +122,7 @@ export function FindingsView({ r, onRerun }: { r: AutoResult; onRerun?: () => vo
 
       <div className="flex flex-wrap items-center gap-3 border-t border-gray-200 pt-4">
         <Link href="/reports" className="btn btn-night">Créer le rapport</Link>
-        <Link href="/ai-assistant" className="btn btn-ghost">Poser une question à l&apos;assistant</Link>
+        {ASSISTANT_ENABLED && <Link href="/ai-assistant" className="btn btn-ghost">Poser une question à l&apos;assistant</Link>}
         <p className="w-full text-xs text-gray-500">Plusieurs tests sont faits à la fois : un résultat de justesse (p entre 0,01 et 0,05) mérite
           d&apos;être confirmé. Le détail de chaque analyse (méthode, conditions, chiffres) figure dans l&apos;historique ci-dessous et dans les rapports.</p>
       </div>

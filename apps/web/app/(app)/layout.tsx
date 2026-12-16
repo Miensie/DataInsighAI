@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Logo from "@/components/Logo";
+import { ASSISTANT_ENABLED } from "@/lib/features";
 import { api, post, type User } from "@/lib/api";
 
 /* Icônes au trait (24 × 24), dessinées pour l'application */
@@ -28,7 +29,7 @@ const NAV: { href: string; label: string; icon: keyof typeof I }[] = [
   { href: "/quality", label: "Outils qualité", icon: "quality" },
   { href: "/machine-learning", label: "Machine Learning", icon: "ml" },
   { href: "/visualizations", label: "Visualisations", icon: "viz" },
-  { href: "/ai-assistant", label: "Assistant IA", icon: "ai" },
+  ...(ASSISTANT_ENABLED ? [{ href: "/ai-assistant", label: "Assistant IA", icon: "ai" as const }] : []),
   { href: "/reports", label: "Rapports", icon: "reports" },
   { href: "/billing", label: "Offre et paiement", icon: "billing" },
   { href: "/settings", label: "Paramètres", icon: "settings" },
