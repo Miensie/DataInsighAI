@@ -158,7 +158,7 @@ export default function Home() {
               <a href="#demo" className="btn border border-white/25 px-5 py-3 text-base text-white hover:bg-white/10">Voir un calcul en direct</a>
             </div>
             <dl className="anim-fade mt-10 grid max-w-md grid-cols-3 gap-6 border-t border-white/10 pt-6" style={{ animationDelay: ".6s" }}>
-              {[["24", "méthodes statistiques"], ["4", "formats de rapport"], ["5", "modèles par métier"]].map(([v, k]) => (
+              {[["24", "méthodes statistiques"], ["4", "formats de rapport"], ["5", "parcours guidés par métier"]].map(([v, k]) => (
                 <div key={k}><dt className="sr-only">{k}</dt><dd className="text-3xl font-semibold text-white">{v}</dd><p className="mt-1 text-xs leading-snug text-blue-100/75">{k}</p></div>
               ))}
             </dl>
@@ -208,7 +208,7 @@ export default function Home() {
         <section id="usages" className="mx-auto max-w-6xl px-4 py-24 sm:px-6">
           <Reveal>
             <h2 className="display max-w-2xl text-4xl leading-tight text-night">Une question sur vos données, quel que soit votre métier</h2>
-            <p className="mt-4 max-w-2xl text-gray-600">Pour chaque métier, un modèle prêt à l&apos;emploi enchaîne les bonnes analyses.
+            <p className="mt-4 max-w-2xl text-gray-600">Pour chaque métier, un parcours guidé enchaîne les bonnes analyses.
               Ou laissez DataEasy examiner votre fichier en un clic : il choisit les méthodes, vérifie qu&apos;elles s&apos;appliquent à vos
               données et vous explique les résultats.</p>
           </Reveal>

@@ -48,11 +48,11 @@ export default function UsageTemplates({ datasetId, columns, onDone }: {
   return (
     <section className="space-y-4">
       <div>
-        <h2 className="text-sm font-semibold text-night">Ou partez de votre métier</h2>
-        <p className="mt-1 text-sm text-gray-600">Choisissez un modèle, indiquez quelles colonnes jouent quel rôle : DataEasy enchaîne les analyses
+        <h2 className="text-sm font-semibold text-night">Ou suivez un parcours guidé par métier</h2>
+        <p className="mt-1 text-sm text-gray-600">Choisissez votre métier, indiquez quelles colonnes jouent quel rôle : DataEasy enchaîne les analyses
           utiles et rédige les conclusions avec votre vocabulaire.</p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" role="radiogroup" aria-label="Modèles par usage">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" role="radiogroup" aria-label="Parcours guidés par métier">
         {templates.map((t) => (
           <button key={t.id} type="button" role="radio" aria-checked={tpl?.id === t.id} onClick={() => choose(t)}
                   className={`rounded-xl border p-4 text-left transition-colors ${tpl?.id === t.id ? "border-electric bg-electric/[.06]" : "border-gray-200 bg-white hover:border-gray-300"}`}>
