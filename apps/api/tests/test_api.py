@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pandas as pd
 import pytest
+from sqlalchemy import select
 from scipy import stats
 
 from app import plans
@@ -50,6 +51,17 @@ def test_refresh_rotation_and_reuse_detection(client):
     assert client.post("/auth/refresh").status_code == 200
     new = client.cookies.get("refresh_token", path="/auth")
     assert old != new
+    tab = make_client()  # second onglet qui renouvelle au même moment avec l'ancien jeton : toléré 30 s
+    tab.cookies.set("refresh_token", old, path="/auth")
+    assert tab.post("/auth/refresh").status_code == 200
+    from datetime import datetime, timedelta, timezone
+    from app.db import SessionLocal
+    from app.models import RefreshToken
+    from app.security import hash_token
+    with SessionLocal() as db:  # plus tard, l'ancien jeton réutilisé = vol suspecté
+        db.scalar(select(RefreshToken).where(RefreshToken.token_hash == hash_token(old))).revoked_at = \
+            datetime.now(timezone.utc) - timedelta(minutes=1)
+        db.commit()
     attacker = make_client()
     attacker.cookies.set("refresh_token", old, path="/auth")
     assert attacker.post("/auth/refresh").status_code == 401  # ancien jeton réutilisé

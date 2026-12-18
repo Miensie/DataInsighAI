@@ -1,6 +1,11 @@
 """Traductions anglaises des textes produits par le moteur et l'API (clé : texte français exact)."""
 
 EN: dict[str, str] = {
+    "Saisissez le code de votre application d'authentification.": "Enter the code from your authenticator app.",
+    "La double authentification est déjà activée.": "Two-factor authentication is already on.",
+    "Commencez par afficher le code QR.": "Start by showing the QR code.",
+    "Code incorrect. Vérifiez l'heure de votre téléphone et réessayez.": "Incorrect code. Check your phone's time and try again.",
+    "Mot de passe ou code incorrect.": "Incorrect password or code.",
     "Classeur trop volumineux une fois décompressé (plus de {0} Mo de données). Enregistrez-le en CSV ou réduisez-le.": "Workbook too large once decompressed (more than {0} MB of data). Save it as CSV or reduce it.",
     "oui": "yes",
     "non": "no",

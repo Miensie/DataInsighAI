@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import Logo from "@/components/Logo";
 import Photo from "@/components/Photo";
-import { post } from "@/lib/api";
+import { ApiError, post } from "@/lib/api";
 import { useLocale } from "@/lib/i18n";
 import { legalHref } from "@/lib/legal";
 
@@ -15,7 +15,7 @@ const T = {
     titleLogin: "Connexion", titleRegister: "Créer un compte", subLogin: "Accédez à vos projets.", subRegister: "Offre gratuite, sans carte bancaire.",
     name: "Nom complet", email: "E-mail", password: "Mot de passe", forgot: "Mot de passe oublié ?", min: "10 caractères minimum.", sending: "Envoi",
     submitLogin: "Se connecter", submitRegister: "Créer mon compte", noAccount: "Pas encore de compte ?", createAccount: "Créer un compte",
-    already: "Déjà inscrit ?", login: "Se connecter",
+    already: "Déjà inscrit ?", login: "Se connecter", code: "Code de l'application d'authentification",
     accept: ["En créant un compte, vous acceptez les ", "conditions d'utilisation", " et la ", "politique de confidentialité", "."] },
   en: { home: "/en", homeLabel: "Home", error: "Error",
     pitchLogin: "Pick up your analyses where you left them.", pitchRegister: "Your first dataset analyzed in minutes.",
@@ -23,7 +23,7 @@ const T = {
     titleLogin: "Log in", titleRegister: "Create an account", subLogin: "Access your projects.", subRegister: "Free plan, no credit card.",
     name: "Full name", email: "E-mail", password: "Password", forgot: "Forgot password?", min: "At least 10 characters.", sending: "Sending",
     submitLogin: "Log in", submitRegister: "Create my account", noAccount: "No account yet?", createAccount: "Create an account",
-    already: "Already registered?", login: "Log in",
+    already: "Already registered?", login: "Log in", code: "Authenticator app code",
     accept: ["By creating an account, you accept the ", "terms of use", " and the ", "privacy policy", "."] },
 };
 
@@ -33,6 +33,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [needCode, setNeedCode] = useState(false);  // double authentification activée sur ce compte
   const isLogin = mode === "login";
   // Réveille le serveur (Render gratuit) pendant que la personne saisit ses identifiants : sans attente visible
   useEffect(() => { fetch("/api/health", { cache: "no-store" }).catch(() => {}); }, []);
@@ -45,10 +46,14 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
     try {
       await post(isLogin ? "/auth/login" : "/auth/register", {
         email: f.get("email"), password: f.get("password"),
-        ...(isLogin ? {} : { full_name: f.get("full_name") ?? "" }),
+        ...(isLogin ? (needCode ? { code: f.get("code") } : {}) : { full_name: f.get("full_name") ?? "" }),
       });
       router.push("/dashboard");
     } catch (err) {
+      if (err instanceof ApiError && (err.detail as { code?: string })?.code === "totp_required") {
+        setNeedCode(true);  // mot de passe correct : on demande le code, sans message d'erreur
+        return;
+      }
       setError(err instanceof Error ? err.message : t.error);
     } finally {
       setBusy(false);
@@ -96,6 +101,11 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
                    autoComplete={isLogin ? "current-password" : "new-password"} />
             {!isLogin && <span className="mt-1 block text-xs text-gray-500">{t.min}</span>}
           </label>
+          {needCode && (
+            <label className="block text-sm"><span className="mb-1 block text-gray-700">{t.code}</span>
+              <input name="code" required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}"
+                     maxLength={7} className="input tracking-[0.3em]" /></label>
+          )}
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-alerte">{error}</p>}
           <button className="btn btn-primary w-full rounded-full py-3" disabled={busy}>
             {busy ? <span className="compute-bars" aria-label={t.sending}><span className="!bg-white" /><span className="!bg-white" /><span className="!bg-white" /></span>

@@ -9,6 +9,8 @@ import math
 from datetime import datetime, timedelta, timezone
 
 from fastapi import HTTPException
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from .models import AuthThrottle
 
@@ -45,10 +47,16 @@ def ensure_not_locked(db, k: str, message: str) -> None:
 def hit(db, k: str, limit: int, window: timedelta, lock: timedelta) -> bool:
     """Compte un événement ; au-delà de `limit` dans la fenêtre, bloque pendant `lock`. Renvoie True si bloqué."""
     now = _now()
-    t = db.get(AuthThrottle, k)
+    # Ligne verrouillée jusqu'au commit (PostgreSQL) : des requêtes simultanées comptent chacune leur échec
+    q = select(AuthThrottle).where(AuthThrottle.key == k).with_for_update().execution_options(populate_existing=True)
+    t = db.scalar(q)
     if t is None:
-        t = AuthThrottle(key=k, failures=0, window_start=now)
-        db.add(t)
+        try:
+            with db.begin_nested():  # deux premières tentatives simultanées : une seule ligne créée
+                db.add(AuthThrottle(key=k, failures=0, window_start=now))
+        except IntegrityError:
+            pass
+        t = db.scalar(q)
     if _aware(t.window_start) + window < now:
         t.failures, t.window_start = 0, now
     t.failures += 1

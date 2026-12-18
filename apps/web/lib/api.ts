@@ -75,7 +75,7 @@ export async function api<T = unknown>(path: string, init: RequestInit = {}): Pr
 export const post = <T,>(path: string, body?: unknown) =>
   api<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
 
-export type User = { id: string; email: string; full_name: string; role: string; is_admin?: boolean; email_verified?: boolean; locale?: "fr" | "en" };
+export type User = { id: string; email: string; full_name: string; role: string; is_admin?: boolean; email_verified?: boolean; locale?: "fr" | "en"; totp_enabled?: boolean };
 export type Project = { id: string; name: string; description: string; created_at: string };
 export type Dataset = { id: string; project_id: string; name: string; original_filename: string; n_rows: number; n_cols: number; size_bytes: number; transform_steps: unknown[] };
 export type ColumnProfile = {

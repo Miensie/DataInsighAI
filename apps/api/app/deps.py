@@ -29,8 +29,10 @@ def current_user(
         token, via_cookie = access_token, True
     if not token:
         raise HTTPException(401, T("Non authentifié"))
-    uid = decode_access_token(token)
-    user = db.get(User, uid) if uid else None
+    claims = decode_access_token(token)
+    user = db.get(User, claims[0]) if claims else None
+    if user and user.sessions_valid_after and claims[1] < _ts(user.sessions_valid_after):
+        user = None  # session ouverte avant un changement de mot de passe ou de double authentification
     if not user:
         raise HTTPException(401, T("Session invalide ou expirée"))
     # Défense CSRF : une authentification par cookie exige un en-tête personnalisé sur les méthodes
@@ -43,6 +45,11 @@ def current_user(
         raise HTTPException(403, {"code": "email_not_verified",
                                   "message": T("Confirmez d'abord votre adresse e-mail : ouvrez le lien que nous vous avons envoyé.")})
     return user
+
+
+def _ts(d) -> int:
+    from datetime import timezone
+    return int((d if d.tzinfo else d.replace(tzinfo=timezone.utc)).timestamp())
 
 
 CurrentUser = Annotated[User, Depends(current_user)]

@@ -12,7 +12,8 @@ from ..deps import DB, CurrentUser, audit
 from ..models import Dataset, EmailVerificationToken, Organization, PasswordResetToken, RefreshToken, User
 from .. import throttle
 from ..schemas import ForgotIn, LoginIn, RegisterIn, ResetIn, UserOut
-from ..security import (create_access_token, hash_password, hash_token, new_opaque_token, verify_password)
+from ..security import (create_access_token, hash_password, hash_token, new_opaque_token, totp_match, totp_new_secret,
+                        verify_password)
 from ..storage import get_storage
 from datainsight_engine.i18n import T, TF, lang, using_lang
 
@@ -71,6 +72,29 @@ def _send_verification_email(db, user: User) -> bool:
         return False
 
 
+REFRESH_GRACE = timedelta(seconds=30)
+
+
+def _aware(d: datetime) -> datetime:
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def _revoke_sessions(db, user: User) -> None:
+    """Toutes les sessions ouvertes s'arrêtent, y compris les jetons d'accès encore valables (15 min)."""
+    user.sessions_valid_after = datetime.now(timezone.utc).replace(microsecond=0)
+    for t in db.scalars(select(RefreshToken).where(RefreshToken.user_id == user.id)):
+        t.revoked = True
+
+
+def _use_totp(user: User, code: str | None) -> bool:
+    """Code valide et pas déjà utilisé (un code intercepté ne sert qu'une fois)."""
+    step = totp_match(user.totp_secret, code or "") if user.totp_secret else None
+    if step is None or (user.totp_last_step is not None and step <= user.totp_last_step):
+        return False
+    user.totp_last_step = step
+    return True
+
+
 def _set_cookies(resp: Response, db, user: User) -> None:
     s = get_settings()
     resp.set_cookie("access_token", create_access_token(user.id), httponly=True, secure=s.cookie_secure,
@@ -110,6 +134,11 @@ def login(body: LoginIn, resp: Response, db: DB):
     throttle.ensure_not_locked(db, k, T("Trop de tentatives de connexion. Réessayez dans {minutes} min, ou réinitialisez votre mot de passe."))
     user = db.scalar(select(User).where(User.email == body.email.lower()))
     ok = verify_password(user.password_hash if user else _DUMMY_HASH, body.password)  # temps constant
+    if user and ok and user.totp_enabled and not body.code:
+        # mot de passe correct : on demande le code, sans compter d'échec
+        raise HTTPException(401, {"code": "totp_required", "message": T("Saisissez le code de votre application d'authentification.")})
+    if user and ok and user.totp_enabled and not _use_totp(user, body.code):
+        ok = False
     if not user or not ok:
         audit(db, "auth.login_failed", None, email=body.email.lower())
         locked = throttle.hit(db, k, s.login_max_failures, timedelta(minutes=s.login_lock_minutes),
@@ -132,15 +161,19 @@ def refresh(resp: Response, db: DB, refresh_token: str | None = Cookie(default=N
     rt = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == hash_token(refresh_token)))
     if not rt:
         raise HTTPException(401, T("Session expirée"))
-    if rt.revoked:  # réutilisation d'un jeton déjà tourné : on suspecte un vol -> tout révoquer
-        for t in db.scalars(select(RefreshToken).where(RefreshToken.user_id == rt.user_id)):
-            t.revoked = True
-        db.commit()
-        raise HTTPException(401, T("Session expirée"))
+    if rt.revoked and rt.revoked_at and _aware(rt.revoked_at) > datetime.now(timezone.utc) - REFRESH_GRACE:
+        pass  # tourné il y a quelques secondes par un autre onglet du même navigateur : pas un vol
+    elif rt.revoked:
+        if rt.revoked_at:  # jeton déjà tourné, réutilisé plus tard : on suspecte un vol -> tout révoquer
+            for t in db.scalars(select(RefreshToken).where(RefreshToken.user_id == rt.user_id)):
+                t.revoked = True
+            db.commit()
+        raise HTTPException(401, T("Session expirée"))  # sinon : session fermée (déconnexion, mot de passe changé)
     exp = rt.expires_at if rt.expires_at.tzinfo else rt.expires_at.replace(tzinfo=timezone.utc)
     if exp < datetime.now(timezone.utc):
         raise HTTPException(401, T("Session expirée"))
-    rt.revoked = True
+    if not rt.revoked:
+        rt.revoked, rt.revoked_at = True, datetime.now(timezone.utc)
     user = db.get(User, rt.user_id)
     _set_cookies(resp, db, user)
     db.commit()
@@ -193,8 +226,7 @@ def change_password(body: PasswordChangeIn, user: CurrentUser, db: DB, resp: Res
     if not verify_password(user.password_hash, body.current_password):
         raise HTTPException(403, T("Mot de passe actuel incorrect"))
     user.password_hash = hash_password(body.new_password)
-    for t in db.scalars(select(RefreshToken).where(RefreshToken.user_id == user.id)):
-        t.revoked = True  # déconnecte les autres appareils
+    _revoke_sessions(db, user)  # déconnecte les autres appareils
     audit(db, "auth.password_changed", user)
     _set_cookies(resp, db, user)  # la session courante reste ouverte
     db.commit()
@@ -233,8 +265,7 @@ def reset_password(body: ResetIn, db: DB):
     t.used = True
     user.email_verified_at = user.email_verified_at or datetime.now(timezone.utc)  # le lien prouve l'accès à la boîte
     throttle.clear(db, throttle.key("login", user.email))
-    for rt in db.scalars(select(RefreshToken).where(RefreshToken.user_id == user.id)):
-        rt.revoked = True
+    _revoke_sessions(db, user)
     audit(db, "auth.password_reset", user)
     db.commit()
     return {"message": T("Mot de passe mis à jour")}
@@ -273,6 +304,56 @@ def resend_verification(user: CurrentUser, db: DB):
     if not sent:
         raise HTTPException(503, T("L'e-mail n'a pas pu être envoyé pour le moment. Réessayez dans quelques minutes."))
     return {"message": TF("Un nouveau lien a été envoyé à {0}.", user.email)}
+
+
+class TotpCodeIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    code: str = Field(min_length=6, max_length=10)
+
+
+class TotpOffIn(TotpCodeIn):
+    password: str = Field(max_length=128)
+
+
+@router.post("/2fa/setup")
+def totp_setup(user: CurrentUser, db: DB):
+    """Nouveau secret, actif seulement après saisie d'un premier code valide (POST /auth/2fa/enable)."""
+    import segno
+    from urllib.parse import quote
+    if user.totp_enabled:
+        raise HTTPException(409, T("La double authentification est déjà activée."))
+    user.totp_secret, user.totp_last_step = totp_new_secret(), None
+    db.commit()
+    uri = f"otpauth://totp/DataEasy:{quote(user.email)}?secret={user.totp_secret}&issuer=DataEasy"
+    return {"secret": user.totp_secret, "uri": uri, "qr": segno.make(uri, error="m").svg_data_uri(scale=4, border=2)}
+
+
+@router.post("/2fa/enable", response_model=UserOut)
+def totp_enable(body: TotpCodeIn, user: CurrentUser, db: DB, resp: Response):
+    if user.totp_enabled or not user.totp_secret:
+        raise HTTPException(409, T("Commencez par afficher le code QR."))
+    if not _use_totp(user, body.code):
+        raise HTTPException(422, T("Code incorrect. Vérifiez l'heure de votre téléphone et réessayez."))
+    user.totp_enabled_at = datetime.now(timezone.utc)
+    _revoke_sessions(db, user)  # les autres appareils devront se reconnecter avec le code
+    audit(db, "auth.2fa_enabled", user)
+    _set_cookies(resp, db, user)
+    db.commit()
+    return me(user)
+
+
+@router.post("/2fa/disable", response_model=UserOut)
+def totp_disable(body: TotpOffIn, user: CurrentUser, db: DB, resp: Response):
+    if not user.totp_enabled:
+        return me(user)
+    if not verify_password(user.password_hash, body.password) or not _use_totp(user, body.code):
+        raise HTTPException(403, T("Mot de passe ou code incorrect."))
+    user.totp_secret = user.totp_enabled_at = user.totp_last_step = None
+    _revoke_sessions(db, user)
+    audit(db, "auth.2fa_disabled", user)
+    _set_cookies(resp, db, user)
+    db.commit()
+    return me(user)
 
 
 @router.post("/delete-account", status_code=204)

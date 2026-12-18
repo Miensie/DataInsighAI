@@ -1,6 +1,19 @@
 /** Traductions anglaises de l'application : la clé est le texte français exact écrit dans le code.
  *  Un texte absent de ce dictionnaire reste en français. */
 export const EN: Record<string, string> = {
+  "Code à 6 chiffres": "6-digit code",
+  "Double authentification désactivée.": "Two-factor authentication turned off.",
+  "Activée : un code vous est demandé à chaque connexion.": "On: a code is requested at each login.",
+  "Activer la double authentification": "Turn on two-factor authentication",
+  "Double authentification activée.": "Two-factor authentication turned on.",
+  "1. Scannez ce code avec votre application d'authentification.": "1. Scan this code with your authenticator app.",
+  "Code QR de la double authentification": "Two-factor authentication QR code",
+  "Ou saisissez cette clé :": "Or enter this key:",
+  "Gardez cette clé en lieu sûr : elle permet de retrouver vos codes si vous changez de téléphone.": "Keep this key somewhere safe: it lets you recover your codes if you change phones.",
+  "2. Saisissez le code affiché pour confirmer.": "2. Enter the code shown to confirm.",
+  "Confirmer": "Confirm",
+  "Double authentification": "Two-factor authentication",
+  "En plus du mot de passe, un code de votre téléphone est demandé à la connexion. Recommandé pour le compte propriétaire.": "In addition to the password, a code from your phone is requested at login. Recommended for the owner account.",
   "Mo": "MB",
   "Aucun projet ne correspond à « {0} ».": "No project matches “{0}”.",
   " · cible « {0} »": " · target “{0}”",

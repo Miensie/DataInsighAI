@@ -8,6 +8,7 @@ dependencies = [
   "anthropic>=2.20", "openai>=3.68",
   "reportlab>=4.4", "openpyxl>=3.1", "python-docx>=1.2", "matplotlib>=3.9", "pillow",
   "sentry-sdk>=3.1,<4",  # suivi des erreurs en production (actif seulement si SENTRY_DSN est défini)
+  "segno",  # code QR de la double authentification (pur Python)
   "boto3",  # stockage S3 (Supabase Storage) : installé d'office pour éviter une erreur 500 en production
 ]
 [project.optional-dependencies]

@@ -32,6 +32,57 @@ function useStatus() {
   return { run, view };
 }
 
+/** Double authentification : code à 6 chiffres d'une application (Google Authenticator, Microsoft Authenticator…). */
+function TwoFactor({ user, onChange }: { user: User; onChange: (u: User) => void }) {
+  const [setup, setSetup] = useState<{ secret: string; qr: string } | null>(null);
+  const st = useStatus();
+  const codeInput = (
+    <label className="block text-sm"><span className="mb-1.5 block font-medium text-gray-700">{tr("Code à 6 chiffres")}</span>
+      <input name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7}
+             className="input max-w-[12rem] tracking-[0.3em]" /></label>
+  );
+  if (user.totp_enabled) return (
+    <form className="space-y-3" onSubmit={(e) => {
+      e.preventDefault();
+      const f = new FormData(e.currentTarget);
+      st.run(async () => onChange(await post<User>("/auth/2fa/disable", { password: f.get("password"), code: f.get("code") })),
+             tr("Double authentification désactivée."));
+    }}>
+      <p className="text-sm font-medium text-signal">{tr("Activée : un code vous est demandé à chaque connexion.")}</p>
+      <label className="block text-sm"><span className="mb-1.5 block font-medium text-gray-700">{tr("Mot de passe actuel")}</span>
+        <input name="password" type="password" required className="input" autoComplete="current-password" /></label>
+      {codeInput}
+      <button className="btn btn-ghost">{tr("Désactiver")}</button>
+      {st.view}
+    </form>
+  );
+  if (!setup) return (
+    <div className="space-y-3">
+      <button className="btn btn-primary" onClick={() => st.run(async () => setSetup(await post("/auth/2fa/setup")), "")}>
+        {tr("Activer la double authentification")}</button>
+      {st.view}
+    </div>
+  );
+  return (
+    <form className="space-y-3" onSubmit={(e) => {
+      e.preventDefault();
+      const f = new FormData(e.currentTarget);
+      st.run(async () => { onChange(await post<User>("/auth/2fa/enable", { code: f.get("code") })); setSetup(null); },
+             tr("Double authentification activée."));
+    }}>
+      <p className="text-sm text-gray-600">{tr("1. Scannez ce code avec votre application d'authentification.")}</p>
+      <img src={setup.qr} alt={tr("Code QR de la double authentification")}
+           className="h-40 w-40 rounded-lg border border-gray-200 bg-white p-1" />
+      <p className="text-xs text-gray-500">{tr("Ou saisissez cette clé :")} <code className="select-all break-all text-night">{setup.secret}</code></p>
+      <p className="text-xs text-gray-500">{tr("Gardez cette clé en lieu sûr : elle permet de retrouver vos codes si vous changez de téléphone.")}</p>
+      <p className="text-sm text-gray-600">{tr("2. Saisissez le code affiché pour confirmer.")}</p>
+      {codeInput}
+      <button className="btn btn-primary">{tr("Confirmer")}</button>
+      {st.view}
+    </form>
+  );
+}
+
 export default function SettingsPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
@@ -85,6 +136,10 @@ export default function SettingsPage() {
           <button className="btn btn-primary">{tr("Changer le mot de passe")}</button>
           {pwd.view}
         </form>
+      </Section>
+
+      <Section title={tr("Double authentification")} desc={tr("En plus du mot de passe, un code de votre téléphone est demandé à la connexion. Recommandé pour le compte propriétaire.")}>
+        <TwoFactor user={user} onChange={setUser} />
       </Section>
 
       <Section title={tr("Espace et rapports")} desc={org.is_owner ? tr("Le nom et le logo apparaissent sur la page de titre des rapports.") : tr("Seul le propriétaire de l'espace peut modifier ces informations.")}>

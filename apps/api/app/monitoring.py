@@ -16,6 +16,7 @@ log = logging.getLogger("datainsight")
 _ID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 _TOKEN = re.compile(r"/(shares|verify-email|reset-password)/[^/?#]+")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+_QUOTED = re.compile(r"(['\"])[^'\"\n]{1,300}\1")  # valeurs citées par pandas/numpy (cellules d'un fichier client)
 
 
 def _clean_url(url: str) -> str:
@@ -32,7 +33,7 @@ def scrub(event: dict, hint: dict | None = None) -> dict | None:
     event.pop("extra", None)
     for exc in (event.get("exception") or {}).get("values") or []:
         if isinstance(exc.get("value"), str):
-            exc["value"] = _EMAIL.sub("{e-mail}", exc["value"])
+            exc["value"] = _QUOTED.sub(r"\1…\1", _EMAIL.sub("{e-mail}", exc["value"]))
         for frame in (exc.get("stacktrace") or {}).get("frames") or []:
             frame.pop("vars", None)
     for crumb in (event.get("breadcrumbs") or {}).get("values") or []:
