@@ -58,6 +58,8 @@ class User(Base):
     totp_secret: Mapped[str | None] = mapped_column(String(64), nullable=True)
     totp_enabled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     totp_last_step: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # Codes de secours (empreintes SHA-256), chacun utilisable une fois si le téléphone est perdu
+    totp_recovery: Mapped[list | None] = mapped_column(JSON, nullable=True)
     organization_id: Mapped[str] = mapped_column(ForeignKey("organizations.id", ondelete="CASCADE"), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     organization: Mapped[Organization] = relationship(back_populates="users")

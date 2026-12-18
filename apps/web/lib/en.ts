@@ -1,6 +1,11 @@
 /** Traductions anglaises de l'application : la clé est le texte français exact écrit dans le code.
  *  Un texte absent de ce dictionnaire reste en français. */
 export const EN: Record<string, string> = {
+  "Vos codes de secours": "Your recovery codes",
+  "Notez-les maintenant, ils ne seront plus affichés. Chacun permet une seule connexion si vous perdez votre téléphone.": "Write them down now, they will not be shown again. Each one allows a single login if you lose your phone.",
+  "Nouveaux codes de secours créés : les anciens ne fonctionnent plus.": "New recovery codes created: the old ones no longer work.",
+  "Codes de secours restants : {0}.": "Recovery codes left: {0}.",
+  "Générer de nouveaux codes de secours": "Generate new recovery codes",
   "Code à 6 chiffres": "6-digit code",
   "Double authentification désactivée.": "Two-factor authentication turned off.",
   "Activée : un code vous est demandé à chaque connexion.": "On: a code is requested at each login.",

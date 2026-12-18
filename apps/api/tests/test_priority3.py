@@ -57,3 +57,21 @@ def test_two_factor_login_flow(client):
 def test_sentry_hides_quoted_values():
     ev = scrub({"exception": {"values": [{"value": "could not convert string to float: 'Client X'"}]}})
     assert ev["exception"]["values"][0]["value"] == "could not convert string to float: '…'"
+
+
+def test_recovery_codes_work_once(client):
+    register(client, "secours@ex.com")
+    secret = client.post("/auth/2fa/setup").json()["secret"]
+    on = client.post("/auth/2fa/enable", json={"code": _code(secret)}).json()
+    codes = on["recovery_codes"]
+    assert len(codes) == 8 and len(set(codes)) == 8 and client.get("/auth/me").json()["recovery_codes_left"] == 8
+    login = {"email": "secours@ex.com", "password": "motdepasse-solide"}
+    c = make_client()
+    assert c.post("/auth/login", json={**login, "code": codes[0].upper()}).status_code == 200  # téléphone perdu
+    assert make_client().post("/auth/login", json={**login, "code": codes[0]}).status_code == 401  # une seule fois
+    assert c.get("/auth/me").json()["recovery_codes_left"] == 7
+    # nouveaux codes : les anciens ne marchent plus ; un code de secours ne suffit pas pour en générer
+    assert c.post("/auth/2fa/recovery-codes", json={"code": codes[1]}).status_code == 403
+    new = c.post("/auth/2fa/recovery-codes", json={"code": _code(secret, 1)}).json()["recovery_codes"]
+    assert make_client().post("/auth/login", json={**login, "code": codes[2]}).status_code == 401
+    assert make_client().post("/auth/login", json={**login, "code": new[0]}).status_code == 200

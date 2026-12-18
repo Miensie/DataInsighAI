@@ -35,13 +35,24 @@ function useStatus() {
 /** Double authentification : code à 6 chiffres d'une application (Google Authenticator, Microsoft Authenticator…). */
 function TwoFactor({ user, onChange }: { user: User; onChange: (u: User) => void }) {
   const [setup, setSetup] = useState<{ secret: string; qr: string } | null>(null);
+  const [codes, setCodes] = useState<string[] | null>(null);  // codes de secours, affichés une seule fois
+  const renew = useStatus();
   const st = useStatus();
   const codeInput = (
     <label className="block text-sm"><span className="mb-1.5 block font-medium text-gray-700">{tr("Code à 6 chiffres")}</span>
       <input name="code" required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}" maxLength={7}
              className="input max-w-[12rem] tracking-[0.3em]" /></label>
   );
+  const codesView = codes && (
+    <div className="anim-fade rounded-xl border border-amber-200 bg-amber-50 p-4">
+      <p className="text-sm font-semibold text-night">{tr("Vos codes de secours")}</p>
+      <p className="mt-1 text-xs text-gray-600">{tr("Notez-les maintenant, ils ne seront plus affichés. Chacun permet une seule connexion si vous perdez votre téléphone.")}</p>
+      <ul className="mt-3 grid grid-cols-2 gap-1 font-mono text-sm text-night">{codes.map((c) => <li key={c} className="select-all">{c}</li>)}</ul>
+    </div>
+  );
   if (user.totp_enabled) return (
+    <div className="space-y-6">
+    {codesView}
     <form className="space-y-3" onSubmit={(e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget);
@@ -55,6 +66,18 @@ function TwoFactor({ user, onChange }: { user: User; onChange: (u: User) => void
       <button className="btn btn-ghost">{tr("Désactiver")}</button>
       {st.view}
     </form>
+    <form className="space-y-3 border-t border-gray-100 pt-5" onSubmit={(e) => {
+      e.preventDefault();
+      const f = new FormData(e.currentTarget), form = e.currentTarget;
+      renew.run(async () => { setCodes((await post<{ recovery_codes: string[] }>("/auth/2fa/recovery-codes", { code: f.get("code") })).recovery_codes); form.reset(); },
+                tr("Nouveaux codes de secours créés : les anciens ne fonctionnent plus."));
+    }}>
+      <p className="text-sm text-gray-600">{trf("Codes de secours restants : {0}.", user.recovery_codes_left ?? 0)}</p>
+      {codeInput}
+      <button className="btn btn-ghost">{tr("Générer de nouveaux codes de secours")}</button>
+      {renew.view}
+    </form>
+    </div>
   );
   if (!setup) return (
     <div className="space-y-3">
@@ -67,7 +90,10 @@ function TwoFactor({ user, onChange }: { user: User; onChange: (u: User) => void
     <form className="space-y-3" onSubmit={(e) => {
       e.preventDefault();
       const f = new FormData(e.currentTarget);
-      st.run(async () => { onChange(await post<User>("/auth/2fa/enable", { code: f.get("code") })); setSetup(null); },
+      st.run(async () => {
+        const r = await post<User & { recovery_codes: string[] }>("/auth/2fa/enable", { code: f.get("code") });
+        setCodes(r.recovery_codes); onChange(r); setSetup(null);
+      },
              tr("Double authentification activée."));
     }}>
       <p className="text-sm text-gray-600">{tr("1. Scannez ce code avec votre application d'authentification.")}</p>

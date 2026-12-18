@@ -14,7 +14,7 @@ class RegisterIn(BaseModel):
 class LoginIn(BaseModel):
     email: EmailStr
     password: str = Field(max_length=128)
-    code: str | None = Field(None, max_length=10)  # double authentification, si activée
+    code: str | None = Field(None, max_length=20)  # double authentification (ou code de secours), si activée
 
 
 class ForgotIn(BaseModel):
@@ -37,6 +37,7 @@ class UserOut(BaseModel):
     email_verified: bool = True
     locale: str = "fr"
     totp_enabled: bool = False
+    recovery_codes_left: int | None = None
 
 
 class ProjectIn(BaseModel):

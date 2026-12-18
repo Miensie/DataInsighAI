@@ -86,8 +86,26 @@ def _revoke_sessions(db, user: User) -> None:
         t.revoked = True
 
 
+RECOVERY_CODES = 8
+
+
+def _recovery_codes(user: User) -> list[str]:
+    """Nouveaux codes de secours (affichés une seule fois) ; seules leurs empreintes sont gardées."""
+    import secrets
+    codes = [f"{secrets.token_hex(2)}-{secrets.token_hex(2)}-{secrets.token_hex(2)}" for _ in range(RECOVERY_CODES)]
+    user.totp_recovery = [hash_token(c) for c in codes]
+    return codes
+
+
 def _use_totp(user: User, code: str | None) -> bool:
-    """Code valide et pas déjà utilisé (un code intercepté ne sert qu'une fois)."""
+    """Code valide et pas déjà utilisé (un code intercepté ne sert qu'une fois), ou code de secours encore inutilisé."""
+    raw = (code or "").strip().lower()
+    if "-" in raw:  # code de secours : consommé
+        h = hash_token(raw)
+        if h in (user.totp_recovery or []):
+            user.totp_recovery = [x for x in user.totp_recovery if x != h]
+            return True
+        return False
     step = totp_match(user.totp_secret, code or "") if user.totp_secret else None
     if step is None or (user.totp_last_step is not None and step <= user.totp_last_step):
         return False
@@ -139,6 +157,8 @@ def login(body: LoginIn, resp: Response, db: DB):
         raise HTTPException(401, {"code": "totp_required", "message": T("Saisissez le code de votre application d'authentification.")})
     if user and ok and user.totp_enabled and not _use_totp(user, body.code):
         ok = False
+    elif user and ok and body.code and "-" in body.code:
+        audit(db, "auth.2fa_recovery_used", user, left=len(user.totp_recovery or []))
     if not user or not ok:
         audit(db, "auth.login_failed", None, email=body.email.lower())
         locked = throttle.hit(db, k, s.login_max_failures, timedelta(minutes=s.login_lock_minutes),
@@ -196,6 +216,7 @@ def me(user: CurrentUser):
     from .admin import is_admin
     out = UserOut.model_validate(user)
     out.is_admin = is_admin(user)
+    out.recovery_codes_left = len(user.totp_recovery or []) if user.totp_enabled else None
     return out
 
 
@@ -308,7 +329,7 @@ def resend_verification(user: CurrentUser, db: DB):
 
 class TotpCodeIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    code: str = Field(min_length=6, max_length=10)
+    code: str = Field(min_length=6, max_length=20)
 
 
 class TotpOffIn(TotpCodeIn):
@@ -328,18 +349,30 @@ def totp_setup(user: CurrentUser, db: DB):
     return {"secret": user.totp_secret, "uri": uri, "qr": segno.make(uri, error="m").svg_data_uri(scale=4, border=2)}
 
 
-@router.post("/2fa/enable", response_model=UserOut)
+@router.post("/2fa/enable")
 def totp_enable(body: TotpCodeIn, user: CurrentUser, db: DB, resp: Response):
     if user.totp_enabled or not user.totp_secret:
         raise HTTPException(409, T("Commencez par afficher le code QR."))
-    if not _use_totp(user, body.code):
+    if "-" in body.code or not _use_totp(user, body.code):
         raise HTTPException(422, T("Code incorrect. Vérifiez l'heure de votre téléphone et réessayez."))
     user.totp_enabled_at = datetime.now(timezone.utc)
     _revoke_sessions(db, user)  # les autres appareils devront se reconnecter avec le code
     audit(db, "auth.2fa_enabled", user)
+    codes = _recovery_codes(user)
     _set_cookies(resp, db, user)
     db.commit()
-    return me(user)
+    return {**me(user).model_dump(), "recovery_codes": codes}
+
+
+@router.post("/2fa/recovery-codes")
+def totp_new_recovery_codes(body: TotpCodeIn, user: CurrentUser, db: DB):
+    """Remplace les codes de secours (les anciens ne marchent plus). Exige un code de l'application."""
+    if not user.totp_enabled or "-" in body.code or not _use_totp(user, body.code):
+        raise HTTPException(403, T("Code incorrect. Vérifiez l'heure de votre téléphone et réessayez."))
+    codes = _recovery_codes(user)
+    audit(db, "auth.2fa_recovery_renewed", user)
+    db.commit()
+    return {"recovery_codes": codes}
 
 
 @router.post("/2fa/disable", response_model=UserOut)
@@ -348,7 +381,7 @@ def totp_disable(body: TotpOffIn, user: CurrentUser, db: DB, resp: Response):
         return me(user)
     if not verify_password(user.password_hash, body.password) or not _use_totp(user, body.code):
         raise HTTPException(403, T("Mot de passe ou code incorrect."))
-    user.totp_secret = user.totp_enabled_at = user.totp_last_step = None
+    user.totp_secret = user.totp_enabled_at = user.totp_last_step = user.totp_recovery = None
     _revoke_sessions(db, user)
     audit(db, "auth.2fa_disabled", user)
     _set_cookies(resp, db, user)

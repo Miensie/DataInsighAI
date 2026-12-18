@@ -15,7 +15,7 @@ const T = {
     titleLogin: "Connexion", titleRegister: "Créer un compte", subLogin: "Accédez à vos projets.", subRegister: "Offre gratuite, sans carte bancaire.",
     name: "Nom complet", email: "E-mail", password: "Mot de passe", forgot: "Mot de passe oublié ?", min: "10 caractères minimum.", sending: "Envoi",
     submitLogin: "Se connecter", submitRegister: "Créer mon compte", noAccount: "Pas encore de compte ?", createAccount: "Créer un compte",
-    already: "Déjà inscrit ?", login: "Se connecter", code: "Code de l'application d'authentification",
+    already: "Déjà inscrit ?", login: "Se connecter", code: "Code de l'application d'authentification", codeHelp: "Téléphone perdu ? Saisissez un de vos codes de secours.",
     accept: ["En créant un compte, vous acceptez les ", "conditions d'utilisation", " et la ", "politique de confidentialité", "."] },
   en: { home: "/en", homeLabel: "Home", error: "Error",
     pitchLogin: "Pick up your analyses where you left them.", pitchRegister: "Your first dataset analyzed in minutes.",
@@ -23,7 +23,7 @@ const T = {
     titleLogin: "Log in", titleRegister: "Create an account", subLogin: "Access your projects.", subRegister: "Free plan, no credit card.",
     name: "Full name", email: "E-mail", password: "Password", forgot: "Forgot password?", min: "At least 10 characters.", sending: "Sending",
     submitLogin: "Log in", submitRegister: "Create my account", noAccount: "No account yet?", createAccount: "Create an account",
-    already: "Already registered?", login: "Log in", code: "Authenticator app code",
+    already: "Already registered?", login: "Log in", code: "Authenticator app code", codeHelp: "Lost your phone? Enter one of your recovery codes.",
     accept: ["By creating an account, you accept the ", "terms of use", " and the ", "privacy policy", "."] },
 };
 
@@ -103,8 +103,8 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
           </label>
           {needCode && (
             <label className="block text-sm"><span className="mb-1 block text-gray-700">{t.code}</span>
-              <input name="code" required autoFocus inputMode="numeric" autoComplete="one-time-code" pattern="[0-9 ]{6,7}"
-                     maxLength={7} className="input tracking-[0.3em]" /></label>
+              <input name="code" required autoFocus autoComplete="one-time-code" maxLength={20} className="input tracking-[0.2em]" />
+              <span className="mt-1 block text-xs text-gray-500">{t.codeHelp}</span></label>
           )}
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-alerte">{error}</p>}
           <button className="btn btn-primary w-full rounded-full py-3" disabled={busy}>

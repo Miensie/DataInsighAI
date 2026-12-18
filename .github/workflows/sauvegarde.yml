@@ -1,0 +1,79 @@
+# Sauvegarde hebdomadaire DataEasy : base de données (schéma public) + fichiers du stockage, chiffrés avec
+# BACKUP_PASSPHRASE puis gardés 30 jours dans les « artifacts » de GitHub. Chaque sauvegarde est restaurée dans une
+# base vide pour vérifier qu'elle est utilisable. Supabase gratuit ne fait aucune sauvegarde automatique.
+#
+# Secrets GitHub (Settings > Secrets and variables > Actions) :
+#   BACKUP_DATABASE_URL   chaîne de connexion Supabase « Session pooler » (port 5432), pas le mode transaction (6543)
+#   BACKUP_PASSPHRASE     phrase longue, gardée hors de GitHub (sans elle, la sauvegarde est illisible)
+#   S3_BUCKET, S3_ENDPOINT_URL, AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY   mêmes valeurs que sur Render
+name: Sauvegarde hebdomadaire
+
+on:
+  schedule:
+    - cron: "17 2 * * 0"   # dimanche 02:17 UTC (Abidjan)
+  workflow_dispatch: {}
+
+permissions: {}
+
+jobs:
+  sauvegarde:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      essai:  # base vide pour le test de restauration
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: essai
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+      BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
+      S3_BUCKET: ${{ secrets.S3_BUCKET }}
+      S3_ENDPOINT_URL: ${{ secrets.S3_ENDPOINT_URL }}
+      AWS_REGION: ${{ secrets.AWS_REGION }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+    steps:
+      - name: Vérifier les secrets
+        run: |
+          [ -n "$BACKUP_DATABASE_URL" ] || { echo "Secret BACKUP_DATABASE_URL absent."; exit 1; }
+          [ ${#BACKUP_PASSPHRASE} -ge 20 ] || { echo "Secret BACKUP_PASSPHRASE absent ou trop court (20 caractères minimum)."; exit 1; }
+          mkdir -p sauvegarde/fichiers
+
+      - name: Exporter la base
+        run: |
+          docker run --rm --network host -v "$PWD/sauvegarde:/out" postgres:17 \
+            pg_dump "$BACKUP_DATABASE_URL" --format=custom --schema=public --no-owner --no-privileges --file=/out/base.dump
+          ls -lh sauvegarde/base.dump
+
+      - name: Tester la restauration
+        run: |
+          docker run --rm --network host -v "$PWD/sauvegarde:/out" postgres:17 \
+            pg_restore --no-owner --no-privileges --exit-on-error -d postgresql://postgres:essai@localhost:5432/postgres /out/base.dump
+          docker run --rm --network host postgres:17 psql postgresql://postgres:essai@localhost:5432/postgres -At -c \
+            "select 'organisations', count(*) from organizations union all select 'utilisateurs', count(*) from users
+             union all select 'jeux de données', count(*) from datasets union all select 'analyses', count(*) from analyses"
+
+      - name: Copier les fichiers du stockage
+        if: env.S3_BUCKET != ''
+        run: |
+          aws configure set default.s3.addressing_style path
+          aws s3 sync "s3://$S3_BUCKET" sauvegarde/fichiers --endpoint-url "$S3_ENDPOINT_URL" --region "$AWS_REGION" --only-show-errors
+          echo "Fichiers : $(find sauvegarde/fichiers -type f | wc -l)"
+
+      - name: Chiffrer
+        run: |
+          name="dataeasy-$(date -u +%F).tar.gz.enc"
+          tar -C sauvegarde -czf - . | openssl enc -aes-256-cbc -pbkdf2 -iter 200000 -salt -pass env:BACKUP_PASSPHRASE -out "$name"
+          rm -rf sauvegarde
+          echo "ARCHIVE=$name" >> "$GITHUB_ENV"
+          ls -lh "$name"
+
+      - name: Conserver 30 jours
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARCHIVE }}
+          path: ${{ env.ARCHIVE }}
+          retention-days: 30
+          compression-level: 0
