@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Logo from "@/components/Logo";
 import Photo from "@/components/Photo";
 import { post } from "@/lib/api";
@@ -34,6 +34,8 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const isLogin = mode === "login";
+  // Réveille le serveur (Render gratuit) pendant que la personne saisit ses identifiants : sans attente visible
+  useEffect(() => { fetch("/api/health", { cache: "no-store" }).catch(() => {}); }, []);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

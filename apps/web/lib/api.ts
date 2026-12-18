@@ -11,13 +11,53 @@ import { currentLocale } from "@/lib/i18n";
 
 const HEADERS = { "X-Requested-With": "DataInsight" }; // défense CSRF côté serveur
 
-async function raw(path: string, init: RequestInit = {}) {
+async function send(path: string, init: RequestInit) {
   const isForm = init.body instanceof FormData;
   return fetch(`/api${path}`, {
     ...init,
     credentials: "same-origin",
     headers: { ...HEADERS, "X-Lang": currentLocale(), ...(isForm || !init.body ? {} : { "Content-Type": "application/json" }), ...init.headers },
   });
+}
+
+// Le serveur gratuit (Render) s'endort après 15 min sans visite et met environ une minute à redémarrer :
+// pendant ce temps la passerelle répond 502/503/504 (ou une page HTML d'attente). On attend son réveil.
+const asleep = (res: Response) => [502, 503, 504].includes(res.status) || (res.ok && (res.headers.get("content-type") ?? "").includes("text/html"));
+let waking: Promise<boolean> | null = null;
+
+/** Interroge /health jusqu'à ce que l'API réponde (environ 2 min au plus). Un seul réveil partagé par tous les appels. */
+export function wakeServer(): Promise<boolean> {
+  if (!waking) {
+    waking = (async () => {
+      for (let i = 0; i < 24; i++) {
+        try {
+          const r = await fetch("/api/health", { cache: "no-store" });
+          if (r.ok && (r.headers.get("content-type") ?? "").includes("json")) return true;
+        } catch { /* réseau ou passerelle : on réessaie */ }
+        await new Promise((ok) => setTimeout(ok, 5000));
+      }
+      return false;
+    })().finally(() => { waking = null; });
+  }
+  return waking;
+}
+
+async function raw(path: string, init: RequestInit = {}) {
+  // Seules les lectures sont relancées : une écriture a pu être exécutée malgré l'erreur de la passerelle.
+  const safe = !init.method || init.method === "GET";
+  let res: Response;
+  try {
+    res = await send(path, init);
+  } catch (e) {
+    if (!safe || !(await wakeServer())) throw e;
+    return send(path, init);
+  }
+  if (!asleep(res)) return res;
+  const awake = await wakeServer();
+  if (safe && awake) return send(path, init);
+  const en = currentLocale() === "en";
+  if (!awake) throw new ApiError(503, en ? "The service is temporarily unavailable. Please try again in a few minutes." : "Le service est momentanément indisponible. Réessayez dans quelques minutes.");
+  throw new ApiError(503, en ? "The action could not be completed. Please try again." : "L'action n'a pas abouti. Veuillez réessayer.");
 }
 
 export async function api<T = unknown>(path: string, init: RequestInit = {}): Promise<T> {
