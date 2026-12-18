@@ -174,7 +174,7 @@ def analysis_section(a, figures: list[Figure]) -> AnalysisSection:
         limits.append(T("Performances mesurées sur un échantillon de test : à confirmer sur de nouvelles données."))
     note = T(METHOD_NOTES[a.kind]) if a.kind in METHOD_NOTES else None
     return AnalysisSection(
-        id=a.id, kind=a.kind, title=r.get("test") or r.get("model") or T(KIND_LABELS.get(a.kind, a.kind)),
+        id=a.id, kind=a.kind, title=r.get("test") or (a.kind != "accuracy_profile" and r.get("model")) or T(KIND_LABELS.get(a.kind, a.kind)),
         params=a.params or {}, hypotheses=hyp,
         conditions=[c for c in (r.get("conditions") or []) if isinstance(c, str)] + ([note] if note else []),
         tables=result_tables(a.kind, r), figures=figures, decision=r.get("decision") or "",

@@ -106,6 +106,36 @@ def doe_design(body: DesignIn, user: CurrentUser, db: DB):
         raise HTTPException(422, str(e))
 
 
+class AccuracyPlanIn(BaseModel):
+    method_type: str = Field("indirect", pattern="^(direct|indirect)$")
+    K: int = Field(3, ge=2, le=15)
+    I: int = Field(3, ge=2, le=20)
+    J: int = Field(3, ge=2, le=10)
+    K_cal: int = Field(2, ge=2, le=10)
+    J_cal: int = Field(2, ge=1, le=10)
+    unit: str = Field("", max_length=40)
+    method: str = Field("", max_length=200)
+    material: str = Field("", max_length=200)
+    demo: str | None = Field(None, pattern="^(feinberg|nacl)$")
+
+
+@router.post("/accuracy/plan")
+def accuracy_plan(body: AccuracyPlanIn, user: CurrentUser, db: DB):
+    """Classeur Excel du plan de validation à remplir (ou jeu de démonstration). Rien n'est enregistré."""
+    import base64
+    from datainsight_engine.validation_plan import plan_workbook
+    from ..plans import lowest_plan_for
+    org = get_org(db, user)
+    if "accuracy_profile" not in limits_for(org.plan).kinds:
+        raise HTTPException(403, {"code": "plan_required", "message": TF("Le profil d'exactitude est inclus à partir de l'offre {0}.", lowest_plan_for("accuracy_profile"))})
+    try:
+        data = plan_workbook(**body.model_dump())
+    except AnalysisInputError as e:
+        raise HTTPException(422, str(e))
+    name = f"profil-exactitude-{body.demo}.xlsx" if body.demo else "plan-validation.xlsx"
+    return {"filename": name, "content": base64.b64encode(data).decode()}
+
+
 @router.get("/usage-templates")
 def usage_templates(user: CurrentUser):
     """Modèles d'analyse par usage (ventes, qualité, enquêtes, finances, RH) et les rôles de colonnes attendus."""

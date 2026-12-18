@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { CHART_OPTS } from "@/components/AnalysisPanel";
+import { CALIB_OPTS, CHART_OPTS } from "@/components/AnalysisPanel";
+import AccuracyDesigner from "@/components/AccuracyDesigner";
+import { AccuracyView } from "@/components/ChemometricsViews";
 import DatasetPicker from "@/components/DatasetPicker";
 import DOEDesigner from "@/components/DOEDesigner";
 import { CapabilityView, ControlChartView, DOEView, GageRRView, ParetoView } from "@/components/QualityViews";
@@ -13,7 +15,8 @@ import ShareButton from "@/components/ShareButton";
 import { tr } from "@/lib/i18n";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-type Tool = "control_chart" | "capability" | "gage_rr" | "pareto" | "doe_factorial";
+type Tool = "control_chart" | "capability" | "gage_rr" | "pareto" | "doe_factorial" | "accuracy_profile";
+const DESIGNED: Tool[] = ["doe_factorial", "accuracy_profile"];  // outils en deux étapes : créer le plan, puis analyser
 const TOOLS: { id: Tool; title: string; plan: string; help: string }[] = [
   { id: "control_chart", title: tr("Carte de contrôle"), plan: "Business",
     help: tr("Surveillez la stabilité d'un procédé dans le temps : limites à ± 3 σ et 8 règles de Nelson pour repérer les dérives. L'ordre des lignes du fichier est l'ordre chronologique.") },
@@ -25,6 +28,8 @@ const TOOLS: { id: Tool; title: string; plan: string; help: string }[] = [
     help: tr("Classez les défauts, causes ou réclamations pour trouver les quelques catégories qui pèsent le plus (règle des 80/20).") },
   { id: "doe_factorial", title: tr("Plans d'expériences"), plan: "Professional",
     help: tr("Trouvez les réglages qui influencent vraiment un résultat en testant plusieurs facteurs à la fois (plans factoriels 2^k) : créez le plan à réaliser, puis analysez les effets et les interactions.") },
+  { id: "accuracy_profile", title: tr("Validation de méthode"), plan: "Business",
+    help: tr("Validez une méthode d'analyse quantitative par le profil d'exactitude (ISO 5725-2, Feinberg) : générez le plan Excel (séries, niveaux, répétitions), remplissez-le, puis importez-le pour obtenir justesse, fidélité et intervalles de tolérance β.") },
 ];
 
 export default function QualityPage() {
@@ -43,6 +48,12 @@ export default function QualityPage() {
     api<{ kind: string; available_in_plan: boolean }[]>("/analyses/kinds")
       .then((l) => setAllowed(Object.fromEntries(l.map((k) => [k.kind, k.available_in_plan])))).catch(() => {});
   }, []);
+  useEffect(() => {  // classeur du plan de validation : colonnes reconnues d'office
+    if (tool !== "accuracy_profile" || !columns.length) return;
+    const has = (c: string) => columns.some((x) => x.name === c);
+    setV((o) => ({ ...o, level: has("Niveau") ? "Niveau" : "", series: has("Série") ? "Série" : "", reference: has("X") ? "X" : "", response: has("Y") ? "Y" : "",
+      plan: has("Plan") ? "Plan" : "", calibration_value: has("Plan") ? "Étalonnage" : "", method_type: has("Plan") ? "indirect" : "direct" }));
+  }, [columns, tool]);
   useEffect(() => {
     setColumns([]); setResult(null); setError(null);
     if (ds) api<{ columns: ColumnProfile[] }>(`/datasets/${ds.id}/profile`).then((p) => setColumns(p.columns)).catch(() => {});
@@ -73,6 +84,17 @@ export default function QualityPage() {
       const t = num("tolerance");
       if (t !== undefined && !(t > 0)) return tr("La tolérance doit être un nombre positif.");
       return { part: v.part, operator: v.operator, value: v.value, tolerance: t ?? null };
+    }
+    if (tool === "accuracy_profile") {
+      if (!v.level || !v.series || !v.reference || !v.response) return tr("Choisissez le niveau, la série, la valeur de référence et la réponse.");
+      const indirect = (v.method_type ?? "direct") === "indirect";
+      if (indirect && (!v.plan || !v.calibration_value?.trim())) return tr("Méthode indirecte : indiquez la colonne Plan et la valeur qui désigne l'étalonnage.");
+      const lam = num("lam") ?? 10, beta = num("beta") ?? 80;
+      if (!(lam > 0 && lam < 100)) return tr("λ doit être compris entre 0 et 100 %.");
+      if (!(beta >= 50 && beta <= 99)) return tr("β doit être compris entre 50 et 99 %.");
+      return { level: v.level, series: v.series, reference: v.reference, response: v.response,
+        plan: indirect ? v.plan : null, calibration_value: indirect ? v.calibration_value : null, model: v.model || "best_weighted",
+        lam: lam / 100, beta: beta / 100, method_name: v.method_name || null, material: v.material || null, unit: v.unit || null };
     }
     if (tool === "doe_factorial") {
       if (doeFactors.length < 2 || !v.response) return tr("Choisissez au moins 2 facteurs et la réponse.");
@@ -122,7 +144,7 @@ export default function QualityPage() {
       {locked && (
         <PlanNotice>{tr("Cet outil est inclus dans l'offre")} {spec.plan}.</PlanNotice>
       )}
-      {tool === "doe_factorial" && (
+      {DESIGNED.includes(tool) && (
         <div className="flex gap-2" role="tablist" aria-label={tr("Étape")}>
           {([["design", tr("Créer un plan")], ["analyze", tr("Analyser les résultats")]] as const).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={doeMode === k} onClick={() => { setDoeMode(k); setResult(null); }}
@@ -130,8 +152,10 @@ export default function QualityPage() {
           ))}
         </div>
       )}
-      {tool === "doe_factorial" && doeMode === "design" ? <DOEDesigner locked={locked} /> : <DatasetPicker onChange={setDs} />}
-      {ds && columns.length > 0 && !(tool === "doe_factorial" && doeMode === "design") && (
+      {DESIGNED.includes(tool) && doeMode === "design"
+        ? (tool === "doe_factorial" ? <DOEDesigner locked={locked} /> : <AccuracyDesigner locked={locked} v={v} set={set} />)
+        : <DatasetPicker onChange={setDs} />}
+      {ds && columns.length > 0 && !(DESIGNED.includes(tool) && doeMode === "design") && (
         <form onSubmit={run} className="card grid gap-4 md:grid-cols-3">
           {tool === "control_chart" && <>
             {sel("value", tr("Mesure, ou nombre de défauts / défectueux"), numeric)}
@@ -165,6 +189,33 @@ export default function QualityPage() {
               </div></fieldset>
             {sel("response", tr("Réponse mesurée"), numeric.filter((c) => !doeFactors.includes(c)))}
           </>}
+          {tool === "accuracy_profile" && <>
+            <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">{tr("Type de méthode")}</span>
+              <select className="input" value={v.method_type ?? "direct"} onChange={(e) => set("method_type", e.target.value)}>
+                <option value="indirect">{tr("Indirecte (étalonnage requis)")}</option>
+                <option value="direct">{tr("Directe (sans étalonnage)")}</option></select></label>
+            {(v.method_type ?? "direct") === "indirect" && <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">{tr("Modèle d'étalonnage")}</span>
+              <select className="input" value={v.model ?? "best_weighted"} onChange={(e) => set("model", e.target.value)}>
+                {CALIB_OPTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>}
+            <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">{tr("Limite d'acceptabilité λ (%)")}</span>
+              <input className="input" inputMode="decimal" value={v.lam ?? "10"} onChange={(e) => set("lam", e.target.value)} /></label>
+            <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">{tr("Proportion β (%)")}</span>
+              <input className="input" inputMode="decimal" value={v.beta ?? "80"} onChange={(e) => set("beta", e.target.value)} /></label>
+            {sel("level", tr("Niveau de concentration"), all)}
+            {sel("series", tr("Série (jour, opérateur…)"), all)}
+            {sel("reference", tr("Valeur de référence X"), numeric)}
+            {sel("response", tr("Réponse Y (ou concentration mesurée)"), numeric)}
+            {(v.method_type ?? "direct") === "indirect" && <>
+              {sel("plan", tr("Colonne Plan (étalonnage / validation)"), all)}
+              <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">{tr("Valeur qui désigne l'étalonnage")}</span>
+                <input className="input" value={v.calibration_value ?? ""} onChange={(e) => set("calibration_value", e.target.value)} /></label></>}
+            <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">{tr("Méthode analytique")}</span>
+              <input className="input" maxLength={200} value={v.method_name ?? ""} onChange={(e) => set("method_name", e.target.value)} placeholder={tr("Facultatif")} /></label>
+            <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">{tr("Matériau de validation")}</span>
+              <input className="input" maxLength={200} value={v.material ?? ""} onChange={(e) => set("material", e.target.value)} placeholder={tr("Facultatif")} /></label>
+            <label className="text-sm"><span className="mb-1.5 block font-medium text-gray-700">{tr("Unité de concentration")}</span>
+              <input className="input" maxLength={40} value={v.unit ?? ""} onChange={(e) => set("unit", e.target.value)} placeholder={tr("Facultatif")} /></label>
+          </>}
           {tool === "pareto" && <>
             {sel("category", tr("Catégorie (type de défaut, cause, réclamation…)"), all)}
             {sel("weight", tr("Pondérer par (coût, durée, quantité…)"), numeric, true)}
@@ -187,6 +238,7 @@ export default function QualityPage() {
           {result.kind === "pareto" && <ParetoView r={result.r} />}
           {result.kind === "gage_rr" && <GageRRView r={result.r} />}
           {result.kind === "doe_factorial" && <DOEView r={result.r} />}
+          {result.kind === "accuracy_profile" && <AccuracyView r={result.r} />}
         </section>
       )}
     </div>

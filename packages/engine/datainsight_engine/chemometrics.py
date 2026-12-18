@@ -161,9 +161,15 @@ def _calibrate(x, y, model: str):
     if model.startswith("best"):
         pool = [c for c in cands if c["form"] != "origin" and
                 (model == "best" or c["weighted"] == (model == "best_weighted"))] or cands
-        return sorted(pool, key=lambda c: (round(c["rmse"], 9), -c["r2"]))[0]
-    form, _, kind = model.rpartition("_")
-    return next((c for c in cands if c["form"] == form and c["weighted"] == (kind == "weighted")), None)
+        chosen = sorted(pool, key=lambda c: (round(c["rmse"], 9), -c["r2"]))[0]
+    else:
+        form, _, kind = model.rpartition("_")
+        chosen = next((c for c in cands if c["form"] == form and c["weighted"] == (kind == "weighted")), None)
+    if chosen is None:
+        return None
+    # Les 8 candidats (4 formes x simple/pondéré) restent visibles pour comparer les RMSE, comme dans l'outil d'origine
+    return {**chosen, "candidates": [{k: c[k] for k in ("form", "form_label", "weighted", "r2", "rmse")}
+                                     for c in cands if c["form"] != "origin"]}
 
 
 def _inverse(m, y: float) -> float | None:
@@ -183,7 +189,8 @@ def _inverse(m, y: float) -> float | None:
 # =================================================================================== Profil d'exactitude
 def accuracy_profile(df: pd.DataFrame, level: str, series: str, reference: str, response: str,
                      plan: str | None = None, calibration_value: str | None = None, model: str = "linear_simple",
-                     beta: float = 0.80, lam: float = 0.10) -> dict[str, Any]:
+                     beta: float = 0.80, lam: float = 0.10, method_name: str | None = None,
+                     material: str | None = None, unit: str | None = None) -> dict[str, Any]:
     """Validation d'une méthode quantitative. Une ligne par mesure : niveau, série (jour, opérateur…), valeur de
     référence et réponse. Sans colonne « plan », la réponse est déjà une concentration (méthode directe) ; avec,
     les lignes du plan d'étalonnage servent à construire un modèle par série (méthode indirecte)."""
@@ -291,6 +298,7 @@ def accuracy_profile(df: pd.DataFrame, level: str, series: str, reference: str, 
     return {
         "method": T("direct") if not plan else T("indirect (étalonnage par série)"),
         "beta": beta, "lambda": lam, "model": model,
+        "method_name": method_name or None, "material": material or None, "unit": unit or None,
         "calibration": [{"series": s, **m} for s, m in models.items()],
         "levels": levels, "valid": len(ok) == len(levels),
         "interpretation": verdict, "warnings": warnings,

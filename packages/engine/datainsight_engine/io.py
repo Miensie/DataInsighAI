@@ -62,7 +62,14 @@ def read_table(path: str | Path, max_rows: int = 1_000_000) -> pd.DataFrame:
             raise UnsupportedFormat(T("Encodage du fichier CSV non reconnu (utilisez UTF-8)."))
     elif ext == ".xlsx":
         _check_xlsx_size(p)
-        df = pd.read_excel(p, engine="openpyxl", nrows=max_rows)
+        from datainsight_engine.hypothesis import AnalysisInputError
+        from datainsight_engine.validation_plan import read_plan_workbook
+        try:  # classeur généré par l'outil « Validation de méthode » : ses deux feuilles forment un seul tableau
+            df = read_plan_workbook(p)
+        except AnalysisInputError as e:
+            raise UnsupportedFormat(str(e)) from e
+        if df is None:
+            df = pd.read_excel(p, engine="openpyxl", nrows=max_rows)
     elif ext == ".json":
         df = pd.read_json(p)
     else:

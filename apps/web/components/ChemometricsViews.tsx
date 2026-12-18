@@ -68,12 +68,16 @@ export function PLSView({ r }: { r: any }) {
 }
 
 /** Profil d'exactitude : recouvrement et intervalles de tolérance par niveau, face aux limites ±λ. */
+const C8 = ([["Linéaire", "linear"], ["Logarithmique", "log"], ["Exponentielle", "exp"], ["Puissance", "power"]] as const)
+  .flatMap(([label, form]) => [false, true].map((weighted) => ({ label, form, weighted })));
+
 export function AccuracyView({ r }: { r: any }) {
   const data = r.levels.map((l: any) => ({ x: l.x_mean, rec: l.recovery, lo: l.low_rel, hi: l.high_rel }));
   const la = [100 * (1 - r.lambda), 100 * (1 + r.lambda)];
   const ys = [...data.flatMap((d: any) => [d.lo, d.hi]), ...la];
   return (
     <div className="space-y-5">
+      {(r.method_name || r.material) && <p className="text-sm text-ink">{[r.method_name, r.material].filter(Boolean).join(" | ")}</p>}
       <Interpretation text={r.interpretation} tone={r.valid ? "good" : "bad"} />
       <Tiles items={[[tr("Méthode"), r.method], [tr("Proportion β"), `${Math.round(100 * r.beta)} %`], [tr("Limites d'acceptation"), `± ${Math.round(100 * r.lambda)} %`],
         [tr("Niveaux acceptés"), `${r.levels.filter((l: any) => l.accepted).length} / ${r.levels.length}`]]} />
@@ -95,7 +99,7 @@ export function AccuracyView({ r }: { r: any }) {
         </ResponsiveContainer></div>
         <p className="mt-1 text-xs text-gray-500">{tr("En rouge : limites d'acceptation. La méthode est valide là où les deux limites de tolérance restent entre les lignes rouges.")}</p>
       </figure>
-      <Grid head={[tr("Niveau"), tr("Référence"), tr("Retrouvé"), tr("Biais (%)"), tr("Recouvrement (%)"), tr("CV répét. (%)"), tr("CV FI (%)"), tr("Tolérance (%)"), tr("Accepté")]}
+      <Grid head={[tr("Niveau"), r.unit ? `${tr("Référence")} (${r.unit})` : tr("Référence"), r.unit ? `${tr("Retrouvé")} (${r.unit})` : tr("Retrouvé"), tr("Biais (%)"), tr("Recouvrement (%)"), tr("CV répét. (%)"), tr("CV FI (%)"), tr("Tolérance (%)"), tr("Accepté")]}
         rows={r.levels.map((l: any) => [l.level, f(l.x_mean), f(l.z_mean), f(l.bias_rel, 3), f(l.recovery, 4), f(l.cv_r, 3), f(l.cv_fi, 3),
           `[${f(l.low_rel, 4)} ; ${f(l.high_rel, 4)}]`, l.accepted ? "✓" : "✗"])} />
       {r.calibration?.length > 0 && (
@@ -104,6 +108,22 @@ export function AccuracyView({ r }: { r: any }) {
           <Grid head={[tr("Série"), tr("Modèle"), tr("Pente"), tr("Ordonnée"), "R²", "RMSE", tr("Défaut d'ajustement")]}
             rows={r.calibration.map((c: any) => [c.series, `${tr(c.form_label)}${c.weighted ? tr(" (pondéré)") : ""}`, f(c.slope), f(c.intercept), f(c.r2, 5), f(c.rmse),
               c.lack_of_fit?.significant == null ? "-" : c.lack_of_fit.significant ? tr("Oui") : tr("Non")])} />
+        </div>
+      )}
+      {r.calibration?.[0]?.candidates?.length > 0 && (
+        <div>
+          <h4 className="mb-2 text-sm font-medium">{tr("Comparaison des 8 modèles (RMSE par série, le modèle retenu en gras)")}</h4>
+          <div className="overflow-x-auto"><table className="w-full text-sm tabular-nums">
+            <thead><tr><th className="px-2 py-1.5 text-left font-medium text-gray-600">{tr("Série")}</th>
+              {C8.map((c) => <th key={c.form + c.weighted} className="px-2 py-1.5 text-left font-medium text-gray-600">{tr(c.label)}{c.weighted ? tr(" (pondéré)") : ""}</th>)}</tr></thead>
+            <tbody>{r.calibration.map((s: any) => (
+              <tr key={s.series} className="border-t border-gray-100"><td className="whitespace-nowrap px-2 py-1.5">{s.series}</td>
+                {C8.map((h) => {
+                  const c = s.candidates?.find((x: any) => x.form === h.form && x.weighted === h.weighted);
+                  const chosen = h.form === s.form && h.weighted === s.weighted;
+                  return <td key={h.form + h.weighted} className={`px-2 py-1.5 ${chosen ? "font-bold text-night" : ""}`}>{c ? f(c.rmse) : "-"}</td>;
+                })}</tr>))}</tbody>
+          </table></div>
         </div>
       )}
       <Warn items={r.warnings} />

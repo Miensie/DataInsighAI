@@ -17,9 +17,12 @@ const STD_OPTS: [string, string][] = [["true", tr("Variables centrées-réduites
 export const CHART_OPTS: [string, string][] = [["auto", tr("Automatique (I-MR ou X-barre selon les sous-groupes)")], ["imr", tr("Valeurs individuelles (I-MR)")], ["xbar_r", tr("Moyennes et étendues (X-barre / R)")], ["xbar_s", tr("Moyennes et écarts-types (X-barre / S)")], ["p", tr("Proportion de défectueux (p)")], ["np", tr("Nombre de défectueux (np)")], ["c", tr("Nombre de défauts (c)")], ["u", tr("Défauts par unité (u)")]];
 const FREQ_OPTS: [string, string][] = [["auto", tr("Automatique")], ["D", tr("Jour")], ["W", tr("Semaine")], ["M", tr("Mois")], ["Q", tr("Trimestre")], ["Y", tr("Année")]];
 const NCOMP_OPTS: [string, string][] = [["", tr("Automatique (validation croisée)")], ...["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"].map((k): [string, string] => [k, k])];
-const CALIB_OPTS: [string, string][] = [["linear_simple", tr("Linéaire")], ["linear_weighted", tr("Linéaire pondérée (1/σ²)")], ["origin_simple", tr("Linéaire passant par l'origine")],
-  ["power_simple", tr("Puissance")], ["power_weighted", tr("Puissance pondérée")], ["log_simple", tr("Logarithmique")], ["exp_simple", tr("Exponentielle")],
-  ["best", tr("Meilleur modèle (RMSE minimal, pondéré)")], ["best_simple", tr("Meilleur modèle (RMSE minimal, non pondéré)")]];
+export const CALIB_OPTS: [string, string][] = [["best_weighted", tr("Meilleur modèle pondéré (RMSE pondéré minimal)")], ["best_simple", tr("Meilleur modèle simple (RMSE minimal)")],
+  ["best", tr("Meilleur parmi les 8 candidats")], ["linear_weighted", tr("Linéaire pondéré (y = ax + b)")], ["linear_simple", tr("Linéaire simple (y = ax + b)")],
+  ["log_weighted", tr("Logarithmique pondéré (y = a·ln x + b)")], ["log_simple", tr("Logarithmique simple (y = a·ln x + b)")],
+  ["exp_weighted", tr("Exponentiel pondéré (y = e^(ax+b))")], ["exp_simple", tr("Exponentiel simple (y = e^(ax+b))")],
+  ["power_weighted", tr("Puissance pondéré (y = e^b·x^a)")], ["power_simple", tr("Puissance simple (y = e^b·x^a)")],
+  ["origin_simple", tr("Linéaire par l'origine (y = ax)")]];
 const AGG_OPTS: [string, string][] = [["sum", tr("Somme (ventes, quantités)")], ["mean", tr("Moyenne (prix, températures)")]];
 export const KINDS: { id: string; group: string; label: string; fields: F[] }[] = [
   { id: "descriptive", group: tr("Descriptif"), label: tr("Statistiques descriptives"), fields: [{ key: "columns", label: tr("Variables (vide = toutes les numériques)"), t: "multinum", optional: true }] },

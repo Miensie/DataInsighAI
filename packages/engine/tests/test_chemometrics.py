@@ -61,3 +61,27 @@ def test_accuracy_profile_direct_and_errors():
         accuracy_profile(val[val.jour == "J1"], "niv", "jour", "ref", "found")  # une seule série
     with pytest.raises(AnalysisInputError):
         accuracy_profile(df, "niv", "jour", "ref", "rep", "plan", "absent")
+
+
+def test_validation_plan_workbook_round_trip(tmp_path):
+    from openpyxl import load_workbook
+    from datainsight_engine.io import read_table
+    from datainsight_engine.validation_plan import plan_workbook
+    p = tmp_path / "plan.xlsx"
+    p.write_bytes(plan_workbook("indirect", K=4, I=3, J=2, K_cal=3, J_cal=2, unit="mg/L"))
+    wb = load_workbook(p)
+    assert wb.sheetnames == ["Plan_Validation", "Plan_Etalonnage", "Paramètres"]
+    assert wb["Plan_Validation"].max_row == 1 + 4 * 3 * 2 and wb["Plan_Etalonnage"].max_row == 1 + 3 * 3 * 2
+    assert read_table(p).empty  # plan vierge : aucune mesure encore
+
+    p.write_bytes(plan_workbook(demo="feinberg"))
+    df = read_table(p)
+    assert df.shape == (39, 6) and set(df["Plan"]) == {"Validation", "Étalonnage"}
+    r = accuracy_profile(df, "Niveau", "Série", "X", "Y", "Plan", "Étalonnage", "best_weighted", 0.8, 0.1, unit="mg/L")
+    assert len(r["calibration"]) == 3 and len(r["calibration"][0]["candidates"]) == 8 and r["unit"] == "mg/L"
+
+    p.write_bytes(plan_workbook(demo="nacl"))
+    d = read_table(p)
+    assert "Plan" not in d.columns and accuracy_profile(d, "Niveau", "Série", "X", "Y", lam=0.05)["valid"]
+    with pytest.raises(AnalysisInputError):
+        plan_workbook(K=1)

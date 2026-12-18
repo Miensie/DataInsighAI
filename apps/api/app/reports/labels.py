@@ -61,7 +61,7 @@ _LABELS = {
     "s_b": "Écart-type inter-séries", "s_fi": "Écart-type de fidélité intermédiaire", "cv_r": "CV répétabilité (%)",
     "cv_fi": "CV fidélité intermédiaire (%)", "s_it": "Écart-type de tolérance", "nu": "ν (Satterthwaite)",
     "low_abs": "Limite basse", "high_abs": "Limite haute", "low_rel": "Limite basse (%)", "high_rel": "Limite haute (%)",
-    "accepted": "Accepté", "valid": "Méthode valide", "lambda": "λ (limite d'acceptation)", "beta": "β (proportion)",
+    "accepted": "Accepté", "valid": "Méthode valide", "method_name": "Méthode analytique", "material": "Matériau", "unit": "Unité", "lambda": "λ (limite d'acceptation)", "beta": "β (proportion)",
     "calibration": "Étalonnage par série", "series": "Série", "form_label": "Modèle", "weighted": "Pondéré",
     "slope": "Pente", "intercept": "Ordonnée à l'origine", "lack_of_fit.f": "F (défaut d'ajustement)",
     "lack_of_fit.f_crit": "F critique", "lack_of_fit.significant": "Défaut d'ajustement significatif",

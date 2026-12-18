@@ -43,3 +43,27 @@ def test_plans_and_reports(client):
     for fmt in ("pdf", "docx", "xlsx"):
         r = client.post(f"/projects/{pid}/reports", json={"title": "Validation", "analysis_ids": [a.json()["id"], p.json()["id"]], "format": fmt})
         assert r.status_code == 201, (fmt, r.text)
+
+
+def test_accuracy_plan_workbook_generated_then_analyzed(client):
+    import base64
+    u = register(client)
+    pid = client.post("/projects", json={"name": "Validation"}).json()["id"]
+    body = {"demo": "feinberg"}
+    set_plan(u["organization_id"], "PROFESSIONAL")
+    assert client.post("/accuracy/plan", json=body).status_code == 403
+    set_plan(u["organization_id"], "BUSINESS")
+    assert client.post("/accuracy/plan", json={"K": 1}).status_code == 422
+    r = client.post("/accuracy/plan", json=body)
+    assert r.status_code == 200 and r.json()["filename"].endswith(".xlsx")
+    up = client.post(f"/projects/{pid}/datasets", files={"file": ("plan.xlsx", base64.b64decode(r.json()["content"]),
+                     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")})
+    assert up.status_code == 201, up.text
+    params = {"level": "Niveau", "series": "Série", "reference": "X", "response": "Y", "plan": "Plan",
+              "calibration_value": "Étalonnage", "model": "best_weighted", "lam": 0.1, "beta": 0.8,
+              "method_name": "Vitamine B3 <HPLC>", "unit": "mg/L"}
+    a = client.post(f"/datasets/{up.json()['id']}/analyses", json={"kind": "accuracy_profile", "params": params})
+    assert a.status_code == 201, a.text
+    res = a.json()["result"]
+    assert len(res["levels"]) == 3 and res["method_name"] == "Vitamine B3 <HPLC>"
+    assert all(len(c["candidates"]) == 8 for c in res["calibration"])

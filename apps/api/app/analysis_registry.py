@@ -139,6 +139,9 @@ class AccuracyParams(_P):
     model: str = "linear_simple"
     beta: float = Field(0.80, ge=0.5, le=0.99)
     lam: float = Field(0.10, gt=0, lt=1)
+    method_name: str | None = Field(None, max_length=200)
+    material: str | None = Field(None, max_length=200)
+    unit: str | None = Field(None, max_length=40)
 
 
 class KMeansParams(_P):
@@ -227,7 +230,8 @@ REGISTRY: dict[str, tuple[type[_P], Callable[[pd.DataFrame, Any], dict]]] = {
     "capability": (CapabilityParams, lambda df, p: quality.capability(df, p.value, p.lsl, p.usl, p.target, p.subgroup)),
     "pls_regression": (PLSParams, lambda df, p: chemometrics.pls_regression(df, p.target, p.features, p.n_components, p.cv_folds)),
     "accuracy_profile": (AccuracyParams, lambda df, p: chemometrics.accuracy_profile(
-        df, p.level, p.series, p.reference, p.response, p.plan, p.calibration_value, p.model, p.beta, p.lam)),
+        df, p.level, p.series, p.reference, p.response, p.plan, p.calibration_value, p.model, p.beta, p.lam,
+        p.method_name, p.material, p.unit)),
     "gage_rr": (GageRRParams, lambda df, p: quality.gage_rr(df, p.part, p.operator, p.value, p.tolerance)),
     "doe_factorial": (DOEParams, lambda df, p: doe.analyze_factorial(df, p.factors, p.response, p.alpha)),
     "pareto": (ParetoParams, lambda df, p: quality.pareto(df, p.category, p.weight, p.threshold)),
