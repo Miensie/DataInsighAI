@@ -65,6 +65,7 @@ def test_quality_tools_are_business_only(client):
     assert client.post(f"/datasets/{ds}/analyses", json={"kind": "pareto", "params": {"category": "canal"}}).status_code == 201
     plans = {p["plan"]: p for p in client.get("/plans").json()}
     assert plans["BUSINESS"]["quality_tools"] and not plans["PROFESSIONAL"]["quality_tools"]
+    assert plans["BUSINESS"]["method_validation"] and not plans["PROFESSIONAL"]["method_validation"]
     assert plans["PROFESSIONAL"]["forecasting"] and plans["PROFESSIONAL"]["pareto"] and not plans["STARTER"]["forecasting"]
 
 

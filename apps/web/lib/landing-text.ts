@@ -19,7 +19,7 @@ export type LandingText = {
   capabilitiesTitle: string; capabilitiesLede: string; capabilities: Item[]; qualityCapability: Item; assistantCapability: Item;
   pricingTitle: string; pricingLede: string; pricingError: string; pricingPoints: string[]; compare: string; limit: string;
   rows: { projects: string; datasets: string; fileSize: string; mb: string; analyses: string; tokens: string; tests: string;
-    multivariate: string; forecasting: string; ml: string; pareto: string; doe: string; quality: string; export: string; members: string };
+    multivariate: string; forecasting: string; ml: string; pareto: string; doe: string; quality: string; validation: string; export: string; members: string };
   included: string; notIncluded: string;
   ctaFree: string; ctaChoose: string; ctaCreate: string;
   faqTitle: string; faqLede: string; faq: Faq[];
@@ -104,7 +104,7 @@ const FR: LandingText = {
     { t: "Analyses multivariées", d: "Analyse en composantes principales (valeurs propres, corrélations, contributions), k-means avec coude et silhouette, classification hiérarchique avec dendrogramme." },
     { t: "Visualisations", d: "Histogrammes, barres, secteurs, courbes, nuages de points, boîtes à moustaches, violons, matrices de corrélation, ACP. Export SVG et PNG." },
   ],
-  qualityCapability: { t: "Outils qualité", d: "Cartes de contrôle et règles de Nelson, capabilité (Cp, Cpk, Pp, Ppk), étude R&R, Pareto et plans d'expériences 2^k." },
+  qualityCapability: { t: "Outils qualité", d: "Cartes de contrôle et règles de Nelson, capabilité (Cp, Cpk, Pp, Ppk), étude R&R, Pareto, plans d'expériences 2^k et validation de méthode d'analyse (profil d'exactitude)." },
   assistantCapability: { t: "Assistant IA", d: "Questions en langage naturel ; l'assistant déclenche les vraies analyses et vous les explique." },
   pricingTitle: "Des offres simples, sans engagement",
   pricingLede: "Commencez gratuitement. Quand vous avez besoin de plus, achetez un pass pour la durée choisie : aucun prélèvement automatique, aucune surprise.",
@@ -115,7 +115,8 @@ const FR: LandingText = {
     analyses: "Analyses par mois", tokens: "Tokens d'assistant IA par mois", tests: "Tests de comparaison et régressions",
     multivariate: "ACP, k-means et classification hiérarchique", forecasting: "Prévisions (séries temporelles)",
     ml: "Machine Learning et prédictions", pareto: "Diagramme de Pareto", doe: "Plans d'expériences (2^k)",
-    quality: "Cartes de contrôle, capabilité, étude R&R", export: "Export de rapports", members: "Membres" },
+    quality: "Cartes de contrôle, capabilité, étude R&R",
+    validation: "Validation de méthode (profil d'exactitude)", export: "Export de rapports", members: "Membres" },
   included: "inclus", notIncluded: "non inclus",
   ctaFree: "Commencer gratuitement", ctaChoose: "Choisir cette offre", ctaCreate: "Créer mon compte",
   faqTitle: "Questions fréquentes", faqLede: "Une autre question ? Écrivez-nous depuis la page Contact.",
@@ -210,7 +211,7 @@ const EN: LandingText = {
     { t: "Multivariate analysis", d: "Principal component analysis (eigenvalues, correlations, contributions), k-means with elbow and silhouette, hierarchical clustering with dendrogram." },
     { t: "Visualizations", d: "Histograms, bar, pie and line charts, scatter plots, box plots, violin plots, correlation matrices, PCA. SVG and PNG export." },
   ],
-  qualityCapability: { t: "Quality tools", d: "Control charts with Nelson rules, capability (Cp, Cpk, Pp, Ppk), gage R&R study, Pareto and 2^k design of experiments." },
+  qualityCapability: { t: "Quality tools", d: "Control charts with Nelson rules, capability (Cp, Cpk, Pp, Ppk), gage R&R study, Pareto, 2^k design of experiments and analytical method validation (accuracy profile)." },
   assistantCapability: { t: "AI assistant", d: "Questions in plain language; the assistant runs the real analyses and explains them to you." },
   pricingTitle: "Simple plans, no commitment",
   pricingLede: "Start for free. When you need more, buy a pass for the period you choose: no automatic renewal, no surprises.",
@@ -221,7 +222,7 @@ const EN: LandingText = {
     analyses: "Analyses per month", tokens: "AI assistant tokens per month", tests: "Comparison tests and regression",
     multivariate: "PCA, k-means and hierarchical clustering", forecasting: "Forecasting (time series)",
     ml: "Machine Learning and predictions", pareto: "Pareto chart", doe: "Design of experiments (2^k)",
-    quality: "Control charts, capability, gage R&R", export: "Report export", members: "Members" },
+    quality: "Control charts, capability, gage R&R", validation: "Method validation (accuracy profile)", export: "Report export", members: "Members" },
   included: "included", notIncluded: "not included",
   ctaFree: "Start for free", ctaChoose: "Choose this plan", ctaCreate: "Create my account",
   faqTitle: "Frequently asked questions", faqLede: "Another question? Write to us from the Contact page.",

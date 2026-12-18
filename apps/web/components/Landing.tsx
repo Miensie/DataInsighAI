@@ -53,6 +53,7 @@ function rows(T: (typeof LANDING)["fr"]): [string, (p: PlanInfo) => string | boo
     [R.pareto, (p) => !!p.pareto],
     [R.doe, (p) => !!p.doe],
     [R.quality, (p) => !!p.quality_tools],
+    [R.validation, (p) => !!p.method_validation],
     [R.export, (p) => p.can_export_reports],
     [R.members, (p) => n(p.max_members)],
   ];

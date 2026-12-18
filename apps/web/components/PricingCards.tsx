@@ -7,7 +7,7 @@ import type { Locale } from "@/lib/i18n";
 export type PlanInfo = {
   plan: string; max_projects: number; max_datasets: number; max_file_mb: number; max_analyses_per_month: number;
   ai_tokens_per_month: number; can_export_reports: boolean; max_members: number; hypothesis_tests: boolean;
-  multivariate?: boolean; machine_learning: boolean; forecasting?: boolean; pareto?: boolean; quality_tools?: boolean; doe?: boolean;
+  multivariate?: boolean; machine_learning: boolean; forecasting?: boolean; pareto?: boolean; quality_tools?: boolean; doe?: boolean; method_validation?: boolean;
 };
 /** Pass en vente, tel que renvoyé par GET /billing/offers ou /billing/config (prix = texte affiché tel quel). */
 export type PublicOffer = { id: string; plan: string; days: number; label: string; price: string; price_note?: string; price_note_en?: string };
@@ -33,6 +33,7 @@ const TXT = {
     descriptive: "Statistiques descriptives et corrélations", tests: "Tests de comparaison et régressions",
     multivariate: "ACP, k-means et classification hiérarchique", forecasting: "Prévisions sur les prochains mois",
     ml: "Machine Learning et prédictions", paretoDoe: "Pareto et plans d'expériences", quality: "Cartes de contrôle, capabilité (Cp, Cpk), étude R&R",
+    validation: "Validation de méthode d'analyse (profil d'exactitude)",
     reports: "Rapports PDF, Word et Excel à votre logo", team: (a: string) => `Équipe jusqu'à ${a} membres`, single: "1 utilisateur",
     notIncluded: "Non inclus : ", duration: "Durée du pass", days: (d: number) => `${d} jours`, recommended: "Recommandé",
     yours: "Votre offre", forever: "sans limite de durée", pass: (d: number) => `pass de ${d} jours`, soon: "Prix bientôt disponible",
@@ -42,6 +43,7 @@ const TXT = {
     descriptive: "Descriptive statistics and correlations", tests: "Comparison tests and regression",
     multivariate: "PCA, k-means and hierarchical clustering", forecasting: "Forecasting of the coming months",
     ml: "Machine Learning and predictions", paretoDoe: "Pareto and design of experiments", quality: "Control charts, capability (Cp, Cpk), gage R&R",
+    validation: "Analytical method validation (accuracy profile)",
     reports: "PDF, Word and Excel reports with your logo", team: (a: string) => `Team of up to ${a} members`, single: "1 user",
     notIncluded: "Not included: ", duration: "Pass duration", days: (d: number) => `${d} days`, recommended: "Recommended",
     yours: "Your plan", forever: "no time limit", pass: (d: number) => `${d}-day pass`, soon: "Price coming soon",
@@ -71,6 +73,7 @@ function features(p: PlanInfo, locale: Locale): [string, boolean][] {
     [t.ml, p.machine_learning],
     [t.paretoDoe, !!p.pareto && !!p.doe],
     [t.quality, !!p.quality_tools],
+    [t.validation, !!p.method_validation],
     [t.reports, p.can_export_reports],
     [p.max_members > 1 ? t.team(n(p.max_members)) : t.single, true],
   ];

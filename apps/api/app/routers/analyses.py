@@ -238,4 +238,5 @@ def public_plans():
              "hypothesis_tests": "ttest_independent" in l.kinds, "multivariate": "pca_analysis" in l.kinds, "machine_learning": "ml_regression" in l.kinds,
              "forecasting": "forecast" in l.kinds, "pareto": "pareto" in l.kinds,
              "quality_tools": "control_chart" in l.kinds, "doe": "doe_factorial" in l.kinds,
+             "method_validation": "accuracy_profile" in l.kinds,
              "n_methods": len(l.kinds)} for name, l in PLANS.items()]
