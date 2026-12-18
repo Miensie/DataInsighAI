@@ -305,12 +305,37 @@ def verify_email(body: VerifyIn, db: DB):
     if not t or exp < datetime.now(timezone.utc):
         raise HTTPException(400, T("Lien invalide ou expiré. Connectez-vous pour recevoir un nouveau lien."))
     user = db.get(User, t.user_id)
-    if not user.email_verified_at:
+    first = not user.email_verified_at
+    if first:
         user.email_verified_at = datetime.now(timezone.utc)
         audit(db, "auth.email_verified", user)
     t.used = True
     db.commit()
+    if first:
+        send_welcome_email(user)
     return user
+
+
+def send_welcome_email(user: User) -> None:
+    """E-mail d'accueil, envoyé une fois l'adresse confirmée (jamais à une adresse non vérifiée)."""
+    from email.utils import parseaddr
+    from .. import mailer
+    from ..reminders import email_body
+    s = get_settings()
+    contact = parseaddr(s.mail_from)[1] or "contact@inovgen.app"
+    with using_lang(user.locale):
+        name = (user.full_name or "").strip()
+        lines = [T("Votre adresse est confirmée : votre espace DataEasy est prêt. Pour bien démarrer :"),
+                 T("1. Créez un projet et importez un fichier (CSV, Excel, JSON ou Parquet)."),
+                 T("2. Cliquez sur « Analyser mon fichier » : DataEasy repère les points importants et vous les explique en clair."),
+                 T("3. Lancez les analyses dont vous avez besoin, puis générez un rapport à partager."),
+                 TF("L'offre gratuite permet de tout essayer sans carte bancaire. Une question ? Écrivez-nous à {0}.", contact)]
+        text, html = email_body(TF("Bonjour {0},", name) if name else T("Bonjour,"), lines,
+                                f"{s.domain.rstrip('/')}/dashboard", T("Ouvrir DataEasy"))
+        try:
+            mailer.send(user.email, T("Bienvenue sur DataEasy"), text, html, idempotency_key=f"accueil-{user.id}")
+        except mailer.MailError as e:  # l'accueil n'est pas indispensable : la confirmation reste valide
+            log.warning("E-mail d'accueil non envoyé : %s", e)
 
 
 @router.post("/resend-verification")

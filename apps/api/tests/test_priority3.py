@@ -75,3 +75,27 @@ def test_recovery_codes_work_once(client):
     new = c.post("/auth/2fa/recovery-codes", json={"code": _code(secret, 1)}).json()["recovery_codes"]
     assert make_client().post("/auth/login", json={**login, "code": codes[2]}).status_code == 401
     assert make_client().post("/auth/login", json={**login, "code": new[0]}).status_code == 200
+
+
+def test_welcome_email_sent_once_after_confirmation(client, monkeypatch):
+    from app import mailer
+    from app.db import SessionLocal
+    from app.models import EmailVerificationToken
+    from app.security import new_opaque_token
+    sent = []
+    monkeypatch.setattr(mailer, "configured", lambda: True)
+    monkeypatch.setattr(mailer, "send", lambda to, subject, text, html=None, **k: sent.append((subject, html, k)) or True)
+    u = client.post("/auth/register", json={"email": "bienvenue@ex.com", "password": "motdepasse-solide", "full_name": "<b>Awa</b>"},
+                    headers={"X-Lang": "en"}).json()
+    assert [s for s, *_ in sent] == ["Confirm your DataEasy e-mail address"]  # pas d'accueil avant confirmation
+    raw, hashed = new_opaque_token()
+    from datetime import datetime, timedelta, timezone
+    with SessionLocal() as db:
+        db.add(EmailVerificationToken(user_id=u["id"], token_hash=hashed, expires_at=datetime.now(timezone.utc) + timedelta(hours=1)))
+        db.commit()
+    assert client.post("/auth/verify-email", json={"token": raw}).status_code == 200
+    subject, html, k = sent[-1]
+    assert subject == "Welcome to DataEasy" and "Analyze my file" in html and "&lt;b&gt;Awa" in html  # langue du compte, nom échappé
+    assert k["idempotency_key"].startswith("accueil-")
+    client.post("/auth/verify-email", json={"token": raw})
+    assert sum(s == "Welcome to DataEasy" for s, *_ in sent) == 1  # une seule fois

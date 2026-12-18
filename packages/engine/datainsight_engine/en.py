@@ -1,6 +1,13 @@
 """Traductions anglaises des textes produits par le moteur et l'API (clé : texte français exact)."""
 
 EN: dict[str, str] = {
+    "Votre adresse est confirmée : votre espace DataEasy est prêt. Pour bien démarrer :": "Your address is confirmed: your DataEasy workspace is ready. To get started:",
+    "1. Créez un projet et importez un fichier (CSV, Excel, JSON ou Parquet).": "1. Create a project and upload a file (CSV, Excel, JSON or Parquet).",
+    "2. Cliquez sur « Analyser mon fichier » : DataEasy repère les points importants et vous les explique en clair.": "2. Click “Analyze my file”: DataEasy finds the key points and explains them in plain words.",
+    "3. Lancez les analyses dont vous avez besoin, puis générez un rapport à partager.": "3. Run the analyses you need, then generate a report to share.",
+    "L'offre gratuite permet de tout essayer sans carte bancaire. Une question ? Écrivez-nous à {0}.": "The free plan lets you try everything with no credit card. A question? Write to us at {0}.",
+    "Ouvrir DataEasy": "Open DataEasy",
+    "Bienvenue sur DataEasy": "Welcome to DataEasy",
     "Aucune ligne d'étalonnage : la valeur « {0} » est absente de « {1} ».": "No calibration row: the value “{0}” is not in “{1}”.",
     "Aucune mesure de validation.": "No validation measurement.",
     "Calcul : ISO 5725-2 (répétabilité, fidélité intermédiaire), intervalle β-expectation de Mee (1984) selon Feinberg (2010).": "Computation: ISO 5725-2 (repeatability, intermediate precision), Mee (1984) β-expectation interval following Feinberg (2010).",

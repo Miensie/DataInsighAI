@@ -57,10 +57,16 @@ def _message(stage: int, plan: str, end: datetime, name: str) -> tuple[str, str,
                  T("Sans nouveau pass, votre espace repassera alors en offre gratuite. Vos données sont conservées, mais seules les fonctions de l'offre gratuite resteront disponibles."),
                  T("Racheter le même pass ajoute sa durée à la date de fin actuelle : vous ne perdez aucun jour.")]
         action = T("Prolonger mon pass")
+    text, html = email_body(hello, lines, link, action)
+    return subject, text, html
+
+
+def email_body(hello: str, lines: list[str], link: str, action: str) -> tuple[str, str]:
+    """(texte, html) d'un e-mail DataEasy : salutation, paragraphes, bouton d'action. Tout le texte est échappé."""
     text = "\n\n".join([hello, *lines, TF("{0} : {1}", action, link), T("L'équipe DataEasy")])
     paras = "".join(f'<p style="margin:0 0 14px">{H.escape(t)}</p>' for t in lines)
     html = (TF("<div style=\"font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#18212f;max-width:560px\"><p style=\"margin:0 0 14px\">{0}</p>{1}<p style=\"margin:22px 0\"><a href=\"{2}\" style=\"background:#2f6bff;color:#fff;text-decoration:none;padding:11px 18px;border-radius:8px;font-weight:bold;display:inline-block\">{3}</a></p><p style=\"margin:0;color:#6b778d\">L'équipe DataEasy</p></div>", H.escape(hello), paras, H.escape(link), H.escape(action)))
-    return subject, text, html
+    return text, html
 
 
 def _owner(db: Session, org_id: str) -> User | None:
