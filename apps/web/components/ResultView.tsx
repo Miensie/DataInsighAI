@@ -2,6 +2,7 @@
 import { CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Scatter, Tooltip, XAxis, YAxis } from "recharts";
 import ChartView from "@/components/Charts";
 import ForecastView from "@/components/ForecastView";
+import { AccuracyView, PLSView } from "@/components/ChemometricsViews";
 import { CapabilityView, ControlChartView, DOEView, GageRRView, ParetoView } from "@/components/QualityViews";
 import { HierarchicalView, KMeansView, MLView, PCAView } from "@/components/MultivariateView";
 import { Interpretation, Warn } from "@/components/ResultBits";
@@ -221,5 +222,7 @@ export default function ResultView({ kind, result }: { kind: string; result: any
   if (kind === "pareto") return <ParetoView r={result} />;
   if (kind === "gage_rr") return <GageRRView r={result} />;
   if (kind === "doe_factorial") return <DOEView r={result} />;
+  if (kind === "pls_regression") return <PLSView r={result} />;
+  if (kind === "accuracy_profile") return <AccuracyView r={result} />;
   return <TestResult r={result} />;
 }

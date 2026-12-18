@@ -16,6 +16,7 @@ KIND_LABELS = {
     "control_chart": "Carte de contrôle (SPC)", "capability": "Étude de capabilité", "pareto": "Diagramme de Pareto",
     "gage_rr": "Étude R&R du système de mesure (ANOVA)",
     "doe_factorial": "Plan d'expériences factoriel 2^k",
+    "pls_regression": "Régression PLS", "accuracy_profile": "Validation de méthode : profil d'exactitude",
 }
 METHOD_NOTES = {
     "ttest_independent": "Calcul : scipy.stats.ttest_ind.", "anova_oneway": "Calcul : scipy.stats.f_oneway.",
@@ -30,6 +31,8 @@ METHOD_NOTES = {
     "capability": "Calcul : σ intra (étendue mobile ou écart-type regroupé) pour Cp/Cpk, σ global pour Pp/Ppk.",
     "doe_factorial": "Calcul : moindres carrés sur facteurs codés (-1/+1), effet = 2 × coefficient ; test t ou méthode de Lenth.",
     "gage_rr": "Calcul : ANOVA croisée pièces × opérateurs (AIAG MSA), interaction regroupée si p > 0,25.",
+    "pls_regression": "Calcul : scikit-learn PLSRegression (variables centrées-réduites), composantes choisies par validation croisée.",
+    "accuracy_profile": "Calcul : ISO 5725-2 (répétabilité, fidélité intermédiaire), intervalle β-expectation de Mee (1984) selon Feinberg (2010).",
     "forecast": "Calcul : statsmodels ETSModel (erreur additive), modèle choisi par AICc, contrôle sur les dernières périodes.",
 }
 _LABELS = {
@@ -53,6 +56,18 @@ _LABELS = {
     "clusters": "Groupes", "cluster": "Groupe", "size": "Effectif", "silhouette": "Silhouette moyenne",
     "inertia": "Inertie intra-groupes", "elbow": "Choix du nombre de groupes", "k": "Nombre de groupes",
     "cophenetic_correlation": "Corrélation cophénétique", "n_dropped": "Exclus (manquants)",
+    "levels": "Niveaux", "level": "Niveau", "x_mean": "Valeur de référence", "z_mean": "Valeur retrouvée",
+    "bias_abs": "Biais", "bias_rel": "Biais (%)", "recovery": "Recouvrement (%)", "s_r": "Écart-type de répétabilité",
+    "s_b": "Écart-type inter-séries", "s_fi": "Écart-type de fidélité intermédiaire", "cv_r": "CV répétabilité (%)",
+    "cv_fi": "CV fidélité intermédiaire (%)", "s_it": "Écart-type de tolérance", "nu": "ν (Satterthwaite)",
+    "low_abs": "Limite basse", "high_abs": "Limite haute", "low_rel": "Limite basse (%)", "high_rel": "Limite haute (%)",
+    "accepted": "Accepté", "valid": "Méthode valide", "lambda": "λ (limite d'acceptation)", "beta": "β (proportion)",
+    "calibration": "Étalonnage par série", "series": "Série", "form_label": "Modèle", "weighted": "Pondéré",
+    "slope": "Pente", "intercept": "Ordonnée à l'origine", "lack_of_fit.f": "F (défaut d'ajustement)",
+    "lack_of_fit.f_crit": "F critique", "lack_of_fit.significant": "Défaut d'ajustement significatif",
+    "n_components": "Composantes", "cv_path": "Choix du nombre de composantes", "rmsecv": "RMSECV", "q2": "Q²",
+    "r2_calibration": "R² d'étalonnage", "rmsec": "RMSEC", "vip": "VIP", "coef": "Coefficient",
+    "chosen_by_cv": "Choisi par validation croisée", "cv_folds": "Plis de validation croisée", "n_features": "Variables",
 }
 
 

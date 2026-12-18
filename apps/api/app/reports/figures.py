@@ -129,6 +129,30 @@ def _figures(kind, p, r, df) -> list[Figure]:
         ax.legend(fontsize=7, frameon=False)
         ax.tick_params(labelsize=7)
         figs.append(Figure(_png(fig), T("Composantes de la variation")))
+    if kind == "accuracy_profile" and r.get("levels"):
+        lv = r["levels"]
+        xs = [v["x_mean"] for v in lv]
+        fig, ax = plt.subplots(figsize=(6.5, 3))
+        ax.plot(xs, [v["recovery"] for v in lv], color=NIGHT, marker="o", markersize=4, linewidth=1.2, label=T("Recouvrement"))
+        ax.plot(xs, [v["low_rel"] for v in lv], color=ELECTRIC, linestyle="--", linewidth=1, label=T("Limites de tolérance"))
+        ax.plot(xs, [v["high_rel"] for v in lv], color=ELECTRIC, linestyle="--", linewidth=1)
+        for y in (100 * (1 - r["lambda"]), 100 * (1 + r["lambda"])):
+            ax.axhline(y, color="#c0392b", linewidth=0.9)
+        ax.axhline(100, color="#b8c4d6", linewidth=0.8)
+        ax.set_ylabel("%", fontsize=7)
+        ax.legend(fontsize=7, frameon=False)
+        ax.tick_params(labelsize=7)
+        figs.append(Figure(_png(fig), T("Profil d'exactitude (en rouge : limites d'acceptation)")))
+    if kind == "pls_regression" and r.get("points"):
+        pts = r["points"]
+        fig, ax = plt.subplots(figsize=(4.5, 4))
+        ax.scatter([p["observed"] for p in pts], [p["predicted_cv"] for p in pts], s=10, color=ELECTRIC)
+        lo, hi = min(p["observed"] for p in pts), max(p["observed"] for p in pts)
+        ax.plot([lo, hi], [lo, hi], color=NIGHT, linewidth=0.8)
+        ax.set_xlabel(T("Observé"), fontsize=7)
+        ax.set_ylabel(T("Prédit (validation croisée)"), fontsize=7)
+        ax.tick_params(labelsize=7)
+        figs.append(Figure(_png(fig), T("PLS : valeurs prédites en validation croisée")))
     if kind == "pareto" and r.get("items"):
         it = r["items"][:15]
         fig, ax = plt.subplots(figsize=(6.5, 3))

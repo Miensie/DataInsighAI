@@ -7,7 +7,7 @@ import Icon from "@/components/Icons";
 import ShareButton from "@/components/ShareButton";
 import { tr, trf, nf } from "@/lib/i18n";
 
-type F = { key: string; label: string; t: "num" | "any" | "grp" | "multinum" | "multi" | "alpha" | "select" | "float"; optional?: boolean; options?: [string, string][] };
+type F = { key: string; label: string; t: "num" | "any" | "grp" | "multinum" | "multi" | "alpha" | "select" | "float" | "text"; optional?: boolean; options?: [string, string][] };
 const G = (extra: F[] = []): F[] => [{ key: "value", label: tr("Variable numérique"), t: "num" }, { key: "group", label: tr("Variable de groupe"), t: "grp" }, ...extra, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }];
 const PAIR: F[] = [{ key: "col_a", label: tr("Mesure A"), t: "num" }, { key: "col_b", label: tr("Mesure B"), t: "num" }, { key: "alpha", label: "Seuil α", t: "alpha", optional: true }];
 
@@ -16,6 +16,10 @@ const STD_OPTS: [string, string][] = [["true", tr("Variables centrées-réduites
 
 export const CHART_OPTS: [string, string][] = [["auto", tr("Automatique (I-MR ou X-barre selon les sous-groupes)")], ["imr", tr("Valeurs individuelles (I-MR)")], ["xbar_r", tr("Moyennes et étendues (X-barre / R)")], ["xbar_s", tr("Moyennes et écarts-types (X-barre / S)")], ["p", tr("Proportion de défectueux (p)")], ["np", tr("Nombre de défectueux (np)")], ["c", tr("Nombre de défauts (c)")], ["u", tr("Défauts par unité (u)")]];
 const FREQ_OPTS: [string, string][] = [["auto", tr("Automatique")], ["D", tr("Jour")], ["W", tr("Semaine")], ["M", tr("Mois")], ["Q", tr("Trimestre")], ["Y", tr("Année")]];
+const NCOMP_OPTS: [string, string][] = [["", tr("Automatique (validation croisée)")], ...["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"].map((k): [string, string] => [k, k])];
+const CALIB_OPTS: [string, string][] = [["linear_simple", tr("Linéaire")], ["linear_weighted", tr("Linéaire pondérée (1/σ²)")], ["origin_simple", tr("Linéaire passant par l'origine")],
+  ["power_simple", tr("Puissance")], ["power_weighted", tr("Puissance pondérée")], ["log_simple", tr("Logarithmique")], ["exp_simple", tr("Exponentielle")],
+  ["best", tr("Meilleur modèle (RMSE minimal, pondéré)")], ["best_simple", tr("Meilleur modèle (RMSE minimal, non pondéré)")]];
 const AGG_OPTS: [string, string][] = [["sum", tr("Somme (ventes, quantités)")], ["mean", tr("Moyenne (prix, températures)")]];
 export const KINDS: { id: string; group: string; label: string; fields: F[] }[] = [
   { id: "descriptive", group: tr("Descriptif"), label: tr("Statistiques descriptives"), fields: [{ key: "columns", label: tr("Variables (vide = toutes les numériques)"), t: "multinum", optional: true }] },
@@ -40,6 +44,7 @@ export const KINDS: { id: string; group: string; label: string; fields: F[] }[] 
   { id: "regularized_regression", group: tr("Régression"), label: tr("Régression pénalisée (Ridge, Lasso, Elastic Net)"), fields: [{ key: "target", label: tr("Variable cible (numérique)"), t: "num" }, { key: "features", label: tr("Variables explicatives"), t: "multi" }, { key: "method", label: tr("Méthode"), t: "select", options: [["ridge", tr("Ridge (réduit les coefficients)")], ["lasso", tr("Lasso (élimine des variables)")], ["elastic_net", tr("Elastic Net (mélange des deux)")]] }, { key: "cv_folds", label: tr("Plis de validation croisée"), t: "select", options: [["5", "5 plis"], ["3", "3 plis"], ["10", "10 plis"]] }] },
   { id: "logistic_regression", group: tr("Régression"), label: tr("Régression logistique"), fields: [{ key: "target", label: tr("Variable cible (2 classes)"), t: "any" }, { key: "features", label: tr("Variables explicatives"), t: "multi" }] },
   { id: "pca_analysis", group: tr("Multivarié"), label: tr("Analyse en composantes principales (ACP)"), fields: [{ key: "columns", label: tr("Variables (vide = toutes les numériques, au moins 2)"), t: "multinum", optional: true }] },
+  { id: "pls_regression", group: tr("Multivarié"), label: tr("Régression PLS (variables nombreuses ou corrélées)"), fields: [{ key: "target", label: tr("Variable à prédire (numérique)"), t: "num" }, { key: "features", label: tr("Variables explicatives (au moins 2)"), t: "multinum" }, { key: "n_components", label: tr("Nombre de composantes"), t: "select", options: NCOMP_OPTS, optional: true }] },
   { id: "kmeans", group: tr("Multivarié"), label: tr("Classification k-means (groupes d'observations)"), fields: [{ key: "columns", label: tr("Variables (vide = toutes les numériques)"), t: "multinum", optional: true }, { key: "k", label: tr("Nombre de groupes"), t: "select", options: K_OPTS }, { key: "standardize", label: tr("Échelle"), t: "select", options: STD_OPTS }] },
   { id: "hierarchical_clustering", group: tr("Multivarié"), label: tr("Classification ascendante hiérarchique (CAH)"), fields: [{ key: "columns", label: tr("Variables (vide = toutes les numériques)"), t: "multinum", optional: true }, { key: "k", label: tr("Nombre de groupes"), t: "select", options: K_OPTS }, { key: "method", label: tr("Critère d'agrégation"), t: "select", options: [["ward", tr("Ward (groupes compacts) - recommandé")], ["average", tr("Lien moyen")], ["complete", tr("Lien complet")], ["single", tr("Lien simple")]] }, { key: "standardize", label: tr("Échelle"), t: "select", options: STD_OPTS }] },
   { id: "forecast", group: tr("Prévision"), label: tr("Prévision d'une série dans le temps"), fields: [{ key: "date", label: tr("Colonne de dates"), t: "any" }, { key: "value", label: tr("Valeur à prévoir"), t: "num" }, { key: "horizon", label: tr("Horizon"), t: "select", options: [["12", tr("12 périodes")], ["6", tr("6 périodes")], ["3", tr("3 périodes")], ["24", tr("24 périodes")]] }, { key: "freq", label: tr("Regrouper par"), t: "select", options: FREQ_OPTS }, { key: "aggregation", label: tr("Valeur par période"), t: "select", options: AGG_OPTS }] },
@@ -47,6 +52,14 @@ export const KINDS: { id: string; group: string; label: string; fields: F[] }[] 
   { id: "control_chart", group: tr("Qualité"), label: tr("Carte de contrôle (SPC)"), fields: [{ key: "value", label: tr("Mesure ou nombre de défauts"), t: "num" }, { key: "chart", label: tr("Type de carte"), t: "select", options: CHART_OPTS }, { key: "subgroup", label: tr("Sous-groupe (pour X-barre)"), t: "grp", optional: true }, { key: "size", label: tr("Taille d'échantillon (pour p, np, u)"), t: "num", optional: true }] },
   { id: "doe_factorial", group: tr("Qualité"), label: tr("Plan d'expériences 2^k (analyse des effets)"), fields: [{ key: "factors", label: tr("Facteurs (2 niveaux chacun, 2 à 7)"), t: "multi" }, { key: "response", label: tr("Réponse mesurée"), t: "num" }] },
   { id: "gage_rr", group: tr("Qualité"), label: tr("Étude R&R du système de mesure"), fields: [{ key: "part", label: tr("Pièce"), t: "any" }, { key: "operator", label: tr("Opérateur"), t: "any" }, { key: "value", label: tr("Mesure"), t: "num" }, { key: "tolerance", label: tr("Tolérance (USL − LSL)"), t: "float", optional: true }] },
+  { id: "accuracy_profile", group: tr("Validation de méthode"), label: tr("Profil d'exactitude (validation d'une méthode d'analyse)"), fields: [
+    { key: "level", label: tr("Niveau de concentration"), t: "any" }, { key: "series", label: tr("Série (jour, opérateur…)"), t: "any" },
+    { key: "reference", label: tr("Valeur de référence"), t: "num" }, { key: "response", label: tr("Réponse mesurée (ou concentration retrouvée)"), t: "num" },
+    { key: "plan", label: tr("Colonne étalonnage / validation (méthode indirecte)"), t: "any", optional: true },
+    { key: "calibration_value", label: tr("Valeur qui désigne l'étalonnage (ex. etalonnage)"), t: "text", optional: true },
+    { key: "model", label: tr("Modèle d'étalonnage"), t: "select", options: CALIB_OPTS },
+    { key: "beta", label: tr("Proportion β"), t: "select", options: [["0.8", "80 %"], ["0.9", "90 %"], ["0.95", "95 %"]] },
+    { key: "lam", label: tr("Limites d'acceptation ±λ"), t: "select", options: [["0.1", "± 10 %"], ["0.05", "± 5 %"], ["0.15", "± 15 %"], ["0.2", "± 20 %"]] }] },
   { id: "capability", group: tr("Qualité"), label: tr("Étude de capabilité (Cp, Cpk, Pp, Ppk)"), fields: [{ key: "value", label: tr("Mesure"), t: "num" }, { key: "lsl", label: tr("Limite inférieure (LSL)"), t: "float", optional: true }, { key: "usl", label: tr("Limite supérieure (USL)"), t: "float", optional: true }, { key: "target", label: tr("Cible"), t: "float", optional: true }, { key: "subgroup", label: "Sous-groupe (lot, heure…)", t: "grp", optional: true }] },
 ];
 const LABEL = Object.fromEntries(KINDS.map((k) => [k.id, k.label]));
@@ -91,7 +104,7 @@ export default function AnalysisPanel({ projectId, datasetId, columns }: { proje
         if (!Number.isFinite(x)) { setError(trf("Nombre attendu : {0}", f.label)); return; }
         params[f.key] = x; continue;
       }
-      params[f.key] = f.t === "alpha" ? Number(v) : f.key === "equal_var" || f.key === "standardize" ? v === "true" : ["degree", "cv_folds", "k"].includes(f.key) ? Number(v) : v;
+      params[f.key] = f.t === "alpha" ? Number(v) : f.key === "equal_var" || f.key === "standardize" ? v === "true" : ["degree", "cv_folds", "k", "n_components", "beta", "lam"].includes(f.key) ? Number(v) : v;
     }
     if (params.target && Array.isArray(params.features) && params.features.includes(params.target)) { setError(tr("La cible ne peut pas être aussi explicative.")); return; }
     setError(null); setBusy(true);
@@ -136,6 +149,7 @@ export default function AnalysisPanel({ projectId, datasetId, columns }: { proje
               <select className="input" value={(vals[f.key] as string) ?? f.options![0][0]} onChange={(e) => set(f.key, e.target.value)}>
                 {f.options!.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>)}
             {f.t === "alpha" && <input className="input" type="number" step="0.01" min="0.001" max="0.5" placeholder="0,05" value={(vals[f.key] as string) ?? ""} onChange={(e) => set(f.key, e.target.value)} />}
+            {f.t === "text" && <input className="input" maxLength={100} placeholder={f.optional ? tr("Facultatif") : ""} value={(vals[f.key] as string) ?? ""} onChange={(e) => set(f.key, e.target.value)} />}
             {f.t === "float" && <input className="input" inputMode="decimal" placeholder={f.optional ? tr("Facultatif") : ""} value={(vals[f.key] as string) ?? ""} onChange={(e) => set(f.key, e.target.value)} />}
             {(f.t === "num" || f.t === "any" || f.t === "grp") && (
               <select className="input" value={(vals[f.key] as string) ?? ""} onChange={(e) => set(f.key, e.target.value)}>

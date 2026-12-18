@@ -7,7 +7,7 @@ from typing import Any, Callable
 import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
-from datainsight_engine import descriptive, doe, forecasting, hypothesis as H, machine_learning, multivariate, quality, regression
+from datainsight_engine import chemometrics, descriptive, doe, forecasting, hypothesis as H, machine_learning, multivariate, quality, regression
 from datainsight_engine.i18n import T, TF
 
 
@@ -122,6 +122,25 @@ class PCAAnalysisParams(_P):
     n_components: int | None = Field(None, ge=1, le=20)
 
 
+class PLSParams(_P):
+    target: str
+    features: list[str] = Field(min_length=2, max_length=200)
+    n_components: int | None = Field(None, ge=1, le=10)
+    cv_folds: int = Field(5, ge=3, le=10)
+
+
+class AccuracyParams(_P):
+    level: str
+    series: str
+    reference: str
+    response: str
+    plan: str | None = None
+    calibration_value: str | None = Field(None, max_length=100)
+    model: str = "linear_simple"
+    beta: float = Field(0.80, ge=0.5, le=0.99)
+    lam: float = Field(0.10, gt=0, lt=1)
+
+
 class KMeansParams(_P):
     columns: list[str] | None = Field(None, min_length=1, max_length=50)
     k: int = Field(3, ge=2, le=15)
@@ -206,6 +225,9 @@ REGISTRY: dict[str, tuple[type[_P], Callable[[pd.DataFrame, Any], dict]]] = {
     "hierarchical_clustering": (HierarchicalParams, lambda df, p: multivariate.hierarchical_analysis(df, p.columns, p.k, p.method, p.standardize)),
     "control_chart": (ControlChartParams, lambda df, p: quality.control_chart(df, p.value, p.chart, p.subgroup, p.size)),
     "capability": (CapabilityParams, lambda df, p: quality.capability(df, p.value, p.lsl, p.usl, p.target, p.subgroup)),
+    "pls_regression": (PLSParams, lambda df, p: chemometrics.pls_regression(df, p.target, p.features, p.n_components, p.cv_folds)),
+    "accuracy_profile": (AccuracyParams, lambda df, p: chemometrics.accuracy_profile(
+        df, p.level, p.series, p.reference, p.response, p.plan, p.calibration_value, p.model, p.beta, p.lam)),
     "gage_rr": (GageRRParams, lambda df, p: quality.gage_rr(df, p.part, p.operator, p.value, p.tolerance)),
     "doe_factorial": (DOEParams, lambda df, p: doe.analyze_factorial(df, p.factors, p.response, p.alpha)),
     "pareto": (ParetoParams, lambda df, p: quality.pareto(df, p.category, p.weight, p.threshold)),
