@@ -124,6 +124,7 @@ def _train(db, user: User, dataset_id: str, body: TrainIn) -> dict:
                      engine_version=ENGINE_VERSION, created_by=user.id)
         db.add(a)
         db.flush()
+        audit(db, "analysis.run", user, analysis_id=a.id, kind=kind, model=True)
     m = TrainedModel(organization_id=org.id, project_id=ds.project_id, dataset_id=ds.id, analysis_id=a.id,
                      name=body.name.strip(), task=body.task, algorithm=body.algorithm, target=body.target,
                      features=body.features, feature_schema=evaluation.get("feature_schema", {}),
@@ -288,8 +289,9 @@ def predict_preview(model_id: str, body: PredictIn, user: CurrentUser, db: DB):
 @router.get("/models/{model_id}/predict.csv")
 def predict_csv(model_id: str, user: CurrentUser, db: DB, dataset_id: str = Query(min_length=1, max_length=36)):
     m, ds, out, _ = _predict(db, user, model_id, dataset_id)
+    from ..reports.render import csv_safe
     buf = io.StringIO()
-    out.to_csv(buf, index=False)
+    out.rename(columns=csv_safe).map(csv_safe).to_csv(buf, index=False)
     safe = "".join(ch if (ch.isascii() and ch.isalnum()) or ch in "-_" else "_" for ch in f"predictions_{m.name}_{ds.name}")[:120]
     # BOM UTF-8 : Excel ouvre correctement les accents
     return Response(("﻿" + buf.getvalue()).encode("utf-8"), media_type="text/csv; charset=utf-8",

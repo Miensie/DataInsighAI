@@ -4,7 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .models import Analysis, Dataset, Organization, Project
+from .models import AuditLog, Dataset, Organization, Project
 from .plans import limits_for
 from datainsight_engine.i18n import T, TF
 
@@ -32,8 +32,10 @@ def max_file_bytes(org: Organization) -> int:
 def analyses_this_month(db: Session, org: Organization) -> int:
     now = datetime.now(timezone.utc)
     start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
-    return db.scalar(select(func.count()).select_from(Analysis)
-                     .where(Analysis.organization_id == org.id, Analysis.created_at >= start)) or 0
+    # Journal des lancements, pas les analyses conservées : supprimer une analyse ne rend pas de quota
+    return db.scalar(select(func.count()).select_from(AuditLog)
+                     .where(AuditLog.organization_id == org.id, AuditLog.event == "analysis.run",
+                            AuditLog.created_at >= start)) or 0
 
 
 def check_analysis_allowed(db: Session, org: Organization, kind: str) -> None:

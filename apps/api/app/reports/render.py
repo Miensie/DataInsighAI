@@ -214,6 +214,15 @@ def render_docx(doc: ReportDoc) -> bytes:
     return buf.getvalue()
 
 
+# --------------------------------------------------------------------------- Formules venant des données
+_FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def csv_safe(v):
+    """Texte lu comme une formule par un tableur (=, +, -, @) : préfixé d'une apostrophe. Les nombres restent intacts."""
+    return "'" + v if isinstance(v, str) and v.startswith(_FORMULA_START) else v
+
+
 # ----------------------------------------------------------------------------------------------- Excel
 def render_xlsx(doc: ReportDoc) -> bytes:
     from openpyxl import Workbook
@@ -288,6 +297,13 @@ def render_xlsx(doc: ReportDoc) -> bytes:
         for c in w.iter_rows():
             for x in c:
                 x.alignment = Alignment(wrap_text=False, vertical="top")
+    # Le rapport ne contient aucune formule : un texte commençant par « = » (nom de colonne, valeur importée)
+    # reste du texte, sinon openpyxl l'écrirait comme une formule exécutée à l'ouverture.
+    for sheet in wb.worksheets:
+        for c in sheet.iter_rows():
+            for x in c:
+                if x.data_type == "f":
+                    x.data_type = "s"
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -303,13 +319,13 @@ def render_csv(doc: ReportDoc) -> bytes:
         for k, v in _flat(a.raw).items():
             if isinstance(v, (list, dict)) or k.startswith("residuals"):
                 continue
-            w.writerow([a.id, a.kind, k, v])
+            w.writerow([a.id, a.kind, csv_safe(k), csv_safe(v)])
         for key in ("coefficients", "comparisons", "models", "feature_importance"):
             for i, row in enumerate(a.raw.get(key) or []):
                 if isinstance(row, dict):
                     for k, v in _flat(row).items():
                         if not isinstance(v, (list, dict)):
-                            w.writerow([a.id, a.kind, f"{key}[{i}].{k}", v])
+                            w.writerow([a.id, a.kind, csv_safe(f"{key}[{i}].{k}"), csv_safe(v)])
     return ("﻿" + buf.getvalue()).encode("utf-8")  # BOM : accents corrects à l'ouverture dans Excel
 
 

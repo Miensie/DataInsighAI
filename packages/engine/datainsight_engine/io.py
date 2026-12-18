@@ -14,6 +14,37 @@ class UnsupportedFormat(ValueError):
     pass
 
 
+# Formats compressés : quelques Ko peuvent contenir des millions de cellules et saturer la mémoire du serveur.
+# On mesure ce que contient le fichier AVANT de le décompresser.
+MAX_CELLS = 5_000_000          # Parquet : lignes x colonnes lues au plus
+MAX_XLSX_XML_MB = 100          # Excel : taille décompressée des feuilles (environ 3 millions de cellules)
+
+
+def _read_parquet(p: Path, max_rows: int) -> pd.DataFrame:
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    f = pq.ParquetFile(p)
+    rows = min(max_rows, MAX_CELLS // max(1, f.metadata.num_columns))
+    if f.metadata.num_rows <= rows:
+        return f.read().to_pandas()
+    batches, n = [], 0
+    for b in f.iter_batches(batch_size=min(rows, 65_536)):
+        batches.append(b)
+        n += b.num_rows
+        if n >= rows:
+            break
+    return pa.Table.from_batches(batches, schema=f.schema_arrow).to_pandas().head(rows)
+
+
+def _check_xlsx_size(p: Path) -> None:
+    import zipfile
+    with zipfile.ZipFile(p) as z:
+        size = sum(i.file_size for i in z.infolist() if i.filename.startswith(("xl/worksheets/", "xl/sharedStrings")))
+    if size > MAX_XLSX_XML_MB * 1024 * 1024:
+        raise UnsupportedFormat(TF("Classeur trop volumineux une fois décompressé (plus de {0} Mo de données). "
+                                   "Enregistrez-le en CSV ou réduisez-le.", MAX_XLSX_XML_MB))
+
+
 def read_table(path: str | Path, max_rows: int = 1_000_000) -> pd.DataFrame:
     p = Path(path)
     ext = p.suffix.lower()
@@ -30,11 +61,12 @@ def read_table(path: str | Path, max_rows: int = 1_000_000) -> pd.DataFrame:
         if df is None:
             raise UnsupportedFormat(T("Encodage du fichier CSV non reconnu (utilisez UTF-8)."))
     elif ext == ".xlsx":
+        _check_xlsx_size(p)
         df = pd.read_excel(p, engine="openpyxl", nrows=max_rows)
     elif ext == ".json":
         df = pd.read_json(p)
     else:
-        df = pd.read_parquet(p)
+        df = _read_parquet(p, max_rows)
     return df.head(max_rows)
 
 

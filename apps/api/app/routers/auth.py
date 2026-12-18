@@ -1,4 +1,5 @@
 import logging
+from html import escape as html_escape
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
@@ -58,7 +59,7 @@ def _send_verification_email(db, user: User) -> bool:
     link = f"{get_settings().domain.rstrip('/')}/verify-email?token={raw}"
     name = (user.full_name or "").strip()
     text = (TF("Bonjour{0},\n\nBienvenue sur DataEasy. Pour activer votre espace, confirmez votre adresse e-mail en ouvrant ce lien (valable 48 heures) :\n\n{1}\n\nSi vous n'avez pas créé de compte DataEasy, ignorez cet e-mail.\n\nL'équipe DataEasy", ' ' + name if name else '', link))
-    html = (TF("<p>Bonjour{0},</p><p>Bienvenue sur DataEasy. Pour activer votre espace, confirmez votre adresse e-mail (lien valable 48 heures) :</p><p><a href=\"{1}\" style=\"display:inline-block;background:#2f6bff;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600\">Confirmer mon adresse</a></p><p style=\"color:#6b778d;font-size:13px\">Ou copiez ce lien : {2}</p><p style=\"color:#6b778d;font-size:13px\">Si vous n'avez pas créé de compte DataEasy, ignorez cet e-mail.</p>", ' ' + name if name else '', link, link))
+    html = (TF("<p>Bonjour{0},</p><p>Bienvenue sur DataEasy. Pour activer votre espace, confirmez votre adresse e-mail (lien valable 48 heures) :</p><p><a href=\"{1}\" style=\"display:inline-block;background:#2f6bff;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600\">Confirmer mon adresse</a></p><p style=\"color:#6b778d;font-size:13px\">Ou copiez ce lien : {2}</p><p style=\"color:#6b778d;font-size:13px\">Si vous n'avez pas créé de compte DataEasy, ignorez cet e-mail.</p>", ' ' + html_escape(name) if name else '', link, link))
     if not mailer.configured():
         if get_settings().env != "production":
             log.warning("[DEV] Lien de confirmation pour %s : %s", user.email, link)

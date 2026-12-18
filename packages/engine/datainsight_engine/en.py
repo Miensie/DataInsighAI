@@ -1,6 +1,7 @@
 """Traductions anglaises des textes produits par le moteur et l'API (clé : texte français exact)."""
 
 EN: dict[str, str] = {
+    "Classeur trop volumineux une fois décompressé (plus de {0} Mo de données). Enregistrez-le en CSV ou réduisez-le.": "Workbook too large once decompressed (more than {0} MB of data). Save it as CSV or reduce it.",
     "oui": "yes",
     "non": "no",
     "« {0} » selon « {1} »": "“{0}” by “{1}”",

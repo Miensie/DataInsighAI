@@ -69,6 +69,9 @@ class Settings(BaseSettings):
         return v
 
     def validate_for_runtime(self) -> None:
+        # Sûr par défaut : la clé de développement n'est acceptée qu'en développement et en test, quel que soit ENV ailleurs
+        if self.env not in ("development", "test") and (self.secret_key.startswith("dev-") or len(self.secret_key) < 32):
+            raise RuntimeError("SECRET_KEY invalide hors développement (>= 32 caractères, non par défaut).")
         if self.env == "production":
             if self.secret_key.startswith("dev-") or len(self.secret_key) < 32:
                 raise RuntimeError("SECRET_KEY invalide en production (>= 32 caractères, non par défaut).")

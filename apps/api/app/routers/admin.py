@@ -25,7 +25,7 @@ def admin_emails() -> set[str]:
 
 
 def is_admin(user: User) -> bool:
-    return user.email.lower() in admin_emails()
+    return user.email_verified_at is not None and user.email.lower() in admin_emails()
 
 
 def _require(user: User) -> None:
