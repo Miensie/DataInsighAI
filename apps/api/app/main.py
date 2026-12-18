@@ -26,7 +26,10 @@ async def lifespan(app: FastAPI):
 from .monitoring import init_monitoring  # noqa: E402
 
 init_monitoring(get_settings().sentry_dsn, get_settings().env)  # avant la création de l'application
-app = FastAPI(title="DataEasy API", version="0.1.0", lifespan=lifespan)
+_prod = get_settings().env == "production"  # documentation de l'API masquée en ligne
+app = FastAPI(title="DataEasy API", version="0.1.0", lifespan=lifespan,
+              docs_url=None if _prod else "/docs", redoc_url=None if _prod else "/redoc",
+              openapi_url=None if _prod else "/openapi.json")
 
 
 class LangMiddleware:
