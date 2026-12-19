@@ -18,13 +18,13 @@ import { tr } from "@/lib/i18n";
 type Tool = "control_chart" | "capability" | "gage_rr" | "pareto" | "doe_factorial" | "accuracy_profile";
 const DESIGNED: Tool[] = ["doe_factorial", "accuracy_profile"];  // outils en deux étapes : créer le plan, puis analyser
 const TOOLS: { id: Tool; title: string; plan: string; help: string }[] = [
-  { id: "control_chart", title: tr("Carte de contrôle"), plan: "Business",
+  { id: "control_chart", title: tr("Carte de contrôle"), plan: "Starter",
     help: tr("Surveillez la stabilité d'un procédé dans le temps : limites à ± 3 σ et 8 règles de Nelson pour repérer les dérives. L'ordre des lignes du fichier est l'ordre chronologique.") },
-  { id: "capability", title: tr("Capabilité"), plan: "Business",
+  { id: "capability", title: tr("Capabilité"), plan: "Starter",
     help: tr("Mesurez l'aptitude du procédé à respecter les spécifications : Cp, Cpk, Pp, Ppk, niveau sigma et PPM hors tolérance.") },
   { id: "gage_rr", title: tr("Étude R&R"), plan: "Business",
     help: tr("Vérifiez que votre système de mesure est fiable : répétabilité de l'instrument, reproductibilité entre opérateurs, %R&R et nombre de catégories distinctes. Chaque opérateur mesure chaque pièce le même nombre de fois.") },
-  { id: "pareto", title: tr("Pareto"), plan: "Professional",
+  { id: "pareto", title: tr("Pareto"), plan: "Free",
     help: tr("Classez les défauts, causes ou réclamations pour trouver les quelques catégories qui pèsent le plus (règle des 80/20).") },
   { id: "doe_factorial", title: tr("Plans d'expériences"), plan: "Professional",
     help: tr("Trouvez les réglages qui influencent vraiment un résultat en testant plusieurs facteurs à la fois (plans factoriels 2^k) : créez le plan à réaliser, puis analysez les effets et les interactions.") },

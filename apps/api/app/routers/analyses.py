@@ -235,8 +235,8 @@ def public_plans():
     return [{"plan": name, "max_projects": l.max_projects, "max_datasets": l.max_datasets, "max_file_mb": l.max_file_mb,
              "max_analyses_per_month": l.max_analyses_per_month, "ai_tokens_per_month": l.ai_tokens_per_month,
              "can_export_reports": l.can_export_reports, "max_members": l.max_members,
-             "hypothesis_tests": "ttest_independent" in l.kinds, "multivariate": "pca_analysis" in l.kinds, "machine_learning": "ml_regression" in l.kinds,
+             "hypothesis_tests": "ttest_independent" in l.kinds, "multivariate": "pca_analysis" in l.kinds, "pls": "pls_regression" in l.kinds, "machine_learning": "ml_regression" in l.kinds,
              "forecasting": "forecast" in l.kinds, "pareto": "pareto" in l.kinds,
              "quality_tools": "control_chart" in l.kinds, "doe": "doe_factorial" in l.kinds,
-             "method_validation": "accuracy_profile" in l.kinds,
+             "method_validation": {"accuracy_profile", "gage_rr"} <= l.kinds,
              "n_methods": len(l.kinds)} for name, l in PLANS.items()]

@@ -1,6 +1,9 @@
 /** Traductions anglaises de l'application : la clé est le texte français exact écrit dans le code.
  *  Un texte absent de ce dictionnaire reste en français. */
 export const EN: Record<string, string> = {
+  "Tests de comparaison, régressions, cartes de contrôle et capabilité, export de rapports.": "Comparison tests, regression, control charts and capability, report export.",
+  "Tout Starter, plus ACP, PLS, classifications, prévisions, Machine Learning et plans d'expériences.": "Everything in Starter, plus PCA, PLS, clustering, forecasting, Machine Learning and design of experiments.",
+  "Tout Professional, plus étude R&R, validation de méthode, quotas les plus élevés et travail en équipe (jusqu'à 5 membres).": "Everything in Professional, plus gage R&R, method validation, the highest quotas and teamwork (up to 5 members).",
   " mesures)": " measurements)",
   "Au moins 3 niveaux, 3 séries et 2 répétitions sont recommandés (ISO 5725-2, Feinberg).": "At least 3 levels, 3 series and 2 replicates are recommended (ISO 5725-2, Feinberg).",
   "Choisissez le niveau, la série, la valeur de référence et la réponse.": "Choose the level, the series, the reference value and the response.",

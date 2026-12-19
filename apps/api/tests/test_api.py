@@ -390,6 +390,8 @@ def test_statistical_analysis_new_kinds(client):
     assert run("lilliefors", column="y").json()["result"]["p_value"] > 0
     poly = run("polynomial_regression", target="y", feature="x", degree=3).json()["result"]
     assert len(poly["curve"]["x"]) == 100 and poly["polynomial"]["degree"] == 3
+    assert run("regularized_regression", target="y", features=["x", "t1", "a"], method="lasso").status_code == 403  # Professional
+    set_plan(u["organization_id"], "PROFESSIONAL")
     reg = run("regularized_regression", target="y", features=["x", "t1", "a"], method="lasso")
     assert reg.status_code == 201 and reg.json()["result"]["method"] == "lasso"
     # erreurs lisibles et validation stricte

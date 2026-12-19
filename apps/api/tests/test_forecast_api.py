@@ -58,15 +58,17 @@ def test_auto_analysis_and_sales_template_forecast(client):
     assert bad.status_code == 422 and "dates lisibles" in bad.json()["detail"]
 
 
-def test_quality_tools_are_business_only(client):
-    _, ds = _setup(client, plan="PROFESSIONAL")
-    body = {"kind": "control_chart", "params": {"value": "ventes"}}
-    assert client.post(f"/datasets/{ds}/analyses", json=body).status_code == 403
-    assert client.post(f"/datasets/{ds}/analyses", json={"kind": "pareto", "params": {"category": "canal"}}).status_code == 201
+def test_plans_follow_complexity(client):
+    _, ds = _setup(client, plan="STARTER")
+    run = lambda kind, **p: client.post(f"/datasets/{ds}/analyses", json={"kind": kind, "params": p}).status_code
+    assert run("control_chart", value="ventes") == 201 and run("pareto", category="canal") == 201
+    assert run("forecast", date="date", value="ventes") == 403
     plans = {p["plan"]: p for p in client.get("/plans").json()}
-    assert plans["BUSINESS"]["quality_tools"] and not plans["PROFESSIONAL"]["quality_tools"]
+    assert plans["FREE"]["pareto"] and not plans["FREE"]["hypothesis_tests"]
+    assert plans["STARTER"]["quality_tools"] and not plans["FREE"]["quality_tools"]
+    assert plans["PROFESSIONAL"]["multivariate"] and plans["PROFESSIONAL"]["pls"] and not plans["STARTER"]["multivariate"]
     assert plans["BUSINESS"]["method_validation"] and not plans["PROFESSIONAL"]["method_validation"]
-    assert plans["PROFESSIONAL"]["forecasting"] and plans["PROFESSIONAL"]["pareto"] and not plans["STARTER"]["forecasting"]
+    assert plans["PROFESSIONAL"]["forecasting"] and plans["PROFESSIONAL"]["doe"] and not plans["STARTER"]["forecasting"]
 
 
 def test_quality_tools_on_business_and_in_reports(client):

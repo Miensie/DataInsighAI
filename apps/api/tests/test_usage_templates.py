@@ -79,8 +79,8 @@ def test_qualite_template_on_business(client):
 
 
 def test_qualite_template_gating_by_plan(client):
-    ds, pid = _upload(client, _qualite_df(), plan="PROFESSIONAL")
+    ds, pid = _upload(client, _qualite_df(), plan="FREE")
     out = client.post(f"/datasets/{ds}/usage-templates/qualite", json={"roles": ROLES_Q}).json()
     locked = {i["title"]: i["needs"] for i in out["locked"]}
-    assert locked == {"Capabilité de teneur": "Business"}             # Pareto inclus en Professional
+    assert locked["Capabilité de teneur"] == "Starter" and set(locked.values()) == {"Starter"}  # Pareto inclus dès Free
     assert "Pareto de « defaut »" in " ".join(f["text"] for f in out["key_findings"])

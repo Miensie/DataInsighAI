@@ -100,12 +100,12 @@ def test_models_gated_isolated_and_deleted(client):
 
 
 def test_multivariate_kinds(client):
-    u, p, ds, new = _setup(client, plan="STARTER")
+    u, p, ds, new = _setup(client, plan="PROFESSIONAL")
     for kind, params in (("pca_analysis", {"columns": ["x1", "x2", "y"]}), ("kmeans", {"columns": ["x1", "y"], "k": 3}),
                          ("hierarchical_clustering", {"columns": ["x1", "y"], "k": 2})):
         r = client.post(f"/datasets/{ds['id']}/analyses", json={"kind": kind, "params": params})
         assert r.status_code == 201, (kind, r.text)
-    set_plan(u["organization_id"], "FREE")
+    set_plan(u["organization_id"], "STARTER")
     r = client.post(f"/datasets/{ds['id']}/analyses", json={"kind": "kmeans", "params": {}})
     assert r.status_code == 403
 

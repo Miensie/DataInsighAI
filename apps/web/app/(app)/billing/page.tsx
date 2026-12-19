@@ -11,9 +11,9 @@ type BillingConfig = { enabled: boolean; is_owner: boolean; plan: string; plan_e
 type PaymentRow = { id: string; offer_id: string; plan: string; days: number; status: string; amount: string | null; sale_id: string | null; created_at: string; period_end: string | null };
 
 const PLAN_INFO: Record<string, { label: string; pitch: string }> = {
-  STARTER: { label: tr("Starter"), pitch: tr("Tests d'hypothèses, régressions, ACP et classifications, export de rapports.") },
-  PROFESSIONAL: { label: tr("Professional"), pitch: tr("Tout Starter, plus le Machine Learning et les prédictions sur de nouvelles données.") },
-  BUSINESS: { label: tr("Business"), pitch: tr("Tout Professional, quotas les plus élevés et travail en équipe (jusqu'à 5 membres).") },
+  STARTER: { label: tr("Starter"), pitch: tr("Tests de comparaison, régressions, cartes de contrôle et capabilité, export de rapports.") },
+  PROFESSIONAL: { label: tr("Professional"), pitch: tr("Tout Starter, plus ACP, PLS, classifications, prévisions, Machine Learning et plans d'expériences.") },
+  BUSINESS: { label: tr("Business"), pitch: tr("Tout Professional, plus étude R&R, validation de méthode, quotas les plus élevés et travail en équipe (jusqu'à 5 membres).") },
 };
 // Pays et indicatifs : Chariow choisit les moyens de paiement proposés (Mobile Money, carte…) selon le pays du client.
 const COUNTRIES: [string, string, string][] = ([
